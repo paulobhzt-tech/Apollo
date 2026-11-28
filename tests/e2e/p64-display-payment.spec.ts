@@ -178,7 +178,7 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   await expect(workspace.getByRole("region", { name: "Catálogo de produtos" })).toBeVisible();
   await expect(workspace.getByRole("region", { name: "Itens do pedido" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Atendimento — Mesa 401" })).toBeVisible();
-  await expect(page.getByTestId("tables-grid")).toBeAttached();
+  await expect(page.getByTestId("table-card-401")).toBeAttached();
   await expect(page).toHaveURL(base + "/mesas");
   if (process.env.APOLLO_DEMO_MODE === "true") {
     await expect(page.getByTestId("demo-notice")).toBeVisible();
