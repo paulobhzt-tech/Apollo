@@ -68,10 +68,13 @@ INDEXES: dict[str, list[IndexModel]] = {
 }
 
 
-async def ensure_indexes() -> None:
+async def ensure_indexes() -> bool:
+    healthy = True
     for collection, models in INDEXES.items():
         for model in models:  # one at a time so a bad spec skips only itself
             try:
                 await db[collection].create_indexes([model])
             except Exception as exc:  # never block boot on an index; the log line names what to fix
+                healthy = False
                 logger.error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
+    return healthy

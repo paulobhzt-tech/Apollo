@@ -1,6 +1,8 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, Request
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 import os
@@ -45,6 +47,35 @@ async def demo_status():
 @api_router.get("/")
 async def root():
     return {"message": "Apollo PDV API"}
+
+
+@api_router.get("/health/live")
+async def api_liveness():
+    return {"status": "alive"}
+
+
+@api_router.get("/health/ready")
+async def api_readiness(request: Request):
+    index_task = getattr(request.app.state, "index_task", None)
+    if index_task is None or not index_task.done():
+        indexes = "pending"
+    elif index_task.cancelled() or index_task.exception() is not None or not index_task.result():
+        indexes = "degraded"
+    else:
+        indexes = "healthy"
+
+    try:
+        await asyncio.wait_for(db.command("ping"), timeout=1)
+        database = "reachable"
+    except (TimeoutError, PyMongoError):
+        database = "unavailable"
+
+    ready = database == "reachable" and indexes == "healthy"
+    return JSONResponse(
+        {"status": "ready" if ready else "not_ready", "components": {"database": database, "indexes": indexes}},
+        status_code=200 if ready else 503,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 for r in (assistant, assistant_openai, auth, beverages, catalog, commercial, commercial_admin, platform_trials, tables, operations, reports, public, fiado, config, production, print_agents, drive, system, finance, serverbackup, supplier_quotes):
