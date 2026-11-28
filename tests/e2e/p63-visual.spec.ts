@@ -21,19 +21,16 @@ for (const theme of ['dark', 'light'] as const) {
       await page.screenshot({ path: info.outputPath(`${name}.png`), animations: 'disabled' });
     }
 
-    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
+    await page.addInitScript(value => localStorage.setItem('apollo-pdv-theme', value), theme);
     await page.goto(base + '/login');
     await expect(page.getByLabel('Usuário', { exact: true })).toBeVisible();
+    const html = page.locator('html');
+    await expect(html).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
     await capture('login');
     await page.getByLabel('Usuário', { exact: true }).fill('p40admin');
     await page.getByLabel('Senha', { exact: true }).fill('P40-Fictitious-Password!');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page.getByTestId('apollo-ribbon')).toBeVisible();
-    const html = page.locator('html');
-    if (!(await html.evaluate((element, value) => element.classList.contains(value), theme))) {
-      await page.getByTestId('theme-toggle').click();
-    }
-
     for (const route of routes) {
       await test.step(route || 'painel', async () => {
         expect((await page.goto(base + '/' + route))?.ok()).toBe(true);
