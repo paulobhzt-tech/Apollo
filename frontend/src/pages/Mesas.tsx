@@ -670,6 +670,17 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
   const busy = openT.isPending || send.isPending || removeItems.isPending || status.isPending ||
     release.isPending || cancelTable.isPending || transfer.isPending || merge.isPending || pay.isPending;
   const nestedOpen = catalogOpen || !!organization || customerSearchOpen || !!selectedOperation || qrOpen || reviewOpen || partialOpen || payOpen || preBill || !!invoice || !!removing || !!editingDraft || !!optFor;
+  useEffect(() => {
+    if (!table.order_id || nestedOpen || pendingConfirmation || busy) return;
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== "F3" || event.defaultPrevented || !productSearchRef.current) return;
+      event.preventDefault();
+      productSearchRef.current.focus();
+      productSearchRef.current.select();
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, [table.order_id, nestedOpen, pendingConfirmation, busy]);
   const editingOpening = !table.order_id && (people !== "2" || !!name.trim());
   const [editingCustomers, setEditingCustomers] = useState(false);
   const requestClose = () => {
@@ -717,15 +728,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
     <Dialog open onOpenChange={(open) => { if (!open) requestClose(); }} disablePointerDismissal>
       <DialogContent className="apollo-station-window" data-layout={screenMode} showCloseButton={false}
         initialFocus={headingRef}>
-      <section aria-labelledby="table-workspace-heading" className="apollo-station" data-layout={screenMode} data-testid="table-sheet"
-        onKeyDown={(event) => {
-          if (event.defaultPrevented || nestedOpen) return;
-          if (event.key === "F3" && table.order_id && !pendingConfirmation && !busy) {
-            event.preventDefault();
-            productSearchRef.current?.focus();
-            productSearchRef.current?.select();
-          }
-        }}>
+      <section aria-labelledby="table-workspace-heading" className="apollo-station" data-layout={screenMode} data-testid="table-sheet">
         <header className="apollo-station-header">
           <div className="min-w-0">
             <DialogTitle ref={headingRef} tabIndex={-1} id="table-workspace-heading" className="font-heading text-lg font-semibold leading-tight" data-testid="table-sheet-title">Atendimento — {kindLabel(table.kind)} {table.number}</DialogTitle>
