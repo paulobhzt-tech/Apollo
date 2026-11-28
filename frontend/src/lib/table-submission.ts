@@ -5,6 +5,7 @@ export interface TableSubmission {
   orderId: string;
   payload: string;
   autoSync?: boolean;
+  savedAt?: string;
 }
 
 export function tableSubmissionKey(context: QueueContext, tableId: string, orderId: string) {
@@ -57,7 +58,7 @@ export async function reserveTableSubmission(key: string, proposed: TableSubmiss
     if (previous && previous.payload !== proposed.payload) {
       throw new Error("Confira o envio anterior antes de editar os itens.");
     }
-    return previous ? { ...previous, autoSync: previous.autoSync || proposed.autoSync } : proposed;
+    return previous ? { ...previous, autoSync: previous.autoSync || proposed.autoSync } : { ...proposed, savedAt: new Date().toISOString() };
   });
   if (!saved) throw new Error("Envio sem referência gravada.");
   return saved;
@@ -66,7 +67,7 @@ export async function reserveTableSubmission(key: string, proposed: TableSubmiss
 export const clearTableSubmission = (key: string, ref: string) =>
   access(key, "readwrite", previous => previous?.ref === ref ? null : previous);
 
-export function listAutomaticTableSubmissions(context: QueueContext): Promise<{ key: string; tableId: string; submission: TableSubmission }[]> {
+export function listTableSubmissions(context: QueueContext): Promise<{ key: string; tableId: string; submission: TableSubmission }[]> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open("apollo-table-submissions", 1);
     open.onupgradeneeded = () => open.result.createObjectStore("submissions");
@@ -83,7 +84,7 @@ export function listAutomaticTableSubmissions(context: QueueContext): Promise<{ 
         const cursor = request.result;
         if (!cursor) return;
         const submission = cursor.value as TableSubmission;
-        if (typeof cursor.key === "string" && cursor.key.startsWith(prefix) && submission?.autoSync === true) {
+        if (typeof cursor.key === "string" && cursor.key.startsWith(prefix) && typeof submission?.ref === "string") {
           try {
             const [, tableId, orderId] = JSON.parse(cursor.key);
             if (typeof tableId === "string" && orderId === submission.orderId) {

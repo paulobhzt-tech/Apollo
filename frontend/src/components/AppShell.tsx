@@ -1,3 +1,4 @@
+import SyncControl from "@/components/SyncControl";
 import { DisplayControls } from "@/components/DisplayPreferences";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -342,6 +343,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               onClick={() => saveMenu({ ...menu, theme: resolvedTheme === "dark" ? "light" : "dark" })}>
               {resolvedTheme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
             </button>
+            <SyncControl />
             <Button variant="ghost" size="sm" className="min-h-11" aria-label="Bloquear ou trocar operador" onClick={() => setOperatorOpen(true)}>
               <LockKeyhole className="size-4 shrink-0" /> Operador
             </Button>
@@ -393,6 +395,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
             <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => { setMenuSearch(""); setOpen(true); }}><Search className="size-4" /> Pesquisar</Button>
               <OfflineBadge />
+              <SyncControl />
               <details className="relative z-10">
                 <summary data-testid="display-controls-trigger" className="cursor-pointer rounded px-2 py-1 text-xs font-medium hover:bg-muted">Visualização</summary>
                 <div className="absolute right-0 mt-2 w-[min(19rem,80vw)] rounded border border-border bg-popover p-2 shadow-lg">

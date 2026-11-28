@@ -257,3 +257,46 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
     }));
   }
 });
+
+test("SYNC reports a saved table submission and retries it through the real API", async ({ page }, info) => {
+  await page.goto(base + "/login");
+  await page.getByLabel("Usuário", { exact: true }).fill("p40admin");
+  await page.getByLabel("Senha", { exact: true }).fill("P40-Fictitious-Password!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.getByTestId("global-sync")).toBeVisible();
+  await page.goto(base + "/mesas");
+  await page.getByTestId("table-card-402").click();
+  const open = page.getByTestId("open-table-button");
+  if (await open.isVisible()) await open.click();
+  await page.getByTestId("product-card-p40product").click();
+
+  const requestUrl = "**/api/tables/p40table402/items";
+  let reference: string | undefined;
+  await page.route(requestUrl, async route => {
+    reference = route.request().postDataJSON().client_ref;
+    await route.abort("connectionreset");
+  });
+  await page.getByTestId("send-to-kitchen-button").click();
+  await page.getByTestId("waiter-confirm-send").click();
+  await expect(page.getByText(/Envio aguardando confirmação/)).toBeVisible();
+  expect(reference).toBeTruthy();
+  await page.unroute(requestUrl);
+  await page.getByTestId("table-workspace-close").click();
+
+  await page.getByTestId("global-sync").click();
+  const panel = page.getByRole("dialog", { name: "Sincronização deste dispositivo" });
+  await expect(panel.getByTestId("global-sync-state")).toHaveText("Pendências");
+  await panel.screenshot({ path: info.outputPath("sync-pendente.png") });
+  const acknowledgment = page.waitForResponse(response =>
+    response.url().endsWith("/api/tables/p40table402/items") && response.request().method() === "POST");
+  await panel.getByRole("button", { name: "Sincronizar agora" }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  const response = await acknowledgment;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().client_ref).toBe(reference);
+  await expect(panel.getByTestId("global-sync-state")).toHaveText("Sincronizado");
+  const order = await (await page.request.get(base + "/api/tables/p40table402/order")).json();
+  expect(order.items.filter((item: { product_id: string }) => item.product_id === "p40product")).toHaveLength(1);
+});

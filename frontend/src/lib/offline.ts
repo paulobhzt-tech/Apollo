@@ -6,7 +6,7 @@ import { ApiError, apiGet, apiPost } from "./api";
 import { queryClient } from "./queryClient";
 import type { PayIn, Product, QuickSaleIn } from "./types";
 import { deviceTag, kv } from "./desktop";
-import { clearTableSubmission, listAutomaticTableSubmissions, pauseAutomaticTableSubmission, readTableSubmission } from "./table-submission";
+import { clearTableSubmission, listTableSubmissions, pauseAutomaticTableSubmission, readTableSubmission } from "./table-submission";
 import { withRequestTimeout } from "./request-timeout";
 
 import { contextToken, queueKeys, sameContext, sameQueuedRequest, validContext, type QueueContext } from "./queue-context";
@@ -175,8 +175,8 @@ export function cachedMenu(): Product[] {
 }
 
 let syncing = false;
-export async function syncQueue(options: { force?: boolean } = {}): Promise<{ synced: number; failed: number }> {
-  if (syncing || isOffline() || !activeContext) return { synced: 0, failed: 0 };
+export async function syncQueue(options: { force?: boolean; expectedContext?: QueueContext } = {}): Promise<{ synced: number; failed: number }> {
+  if (syncing || isOffline() || !activeContext || (options.expectedContext && !sameContext(options.expectedContext, activeContext))) return { synced: 0, failed: 0 };
   const context = { ...activeContext };
   // Web Locks serialize replay across tabs on the same origin.
   // The backend client_ref protects desktop windows on other origins.
@@ -339,15 +339,18 @@ setInterval(() => {
 }, 60_000);
 
 let syncingTableSubmissions = false;
-export async function syncTableSubmissions() {
+export async function syncTableSubmissions(expectedContext?: QueueContext) {
   const context = activeContext;
-  if (!context || isOffline() || syncingTableSubmissions || typeof indexedDB === "undefined") return;
+  if (!context || isOffline() || syncingTableSubmissions || typeof indexedDB === "undefined" ||
+      (expectedContext && !sameContext(expectedContext, context))) return;
   syncingTableSubmissions = true;
   const canSend = () => sameContext(context, activeContext) && !isOffline();
+  const result = { synced: 0, unavailable: false, authRequired: false };
   const flush = async () => {
     if (!canSend()) return;
-    for (const { key, tableId, submission } of await listAutomaticTableSubmissions(context)) {
+    for (const { key, tableId, submission } of await listTableSubmissions(context)) {
       if (!canSend()) break;
+      if (!submission.autoSync) continue;
       const saved = await readTableSubmission(key);
       if (!saved?.autoSync || saved.ref !== submission.ref || !canSend()) continue;
       try {
@@ -355,7 +358,11 @@ export async function syncTableSubmissions() {
           order_id: saved.orderId, client_ref: saved.ref, items: JSON.parse(saved.payload), sync_context: context,
         }, signal), 15_000);
       } catch (error) {
-        if (!(error instanceof ApiError) || [401, 408, 425, 429].includes(error.status) || error.status >= 500) break;
+        if (!(error instanceof ApiError) || [401, 408, 425, 429].includes(error.status) || error.status >= 500) {
+          result.authRequired = error instanceof ApiError && error.status === 401;
+          result.unavailable = !result.authRequired;
+          break;
+        }
         const remaining = await pauseAutomaticTableSubmission(key, saved.ref);
         if (canSend()) {
           queryClient.setQueryData(["table-submission", key], remaining);
@@ -363,6 +370,7 @@ export async function syncTableSubmissions() {
         }
         continue;
       }
+      result.synced++;
       const remaining = await clearTableSubmission(key, saved.ref);
       if (canSend()) {
         queryClient.setQueryData(["table-submission", key], remaining);
@@ -381,8 +389,10 @@ export async function syncTableSubmissions() {
       await flush();
     }
   } catch (error) {
+    result.unavailable = true;
     console.warn("Não foi possível sincronizar a fila de mesas.", error);
   } finally {
     syncingTableSubmissions = false;
   }
+  return result;
 }

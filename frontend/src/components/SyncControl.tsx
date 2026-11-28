@@ -1,0 +1,120 @@
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ApiError, apiGet } from "@/lib/api";
+import { fmtDateTime } from "@/lib/format";
+import { lastSync, syncQueue, syncTableSubmissions, useOffline } from "@/lib/offline";
+import { contextToken, sameContext, type QueueContext } from "@/lib/queue-context";
+import { withRequestTimeout } from "@/lib/request-timeout";
+import { listTableSubmissions } from "@/lib/table-submission";
+import { cn } from "@/lib/utils";
+
+export default function SyncControl() {
+  const { context } = useOffline();
+  return <SyncStatus key={context ? contextToken(context) : "unbound"} />;
+}
+
+function SyncStatus() {
+  const { offline, queue, rejected, context } = useOffline();
+  const [open, setOpen] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [lastAttempt, setLastAttempt] = useState<string | null>(null);
+  const [lastContact, setLastContact] = useState<string | null>(null);
+  const [lastConfirmed, setLastConfirmed] = useState<string | null>(null);
+  const [problem, setProblem] = useState<"auth" | "connection" | null>(null);
+  const busy = useRef(false);
+
+  const tables = useQuery({
+    queryKey: ["sync-local-tables", context ? contextToken(context) : null],
+    queryFn: async () => {
+      if (!context) return [];
+      const entries = await listTableSubmissions(context);
+      return entries.map(({ submission }) => ({ autoSync: submission.autoSync, savedAt: submission.savedAt }));
+    },
+    enabled: !!context && typeof indexedDB !== "undefined",
+    networkMode: "always",
+    refetchInterval: open ? 5_000 : 15_000,
+  });
+  const known = tables.data ?? [];
+  const pending = queue.length + known.length;
+  const review = rejected.length + known.filter(({ autoSync }) => !autoSync).length;
+  const timestamps = [...queue.map(({ queued_at }) => queued_at), ...known.flatMap(({ savedAt }) => savedAt ? [savedAt] : [])];
+  const oldest = timestamps.sort()[0];
+  const salesSync = lastSync();
+  const confirmed = [lastConfirmed, salesSync?.synced ? salesSync.at : null].filter(Boolean).sort().at(-1);
+  const authRequired = !context || problem === "auth";
+  const failed = problem === "connection" || tables.isError;
+  const state = offline ? "Offline" : authRequired ? "Reautenticação" : running ? "Sincronizando" :
+    failed ? "Falha" : pending || review ? "Pendências" : confirmed ? "Sincronizado" : "Verificar conexão";
+
+  async function synchronize() {
+    if (busy.current || offline || !context) return;
+    busy.current = true;
+    setRunning(true);
+    setProblem(null);
+    setLastAttempt(new Date().toISOString());
+    try {
+      const authenticated = await withRequestTimeout(
+        signal => apiGet<QueueContext>("/auth/sync-context", signal), 5_000,
+      );
+      setLastContact(new Date().toISOString());
+      if (!sameContext(context, authenticated)) {
+        setProblem("auth");
+        return;
+      }
+      const sales = await syncQueue({ force: true, expectedContext: context });
+      const orders = await syncTableSubmissions(context);
+      if (sales.synced || orders?.synced) setLastConfirmed(new Date().toISOString());
+      if (orders?.authRequired) setProblem("auth");
+      else if (orders?.unavailable) setProblem("connection");
+    } catch (error) {
+      if (error instanceof ApiError) setLastContact(new Date().toISOString());
+      setProblem(error instanceof ApiError && error.status === 401 ? "auth" : "connection");
+    } finally {
+      void tables.refetch();
+      busy.current = false;
+      setRunning(false);
+    }
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="global-sync"
+        className={cn(
+          offline || failed ? "text-red-700 dark:text-red-300" : authRequired ? "text-violet-700 dark:text-violet-300" :
+          running ? "text-blue-700 dark:text-blue-300" : pending || review ? "text-amber-800 dark:text-amber-300" :
+          confirmed ? "text-emerald-700 dark:text-emerald-300" : "",
+        )}>
+        <RefreshCw className={cn("size-4", running && "motion-safe:animate-spin")} aria-hidden="true" />
+        SYNC <span className="sr-only">· {state}</span>
+        {pending > 0 && <span aria-label={`${pending} registros pendentes`}>{pending}</span>}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader><DialogTitle>Sincronização deste dispositivo</DialogTitle></DialogHeader>
+          <p role="status" data-testid="global-sync-state">{state}</p>
+          <dl className="grid grid-cols-2 gap-2 break-words text-sm">
+            <dt>Vendas aguardando envio</dt><dd>{queue.length}</dd>
+            <dt>Envios de mesa pendentes</dt><dd>{tables.data ? known.length : "Indisponível"}</dd>
+            <dt>Em revisão</dt><dd>{review}</dd>
+            <dt>Registro mais antigo com data</dt><dd>{oldest ? fmtDateTime(oldest) : "Indisponível"}</dd>
+            <dt>Última tentativa manual</dt><dd>{lastAttempt ? fmtDateTime(lastAttempt) : "Nesta sessão, nenhuma"}</dd>
+            <dt>Último contato verificado</dt><dd>{lastContact ? fmtDateTime(lastContact) : "Nesta sessão, nenhum"}</dd>
+            <dt>Último envio confirmado</dt><dd>{confirmed ? fmtDateTime(confirmed) : "Indisponível"}</dd>
+          </dl>
+          {queue.some(({ last_error }) => last_error) && <p className="text-sm text-muted-foreground">
+            Falha anterior na fila de vendas: {queue.find(({ last_error }) => last_error)?.last_error}
+          </p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" disabled={running || offline || !context || problem === "auth"}
+              onClick={() => void synchronize()}>Sincronizar agora</Button>
+            <Link className="text-sm text-primary underline" to="/mesas-offline" onClick={() => setOpen(false)}>Mesas offline</Link>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
