@@ -79,7 +79,11 @@ for (const theme of ['dark', 'light'] as const) {
         await capture(`caixa-periodo-${width}`);
 
         await page.goto(base + '/financeiro');
-        await page.getByRole('button', { name: 'Comparar anos' }).click();
+        // The seeded admin has no backup destination. Its warning pushes the controls down.
+        await expect(page.getByTestId('backup-setup-required')).toBeVisible();
+        const compare = page.getByRole('button', { name: 'Comparar anos' });
+        await compare.click();
+        await expect(compare).toHaveAttribute('aria-pressed', 'true');
         const annual = page.getByRole('table', { name: 'Comparação anual do DRE' });
         await expect(annual.getByRole('row')).toHaveCount(6);
         await capture(`dre-anual-${width}`);
