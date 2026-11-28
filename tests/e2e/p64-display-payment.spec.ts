@@ -78,6 +78,14 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
   await popup.getByRole("button", { name: /^R\$\s*5,00$/ }).click();
   await page.getByTestId("payment-add-button").click();
   await page.getByTestId("payment-method-credito").click();
+  await expect(popup.getByRole("button", { name: /^R\$\s*5,00$/ })).toHaveCount(0);
+  const percentage = popup.getByLabel("Percentual do total");
+  const selectPercentage = popup.getByRole("button", { name: "Usar percentual" });
+  await percentage.fill("60");
+  await expect(selectPercentage).toBeDisabled();
+  await percentage.fill("50");
+  await selectPercentage.click();
+  await expect(popup.getByTestId("payment-amount-input")).toHaveValue("5,00");
   await page.getByTestId("card-brand-visa").click();
   await popup.getByLabel("Operadora", { exact: true }).fill("Operadora fictícia");
   await popup.getByLabel("Parcelas", { exact: true }).selectOption("3");

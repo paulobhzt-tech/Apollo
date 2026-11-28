@@ -154,10 +154,15 @@ jobs:
             before=p648
             after=p649
           fi
-          if [[ ( "$GITHUB_REF_NAME" == feat/p64-10-finalizacao-visual-operacional || "$GITHUB_REF_NAME" == feat/p64-11-finalizacao-integral-operacional ) ]]; then
+          if [[ "$GITHUB_REF_NAME" == feat/p64-10-finalizacao-visual-operacional ]]; then
             baseline=a2db473b2d3551fc7e50e9f99de58bb9e4ccb728
             before=p649
             after=p6410
+          fi
+          if [[ "$GITHUB_REF_NAME" == feat/p64-11-finalizacao-integral-operacional ]]; then
+            baseline=9716e2a3712220875652eae944c2d66177629b71
+            before=p6410
+            after=p6411
           fi
           git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
           previous="$RUNNER_TEMP/apollo-p646"
