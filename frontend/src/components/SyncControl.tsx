@@ -82,7 +82,10 @@ function SyncStatus() {
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="global-sync"
+      <Button size="sm" variant="outline" onClick={() => {
+        setOpen(true);
+        if (context && typeof indexedDB !== "undefined") void tables.refetch();
+      }} data-testid="global-sync"
         className={cn(
           offline || failed ? "text-red-700 dark:text-red-300" : authRequired ? "text-violet-700 dark:text-violet-300" :
           running ? "text-blue-700 dark:text-blue-300" : pending || review ? "text-amber-800 dark:text-amber-300" :

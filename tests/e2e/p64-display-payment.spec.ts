@@ -272,14 +272,17 @@ test("SYNC reports a saved table submission and retries it through the real API"
 
   const requestUrl = "**/api/tables/p40table402/items";
   let reference: string | undefined;
+  let accepted = false;
   await page.route(requestUrl, async route => {
     reference = route.request().postDataJSON().client_ref;
+    accepted = (await route.fetch()).ok();
     await route.abort("connectionreset");
   });
   await page.getByTestId("send-to-kitchen-button").click();
   await page.getByTestId("waiter-confirm-send").click();
   await expect(page.getByText(/Envio aguardando confirmação/)).toBeVisible();
   expect(reference).toBeTruthy();
+  expect(accepted).toBe(true);
   await page.unroute(requestUrl);
   await page.getByTestId("table-workspace-close").click();
 
