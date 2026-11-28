@@ -7,7 +7,8 @@ from pymongo import MongoClient
 assert os.environ["DB_NAME"] == "apollo_p40_browser_fictitious"
 assert os.environ["MONGO_URL"].startswith("mongodb://127.0.0.1:")
 db=MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
-base="https://127.0.0.1:8001"
+port = int(os.environ.get("APOLLO_LOAD_PORT", "8001"))
+base = f"https://127.0.0.1:{port}"
 tls=ssl.create_default_context(cafile="/tmp/apollo-p41-tls/apollo-local-ca.crt")
 clients=[]
 measurements=[]

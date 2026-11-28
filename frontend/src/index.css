@@ -244,10 +244,21 @@
     .apollo-shortcut-row > a:nth-child(n + 11) { display: none; }
 }
 
-/* The order and catalog share the station. The order actions stay outside the scrolling area. */
+/* Keep the station inside the viewport even when global notices are visible. */
+#root:has(> .apollo-station-shell) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.apollo-station-shell {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The order actions stay outside the scrolling area. */
 .apollo-station {
   container-type: inline-size;
-  height: 100dvh;
+  height: 100%;
   min-width: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;

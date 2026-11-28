@@ -124,17 +124,20 @@ jobs:
           npx playwright test --config=p47.config.ts p55-offline-tables.spec.ts --output=test-results/p646-offline --reporter=list --trace retain-on-failure | tee ../evidence/p646-offline.log
       - name: Testar carga e conciliação em banco separado
         if: (github.ref_name == 'feat/p64-6-finalizacao-interface-homologacao-operacional' || ((github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional')) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao')) && matrix.browser == 'chromium'
+        env:
+          APOLLO_LOAD_PORT: '18001'
         run: |
-          set -o pipefail
+          set -euo pipefail
           export DB_NAME=apollo_p40_browser_fictitious
+          export CORS_ORIGINS="https://127.0.0.1:$APOLLO_LOAD_PORT"
           python backend/p40_seed_ci.py
           (
             cd backend
-            exec python -m uvicorn server:app --host 127.0.0.1 --port 8001 --ssl-keyfile /tmp/apollo-p41-tls/server.key --ssl-certfile /tmp/apollo-p41-tls/server.crt
+            exec python -m uvicorn server:app --host 127.0.0.1 --port "$APOLLO_LOAD_PORT" --ssl-keyfile /tmp/apollo-p41-tls/server.key --ssl-certfile /tmp/apollo-p41-tls/server.crt
           ) > evidence/load-backend.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          curl --retry 15 --retry-connrefused --retry-delay 1 --cacert /tmp/apollo-p41-tls/apollo-local-ca.crt -fsS "$APOLLO_E2E_BASE_URL/api/" >/dev/null
+          curl --retry 15 --retry-connrefused --retry-delay 1 --cacert /tmp/apollo-p41-tls/apollo-local-ca.crt -fsS "$CORS_ORIGINS/api/" >/dev/null
           python tools/p45-load.py | tee evidence/p646-load.log
           python tools/p45-two-cashiers.py | tee evidence/p646-cashiers.log
       - name: Compare with the previous interface

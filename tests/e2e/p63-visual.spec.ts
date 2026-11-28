@@ -31,6 +31,10 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByLabel('Senha', { exact: true }).fill('P40-Fictitious-Password!');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page.getByTestId('apollo-ribbon')).toBeVisible();
+    if (!(await html.evaluate((element, value) => element.classList.contains(value), theme))) {
+      await page.getByTestId('theme-toggle').click();
+    }
+
     for (const route of routes) {
       await test.step(route || 'painel', async () => {
         expect((await page.goto(base + '/' + route))?.ok()).toBe(true);

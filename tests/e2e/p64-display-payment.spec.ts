@@ -178,6 +178,9 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   await expect(workspace.getByRole("region", { name: "Catálogo de produtos" })).toBeVisible();
   await expect(workspace.getByRole("region", { name: "Itens do pedido" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Atendimento — Mesa 401" })).toHaveCount(0);
+  if (process.env.APOLLO_DEMO_MODE === "true") {
+    await expect(page.getByTestId("demo-notice")).toBeVisible();
+  }
   for (const [width, height] of [[1366, 768], [1920, 1080], [2560, 1440]]) {
     await page.setViewportSize({ width, height });
     const catalog = await workspace.getByRole("region", { name: "Catálogo de produtos" }).boundingBox();
