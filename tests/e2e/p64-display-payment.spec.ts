@@ -280,6 +280,7 @@ test("SYNC reports a saved table submission and retries it through the real API"
   });
   await page.getByTestId("send-to-kitchen-button").click();
   await page.getByTestId("waiter-confirm-send").click();
+  await expect(page.getByTestId("waiter-confirm-send")).toBeHidden();
   await expect(page.getByText(/Envio aguardando confirmação/)).toBeVisible();
   expect(reference).toBeTruthy();
   expect(accepted).toBe(true);
