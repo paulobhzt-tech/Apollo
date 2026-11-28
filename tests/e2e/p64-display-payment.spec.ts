@@ -203,7 +203,7 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   const catalog = page.getByRole("dialog", { name: /Cardápio/ });
   const search = catalog.getByTestId("table-catalog-search");
   await expect(search).toBeFocused();
-  await search.fill("p40product");
+  await search.fill("Espetinho P40");
   await catalog.getByTestId("product-card-p40product").click();
   await catalog.getByTestId("product-card-p40product").click();
   await expect(catalog.getByRole("status")).toContainText("20,00");
