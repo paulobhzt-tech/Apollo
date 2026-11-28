@@ -94,10 +94,16 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
   const change = Math.max(0, Math.round((paid - total) * 100) / 100);
   const { people, amount: share, extraAmount, extraPeople } = equalBillShares(total, Number(splitN));
   const percentShare = previewBillShare(total, "percentage", percentage);
-  const hasFiadoPayment = payments.some((payment) => payment.method === "fiado");
+  const fiadoCents = payments.reduce((sum, payment) =>
+    payment.method === "fiado" ? sum + Math.round(payment.amount * 100) : sum, 0);
+  const hasFiadoPayment = fiadoCents > 0;
+  const availableCreditCents = fiadoCust && fiadoCust.credit_limit > 0
+    ? Math.max(0, Math.round(fiadoCust.credit_limit * 100) - Math.round(fiadoCust.balance * 100))
+    : null;
   const value = amount.trim() ? cashAmount(amount) : remaining;
   const valueCents = value === null ? 0 : Math.round(value * 100);
   const roundedValue = Number.isSafeInteger(valueCents) ? valueCents / 100 : 0;
+  const exceedsCredit = availableCreditCents !== null && fiadoCents + valueCents > availableCreditCents;
   const pixReceived = roundedValue > 0 && roundedValue === confirmedPixAmount;
   const methodsReady = METHODS.some((entry) => entry.m === method);
   const availableBrands = settings.data?.card_brands ?? BRANDS;
@@ -111,7 +117,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
   } : {};
   const canAdd = !pending && validDiscount && methodsReady && roundedValue > 0 && remaining > 0 &&
     (method === "dinheiro" || roundedValue <= remaining) &&
-    (!isCard || (brand !== null && availableBrands.includes(brand) && cardCodesValid)) && (method !== "fiado" || !!fiadoCust) &&
+    (!isCard || (brand !== null && availableBrands.includes(brand) && cardCodesValid)) && (method !== "fiado" || (!!fiadoCust && !exceedsCredit)) &&
     (method !== "pix" || (pixReceived && !!reference.trim() && !duplicatePix));
 
   function updateAmount(next: number) {
@@ -143,7 +149,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
     setConfirmedPixAmount(null);
   }
   const cashChangeOk = change <= payments.filter((payment) => payment.method === "dinheiro").reduce((sum, payment) => sum + payment.amount, 0) + 0.001;
-  const canConfirm = validDiscount && (disc === 0 || discountReason.trim().length >= 3) && payments.length > 0 && remaining === 0 && cashChangeOk && !pending && !connectionRequired && !review;
+  const canConfirm = (!hasFiadoPayment || availableCreditCents === null || fiadoCents <= availableCreditCents) && validDiscount && (disc === 0 || discountReason.trim().length >= 3) && payments.length > 0 && remaining === 0 && cashChangeOk && !pending && !connectionRequired && !review;
 
   function finish(print: boolean) {
     if (!canConfirm) return;
@@ -238,7 +244,10 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
                 </SelectContent>
               </Select>
               {hasFiadoPayment && <p className="text-xs text-muted-foreground">Para trocar o cliente, remova os lançamentos em fiado.</p>}
-              {fiadoCust && fiadoCust.credit_limit > 0 && <p className="text-xs text-zinc-500">Limite disponível: {brl(fiadoCust.credit_limit - fiadoCust.balance)}</p>}
+              {availableCreditCents !== null && <p className="text-xs text-muted-foreground">
+                Limite disponível nesta venda: {brl(Math.max(0, availableCreditCents - fiadoCents) / 100)}
+              </p>}
+              {exceedsCredit && <p role="alert" className="text-xs text-destructive">O valor ultrapassa o limite disponível do cliente.</p>}
               {customers.isError && <p role="alert" className="text-xs text-destructive">Não foi possível consultar os clientes.</p>}
               {customers.data?.length === 0 && <p className="text-xs text-amber-300">Cadastre clientes em “Conta Fiado”.</p>}
             </div>
@@ -252,25 +261,30 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
             <Button className="w-full justify-between" variant="outline" disabled={!remaining || pending} onClick={() => updateAmount(remaining)}>
               Usar saldo <span className="font-mono">{brl(remaining)}</span>
             </Button>
-            <div className="grid grid-cols-3 gap-1" aria-label="Valores rápidos">
+            {method === "dinheiro" && <div className="grid grid-cols-3 gap-1" aria-label="Valores rápidos">
               {[2, 5, 10, 20, 50, 100].map((quick) => (
-                <Button key={quick} variant="outline" size="sm" disabled={pending || (method !== "dinheiro" && quick > remaining)}
+                <Button key={quick} variant="outline" size="sm" disabled={pending || !remaining}
                   onClick={(event) => {
                     const cents = event.shiftKey ? Math.round((cashAmount(amount) ?? 0) * 100) + quick * 100 : quick * 100;
                     if (Number.isSafeInteger(cents)) updateAmount(cents / 100);
                   }} className="min-w-0 font-mono">{brl(quick)}</Button>
               ))}
-            </div>
+            </div>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">Segure Shift ao clicar para somar.</p>
+              {method === "dinheiro" && <p className="text-xs text-muted-foreground">Segure Shift ao clicar para somar.</p>}
               <Button size="xs" variant="ghost" disabled={!amount || pending} onClick={() => updateAmount(0)}>Zerar valor</Button>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Input aria-label="Percentual do total" className="w-28" inputMode="decimal" placeholder="% do total"
-              value={percentage} onChange={(event) => setPercentage(event.target.value)} />
-            <Button size="sm" variant="outline" disabled={!percentShare || !remaining || pending}
-              onClick={() => { if (percentShare) { setAmount(Math.min(remaining, percentShare.amount).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })); setConfirmedPixAmount(null); } }}>Usar percentual</Button>
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <Label htmlFor="payment-share-percent" className="text-xs text-muted-foreground">Percentual do total</Label>
+              <Input id="payment-share-percent" className="mt-1 w-28" inputMode="decimal" placeholder="%"
+                disabled={pending} value={percentage} onChange={(event) => setPercentage(event.target.value)} />
+            </div>
+            <Button size="sm" variant="outline" disabled={!percentShare || percentShare.amount > remaining || pending}
+              onClick={() => { if (percentShare) updateAmount(percentShare.amount); }}>Usar percentual</Button>
+            {percentShare && percentShare.amount > remaining &&
+              <p role="status" className="basis-full text-xs text-muted-foreground">A cota de {brl(percentShare.amount)} excede o saldo de {brl(remaining)}.</p>}
           </div>
           {method === "pix" && (
             <div className="space-y-3 rounded-lg border border-sky-400/25 p-3">
