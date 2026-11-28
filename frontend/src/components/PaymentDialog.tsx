@@ -128,6 +128,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
   function selectMethod(next: PayMethod) {
     if (next === method) return;
     setMethod(next);
+    setBrand(null);
     setCardFields(emptyCardFields);
     setConfirmedPixAmount(null);
     setReference("");
@@ -144,6 +145,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
     setPayments((current) => [...current, { method, amount: roundedValue, brand: isCard ? brand : null, details }]);
     setAmount("");
     setNote("");
+    setBrand(null);
     setCardFields(emptyCardFields);
     setReference("");
     setConfirmedPixAmount(null);
@@ -196,7 +198,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           {isCard && (
             <div className="space-y-1.5" data-testid="card-brand-picker">
               <p className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">Bandeira do cartão</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-2">
                 {availableBrands.map((b) => (
                   <button key={b} type="button" onClick={() => setBrand(b)} aria-pressed={brand === b} disabled={pending} data-testid={`card-brand-${b}`}
                     className={cn("flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-sm font-semibold transition-colors duration-150 active:scale-95",

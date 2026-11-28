@@ -87,6 +87,11 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
   await selectPercentage.click();
   await expect(popup.getByTestId("payment-amount-input")).toHaveValue("5,00");
   await page.getByTestId("card-brand-visa").click();
+  await page.getByTestId("payment-method-debito").click();
+  await expect(page.getByTestId("card-brand-visa")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("payment-add-button")).toBeDisabled();
+  await page.getByTestId("payment-method-credito").click();
+  await page.getByTestId("card-brand-visa").click();
   await popup.getByLabel("Operadora", { exact: true }).fill("Operadora fictícia");
   await popup.getByLabel("Parcelas", { exact: true }).selectOption("3");
   await page.getByTestId("payment-add-button").click();
