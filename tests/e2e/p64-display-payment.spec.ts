@@ -177,7 +177,9 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   const workspace = page.getByRole("region", { name: "Atendimento — Mesa 401" });
   await expect(workspace.getByRole("region", { name: "Catálogo de produtos" })).toBeVisible();
   await expect(workspace.getByRole("region", { name: "Itens do pedido" })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Atendimento — Mesa 401" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Atendimento — Mesa 401" })).toBeVisible();
+  await expect(page.getByTestId("tables-grid")).toBeAttached();
+  await expect(page).toHaveURL(base + "/mesas");
   if (process.env.APOLLO_DEMO_MODE === "true") {
     await expect(page.getByTestId("demo-notice")).toBeVisible();
   }
@@ -191,16 +193,30 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   }
   await page.keyboard.press("F3");
   await expect(page.getByTestId("table-product-search")).toBeFocused();
-  await page.getByRole("button", { name: "Centralizar área de atendimento" }).click();
   await expect(workspace).toHaveAttribute("data-layout", "centered");
   await page.getByRole("button", { name: "Expandir área de atendimento" }).click();
   await expect(workspace).toHaveAttribute("data-layout", "wide");
+  await page.getByRole("button", { name: "Centralizar área de atendimento" }).click();
+  await expect(workspace).toHaveAttribute("data-layout", "centered");
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.getByTestId("product-card-p40product").click();
-  await page.getByTestId("product-card-p40product").click();
+  await workspace.getByTestId("open-table-catalog").click();
+  const catalog = page.getByRole("dialog", { name: /Cardápio/ });
+  const search = catalog.getByTestId("table-catalog-search");
+  await expect(search).toBeFocused();
+  await search.fill("p40product");
+  await catalog.getByTestId("product-card-p40product").click();
+  await catalog.getByTestId("product-card-p40product").click();
+  await expect(catalog.getByRole("status")).toContainText("20,00");
+  await catalog.screenshot({ path: test.info().outputPath("cardapio-interativo.png") });
+  await catalog.getByRole("button", { name: "Voltar ao atendimento" }).click();
   await expect(workspace.getByTestId("pending-line-0")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("atendimento-p647-desktop.png") });
   await page.getByTestId("table-workspace-close").click();
+  await expect(page.getByRole("dialog", { name: "Atendimento — Mesa 401" })).toBeHidden();
+  await page.getByTestId("table-card-401").click();
+  await expect(workspace.getByTestId("pending-line-0")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Atendimento — Mesa 401" })).toBeHidden();
   await switchOperator();
   await signIn("p40caixa1");
   await expect(zoom).toHaveValue("100");

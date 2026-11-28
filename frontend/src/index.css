@@ -244,18 +244,21 @@
     .apollo-shortcut-row > a:nth-child(n + 11) { display: none; }
 }
 
-/* Keep the station inside the viewport even when global notices are visible. */
-#root:has(> .apollo-station-shell) {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
+/* The workspace is a window over the tables board, with a fixed action row. */
+.apollo-station-window {
+  display: block;
+  width: calc(100% - 1rem);
+  max-width: 76rem;
+  height: min(50rem, calc(100dvh - 1rem));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
 }
-.apollo-station-shell {
-  flex: 1;
-  min-height: 0;
+.apollo-station-window[data-layout="wide"] {
+  width: calc(100% - .5rem);
+  max-width: none;
+  height: calc(100dvh - .5rem);
 }
-
-/* The order actions stay outside the scrolling area. */
 .apollo-station {
   container-type: inline-size;
   height: 100%;
@@ -263,10 +266,6 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--background);
-}
-.apollo-station[data-layout="centered"] {
-  max-width: 76rem;
-  margin-inline: auto;
 }
 .apollo-station-header,
 .apollo-station-footer {

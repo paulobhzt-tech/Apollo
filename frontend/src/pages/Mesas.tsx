@@ -128,7 +128,6 @@ export default function Mesas() {
   const [desktopSort, setDesktopSort] = useState<"numero" | "tempo" | "valor">("numero");
   const [mobileFilter, setMobileFilter] = useState<"todas" | "minhas" | "ocupadas" | "livres">(queueView ? "ocupadas" : "todas");
   useEffect(() => { setMobileFilter(queueView ? "ocupadas" : "todas"); }, [queueView]);
-  const [qrTable, setQrTable] = useState<Table | null>(null);
   const [kind, setKind] = useState<Kind>("mesa");
   const [mobileSection, setMobileSection] = useState<"mesa" | "comanda" | "fechar">("mesa");
   const [creating, setCreating] = useState(false);
@@ -172,15 +171,6 @@ export default function Mesas() {
   };
   const counts = list.reduce<Record<string, number>>((a, t) => ({ ...a, [t.status]: (a[t.status] ?? 0) + 1 }), {});
   const canCreate = me?.role === "admin" || me?.role === "caixa";
-
-  if (sel) {
-    return <AppShell roles={["caixa", "garcom"]} workspace>
-      <TableWorkspace key={`${sel.id}:${sel.order_id ?? ""}`} clock={clock} table={sel} onClose={() => setSelId(null)}
-        onQr={setQrTable} qrOpen={!!qrTable} tables={all} canDelete={canCreate}
-        draft={draftKey ? drafts[draftKey] : undefined} onDraftChange={storeDraft} />
-      <QrDialog table={qrTable} onClose={() => setQrTable(null)} />
-    </AppShell>;
-  }
 
   return (
     <AppShell roles={["caixa", "garcom"]}>
@@ -333,6 +323,8 @@ export default function Mesas() {
         </button>
       )}
       <NewTableDialog open={creating} kind={kind} existing={all.filter((t) => t.kind === kind)} onClose={() => setCreating(false)} />
+      {sel && <TableWorkspace key={sel.id} clock={clock} table={sel} onClose={() => setSelId(null)}
+        tables={all} canDelete={canCreate} draft={draftKey ? drafts[draftKey] : undefined} onDraftChange={storeDraft} />}
     </AppShell>
   );
 }
@@ -433,8 +425,8 @@ function guardWorkspaceUnload(event: BeforeUnloadEvent) {
   event.returnValue = true;
 }
 
-function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete, draft, onDraftChange }: {
-  clock: number; table: Table; onClose: () => void; onQr: (t: Table) => void; qrOpen: boolean;
+function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDraftChange }: {
+  clock: number; table: Table; onClose: () => void;
   tables: Table[]; canDelete: boolean; draft?: Pending[]; onDraftChange: (items: SetStateAction<Pending[]>) => void;
 }) {
   const navigate = useNavigate();
@@ -486,13 +478,16 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
   const [grouped, setGrouped] = useTablePreference(`apollo-table-grouped:${me?.id}`, true);
   const [showItemTimes, setShowItemTimes] = useTablePreference(`apollo-table-times:${me?.id}`, false);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
+
   const printStatus = useTablePrintStatus(table.id, table.order_id);
   const confirmedPrints = new Set(printStatus.data?.flatMap((entry) => entry.attempt?.state === "operator_confirmed" ? entry.item_ids ?? [] : []));
   const spoolerItems = new Set(printStatus.data?.flatMap((entry) =>
     entry.attempt?.state === "spooler_accepted" || entry.attempt?.state === "operator_confirmed" ? entry.item_ids ?? [] : [],
   ));
-  const [screenMode, setScreenMode] = useState<"wide" | "centered">("wide");
+  const [screenMode, setScreenMode] = useState<"wide" | "centered">("centered");
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const catalogSearchRef = useRef<HTMLInputElement>(null);
   const [organization, setOrganization] = useState<"transfer" | "merge" | null>(null);
   const productSearchRef = useRef<HTMLInputElement>(null);
   const [showDetails, setShowDetails] = useTablePreference(`apollo-table-details:${me?.id}`, true);
@@ -674,7 +669,7 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
 
   const busy = openT.isPending || send.isPending || removeItems.isPending || status.isPending ||
     release.isPending || cancelTable.isPending || transfer.isPending || merge.isPending || pay.isPending;
-  const nestedOpen = !!organization || customerSearchOpen || !!selectedOperation || qrOpen || reviewOpen || partialOpen || payOpen || preBill || !!invoice || !!removing || !!editingDraft || !!optFor;
+  const nestedOpen = catalogOpen || !!organization || customerSearchOpen || !!selectedOperation || qrOpen || reviewOpen || partialOpen || payOpen || preBill || !!invoice || !!removing || !!editingDraft || !!optFor;
   const editingOpening = !table.order_id && (people !== "2" || !!name.trim());
   const [editingCustomers, setEditingCustomers] = useState(false);
   const requestClose = () => {
@@ -719,11 +714,12 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
   const confirmedCount = items.reduce((sum, item) => item.cancelled ? sum : sum + item.qty, 0);
 
   return (
-    <>
+    <Dialog open onOpenChange={(open) => { if (!open) requestClose(); }} disablePointerDismissal>
+      <DialogContent className="apollo-station-window" data-layout={screenMode} showCloseButton={false}
+        initialFocus={headingRef}>
       <section aria-labelledby="table-workspace-heading" className="apollo-station" data-layout={screenMode} data-testid="table-sheet"
         onKeyDown={(event) => {
           if (event.defaultPrevented || nestedOpen) return;
-          if (event.key === "Escape") { event.preventDefault(); requestClose(); }
           if (event.key === "F3" && table.order_id && !pendingConfirmation && !busy) {
             event.preventDefault();
             productSearchRef.current?.focus();
@@ -732,7 +728,7 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
         }}>
         <header className="apollo-station-header">
           <div className="min-w-0">
-            <h1 ref={headingRef} tabIndex={-1} id="table-workspace-heading" className="font-heading text-lg font-semibold leading-tight" data-testid="table-sheet-title">Atendimento — {kindLabel(table.kind)} {table.number}</h1>
+            <DialogTitle ref={headingRef} tabIndex={-1} id="table-workspace-heading" className="font-heading text-lg font-semibold leading-tight" data-testid="table-sheet-title">Atendimento — {kindLabel(table.kind)} {table.number}</DialogTitle>
             <p className="text-sm text-muted-foreground">{table.name && `${table.name} · `}{STATUS[table.status].label}{o && ` · Pedido #${o.number}`}</p>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -787,7 +783,7 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
                     .catch(() => toast.error("O dispositivo não disponibilizou tela cheia."))}>Alternar tela cheia</Button>}
               </div>
             </details>
-            <Button type="button" variant="outline" size="icon" className="hidden sm:inline-flex"
+            <Button type="button" variant="outline" size="icon"
               aria-label={screenMode === "wide" ? "Centralizar área de atendimento" : "Expandir área de atendimento"}
               title={screenMode === "wide" ? "Centralizar área de atendimento" : "Expandir área de atendimento"}
               onClick={() => setScreenMode((mode) => mode === "wide" ? "centered" : "wide")}>
@@ -807,7 +803,7 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
                 <p className="flex items-start gap-2 text-sm"><Clock className="size-4 shrink-0" /> <span>{table.opened_at ? `${minutesSince(table.opened_at, clock)} min de ocupação · desde ${fmtTime(table.opened_at)}` : "Aguardando abertura"}</span></p>
                 <p className="flex items-start gap-2 text-sm"><Users className="size-4 shrink-0" /> <span>{table.people ?? 0} pessoas presentes{table.waiter_name ? ` · Garçom: ${table.waiter_name}` : " · Garçom não atribuído"}</span></p>
                 {table.customer_name && <p className="text-sm text-muted-foreground">{table.customer_name}</p>}
-                <Button variant="outline" onClick={() => onQr(table)} data-testid="table-qr-button"><QrCode className="size-4" /> QR {table.kind === "mesa" ? "da mesa" : "da comanda"}</Button>
+                <Button variant="outline" onClick={() => setQrOpen(true)} data-testid="table-qr-button"><QrCode className="size-4" /> QR {table.kind === "mesa" ? "da mesa" : "da comanda"}</Button>
                 <RenameRow key={table.id + table.name} table={table} canDelete={canDelete} onDeleted={onClose} />
                 {table.order_id && <>
                   {o?.registered_customer_name && <p className="mb-2 text-sm text-foreground">
@@ -828,10 +824,12 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
             <section className="apollo-station-panel apollo-station-catalog @container" aria-label="Catálogo de produtos">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-semibold">Catálogo de produtos</h2>
+                <Button type="button" size="sm" variant="outline" disabled={send.isPending || !!submission}
+                  onClick={() => setCatalogOpen(true)} data-testid="open-table-catalog">Abrir cardápio</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => productSearchRef.current?.focus()} data-testid="add-items-button"><Search className="size-4" /> Localizar · F3</Button>
               </div>
               <fieldset disabled={send.isPending || !!submission} className="min-w-0" aria-label="Produtos disponíveis">
-                <ProductGrid products={visibleProducts} categories={categories.data ?? []} onAdd={addPending} compact searchInputRef={productSearchRef} searchTestId="table-product-search" />
+                {!catalogOpen && <ProductGrid products={visibleProducts} categories={categories.data ?? []} onAdd={addPending} compact searchInputRef={productSearchRef} searchTestId="table-product-search" />}
               </fieldset>
             </section>
             <section className="apollo-station-panel apollo-station-order" aria-label="Itens do pedido">
@@ -950,6 +948,22 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
           </div>
         </footer>}
       </section>
+      <Dialog open={catalogOpen} onOpenChange={(open) => { if (!open && !optFor) setCatalogOpen(false); }} disablePointerDismissal>
+        <DialogContent initialFocus={catalogSearchRef} showCloseButton={false}
+          className="grid h-[min(42rem,calc(100dvh-1rem))] max-h-none max-w-[min(68rem,calc(100vw-1rem))] grid-rows-[auto_minmax(0,1fr)_auto] gap-2 overflow-hidden p-3 sm:max-w-[min(68rem,calc(100vw-1rem))]">
+          <DialogHeader><DialogTitle>Cardápio · {tableLabel(table)}</DialogTitle></DialogHeader>
+          <fieldset className="min-w-0 overflow-y-auto overscroll-contain" disabled={send.isPending || !!submission}>
+            <ProductGrid products={visibleProducts} categories={categories.data ?? []} onAdd={addPending} compact
+              searchInputRef={catalogSearchRef} searchTestId="table-catalog-search" />
+          </fieldset>
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+            <p role="status">Rascunho · <strong>{brl(draftTotal)}</strong></p>
+            <Button type="button" variant="outline" onClick={() => setCatalogOpen(false)}>Voltar ao atendimento</Button>
+          </footer>
+          <OptionsDialog product={optFor} onClose={() => setOptFor(null)} onConfirm={push} />
+        </DialogContent>
+      </Dialog>
+      <QrDialog table={qrOpen ? table : null} onClose={() => setQrOpen(false)} />
       <Dialog open={!!organization} onOpenChange={(open) => { if (!open && !busy) setOrganization(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{organization === "transfer" ? "Transferir mesa" : "Juntar contas"}</DialogTitle></DialogHeader>
@@ -1011,8 +1025,9 @@ function TableWorkspace({ clock, table, onClose, onQr, qrOpen, tables, canDelete
         else setPending((current) => [...current, line]);
         setEditingDraft(null);
       }} />}
-      <OptionsDialog product={optFor} onClose={() => setOptFor(null)} onConfirm={push} />
-    </>
+      {!catalogOpen && <OptionsDialog product={optFor} onClose={() => setOptFor(null)} onConfirm={push} />}
+      </DialogContent>
+    </Dialog>
   );
 }
 
