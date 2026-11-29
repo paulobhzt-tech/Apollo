@@ -6,7 +6,7 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Request, APIRouter, Depends, HTTPException, Query
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from lib.demo_guard import delivery_simulation_enabled
@@ -16,6 +16,7 @@ from lib.audit import audit_event, verify_event
 from lib.cash_scope import cash_scope, independent_cash, claim_cash, prepare_cash_mode
 from lib.auth import cancel_authorizer, current_user, require
 from lib.sync_identity import validate_sync_context
+from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.db import db
 from lib.orders import (MARKET_FEES, build_items, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
                         fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, refresh_totals)
@@ -42,11 +43,28 @@ def sale_fingerprint(body: QuickSaleIn) -> str:
 
 
 @router.post("/pdv/sale", response_model=SaleResult)
-async def quick_sale(body: QuickSaleIn, user: dict = Depends(require("caixa"))):
+async def quick_sale(body: QuickSaleIn, user: dict = Depends(require("caixa")), request: Request = None):
     """Atomic create+pay for counter sales. Idempotent on client_ref (offline queue replays)."""
     await validate_sync_context(body.sync_context, user)
     async with counter_sale_gate(user["id"]):
-        return await apply_quick_sale(body, user)
+        result = await apply_quick_sale(body, user)
+    await mark_verified_receipt(request, body.client_ref, "sale")
+    return result
+
+
+@router.post("/smart-sync/receipts/sale")
+async def sale_receipt(body: QuickSaleIn, request: Request, user: dict = Depends(require("caixa"))):
+    await validate_sync_context(body.sync_context, user)
+    previous = await db.orders.find_one({"client_ref": body.client_ref}, {"_id": 0, "id": 1, "waiter_id": 1,
+        "request_fingerprint": 1, "status": 1, "stock_completion": 1})
+    if not previous:
+        return await absent_receipt()
+    if previous.get("waiter_id") != user["id"] or previous.get("request_fingerprint") != sale_fingerprint(body):
+        raise HTTPException(409, "Referência divergente. Concilie a venda.")
+    if previous["status"] != "pago" or previous.get("stock_completion") == "pending":
+        raise HTTPException(409, "Venda localizada e ainda sujeita a conciliação.")
+    await mark_verified_receipt(request, body.client_ref, "sale")
+    return {"state": "confirmed", "reference": body.client_ref, "order_id": previous["id"]}
 
 
 async def apply_quick_sale(body: QuickSaleIn, user: dict):

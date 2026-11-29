@@ -8,7 +8,7 @@ from models.schemas import SyncContext
 
 @pytest.fixture
 def settings(monkeypatch):
-    collection = SimpleNamespace(find_one_and_update=AsyncMock(return_value={"server_id": "installation-a"}))
+    collection = SimpleNamespace(find_one=AsyncMock(return_value=None), find_one_and_update=AsyncMock(return_value={"server_id": "installation-a"}))
     monkeypatch.setattr(sync_identity, "db", SimpleNamespace(settings=collection))
     return collection
 

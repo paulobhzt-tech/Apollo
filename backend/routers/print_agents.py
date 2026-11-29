@@ -138,4 +138,10 @@ async def agent_result(id: str, body: AgentResult, terminal: dict = Depends(auth
     if terminal["station"] != body.station:
         raise HTTPException(403, "Setor indisponível para este terminal.")
     await record_print_result(id, PrintResultIn(**body.model_dump()), {"id": f"print-agent:{terminal['id']}"})
+    from pymongo.errors import PyMongoError
+    try:
+        await db.print_agents.update_one({"_id": terminal["id"], "active": True},
+                                         {"$set": {"last_outcome": body.outcome, "last_outcome_at": now()}})
+    except PyMongoError:
+        pass  # The ticket already durably records the print outcome.
     return OkOut()

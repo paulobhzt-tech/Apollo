@@ -5,7 +5,7 @@ from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import Request, APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import DuplicateKeyError
 
@@ -14,6 +14,7 @@ from lib.cash_scope import cash_scope, claim_cash, independent_cash
 from lib.auth import authenticated_identity, cancel_authorizer, current_user, require
 from lib.db import client, db
 from lib.sync_identity import sync_context, validate_sync_context
+from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table, move_stock, new_order, next_seq, now, order_for_operator, validate_methods, validate_payment_details,
                         refresh_totals)
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
@@ -274,10 +275,29 @@ async def table_print_status(id: str, order_id: str, _: dict = Depends(require(*
 
 
 @router.post("/tables/{id}/items", response_model=Order)
-async def add_items(id: str, body: AddItemsIn, user: dict = Depends(require(*STAFF))):
+async def add_items(id: str, body: AddItemsIn, user: dict = Depends(require(*STAFF)), request: Request = None):
     await validate_sync_context(body.sync_context, user)
     order = await with_order_transaction(lambda session: apply_add_items(id, body, user, session=session))
+    if body.client_ref:
+        await mark_verified_receipt(request, body.client_ref, "table_items")
     return order_for_operator(order, user)
+
+
+@router.post("/smart-sync/receipts/tables/{id}")
+async def table_item_receipt(id: str, body: AddItemsIn, request: Request, user: dict = Depends(require(*STAFF))):
+    await validate_sync_context(body.sync_context, user)
+    if not body.order_id or not body.client_ref:
+        raise HTTPException(400, "Informe a referência original do envio.")
+    key = hashlib.sha256(f"{user['id']}:{body.client_ref}".encode()).hexdigest()
+    order = await db.orders.find_one({"id": body.order_id}, {"table_id": 1, f"table_item_batches.{key}": 1})
+    batch = (order or {}).get("table_item_batches", {}).get(key)
+    if not batch:
+        return await absent_receipt()
+    fingerprint = hashlib.sha256(body.model_dump_json(exclude={"sync_context"}).encode()).hexdigest()
+    if order.get("table_id") != id or batch["fingerprint"] != fingerprint or not batch["complete"]:
+        raise HTTPException(409, "Envio localizado e sujeito a conciliação.")
+    await mark_verified_receipt(request, body.client_ref, "table_items")
+    return {"state": "confirmed", "reference": body.client_ref, "order_id": body.order_id}
 
 
 async def apply_add_items(id: str, body: AddItemsIn, user: dict, *, session=None, expected_prices=None):
@@ -402,26 +422,46 @@ class OfflineTableReceipt(BaseModel):
     order_id: str
 
 
+def offline_receipt_keys(body: OfflineTableIn, user: dict):
+    key = hashlib.sha256(json.dumps([body.sync_context.model_dump(), body.client_ref]).encode()).hexdigest()
+    # Preserve receipts already issued for P54 drafts without an existing target.
+    payload = body.model_dump_json(exclude={"existing"} if body.existing is None else None)
+    fingerprint = hashlib.sha256(payload.encode()).hexdigest()
+    batch_key = hashlib.sha256(f"{user['id']}:{body.client_ref}".encode()).hexdigest()
+    return key, fingerprint, batch_key
+
+
+async def verify_offline_receipt(record, fingerprint, batch_key, **options):
+    if record["fingerprint"] != fingerprint:
+        raise HTTPException(409, "Referência já usada com dados diferentes. Revise o envio.")
+    if not await db.orders.find_one({
+        "id": record["order_id"], f"table_item_batches.{batch_key}.complete": True,
+    }, {"_id": 1}, **options):
+        raise HTTPException(409, "Recibo sem lançamento correspondente no banco atual. Confira a restauração antes de reenviar.")
+    return {"table_id": record["table_id"], "order_id": record["order_id"]}
+
+
+@router.post("/smart-sync/receipts/offline-tables")
+async def offline_table_receipt(body: OfflineTableIn, request: Request, user: dict = Depends(require(*STAFF))):
+    await validate_sync_context(body.sync_context, user)
+    key, fingerprint, batch_key = offline_receipt_keys(body, user)
+    previous = await db.offline_table_receipts.find_one({"_id": key})
+    if not previous:
+        return await absent_receipt()
+    receipt = await verify_offline_receipt(previous, fingerprint, batch_key)
+    await mark_verified_receipt(request, body.client_ref, "offline_table")
+    return {"state": "confirmed", "reference": body.client_ref, **receipt}
+
+
 @router.post("/offline/tables", response_model=OfflineTableReceipt)
-async def sync_offline_table(body: OfflineTableIn, user: dict = Depends(require(*STAFF))):
+async def sync_offline_table(body: OfflineTableIn, user: dict = Depends(require(*STAFF)), request: Request = None):
     if body.existing is None and user["role"] == "garcom":
         raise HTTPException(403, "Garçom só pode enviar itens para seu atendimento existente.")
     await validate_sync_context(body.sync_context, user)
-    key = hashlib.sha256(json.dumps([body.sync_context.model_dump(), body.client_ref]).encode()).hexdigest()
-    # Preserve receipts already issued for P54 drafts without an existing target.
-    serialized = body.model_dump_json(exclude={"existing"} if body.existing is None else None)
-    fingerprint = hashlib.sha256(serialized.encode()).hexdigest()
-
-    batch_key = hashlib.sha256(f"{user['id']}:{body.client_ref}".encode()).hexdigest()
+    key, fingerprint, batch_key = offline_receipt_keys(body, user)
 
     async def receipt(record, **options):
-        if record["fingerprint"] != fingerprint:
-            raise HTTPException(409, "Referência já usada com dados diferentes.")
-        if not await db.orders.find_one({
-            "id": record["order_id"], f"table_item_batches.{batch_key}.complete": True,
-        }, {"_id": 1}, **options):
-            raise HTTPException(409, "Recibo sem lançamento correspondente no banco atual. Confira a restauração antes de reenviar.")
-        return {"table_id": record["table_id"], "order_id": record["order_id"]}
+        return await verify_offline_receipt(record, fingerprint, batch_key, **options)
 
     async def apply(session):
         if session is None:
@@ -449,12 +489,14 @@ async def sync_offline_table(body: OfflineTableIn, user: dict = Depends(require(
         return await receipt(record, **options)
 
     try:
-        return await with_order_transaction(apply)
+        result = await with_order_transaction(apply)
     except DuplicateKeyError:
         previous = await db.offline_table_receipts.find_one({"_id": key})
-        if previous:
-            return await receipt(previous)
-        raise HTTPException(409, "Já existe mesa ou comanda com este número. Revise o envio.") from None
+        if not previous:
+            raise HTTPException(409, "Já existe mesa ou comanda com este número. Revise o envio.") from None
+        result = await receipt(previous)
+    await mark_verified_receipt(request, body.client_ref, "offline_table")
+    return result
 
 
 @router.post("/tables/{id}/items/{item_id}/cancel", response_model=Order)

@@ -39,7 +39,7 @@ async def test_same_operator_session_survives_next_day_then_expires_or_revokes(m
     monkeypatch.setattr(auth,"SESSION_HOURS",168)
     token=await auth.create_session(employee["id"],"v1")
     assert saved["expires_at"]==start+timedelta(days=7)
-    request=Request({"type":"http","path":"/api/auth/me","headers":[(b"cookie",(auth.COOKIE+"="+token).encode())]})
+    request=Request({"type":"http","method":"GET","path":"/api/auth/me","headers":[(b"cookie",(auth.COOKIE+"="+token).encode())]})
     clock["at"]=start+timedelta(days=2)
     assert (await auth.current_user(request))["id"]==employee["id"]
     clock["at"]=start+timedelta(days=8)

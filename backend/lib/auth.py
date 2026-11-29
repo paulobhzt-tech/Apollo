@@ -11,6 +11,7 @@ from fastapi import Depends, HTTPException, Request
 from lib.db import db
 from lib.mfa import NO_STORE, RECENT_MINUTES
 from lib.work_access import enforce_work_access
+from lib.smart_devices import guard_device
 
 COOKIE = "pdv_session"
 def configured_session_hours() -> int:
@@ -90,11 +91,13 @@ async def session_identity(request: Request) -> tuple[dict, dict]:
 
 async def authenticated_identity(request: Request) -> tuple[dict, datetime]:
     employee, session = await session_identity(request)
+    await guard_device(request, employee, session)
     return employee, session["expires_at"]
 
 
 async def current_user(request: Request) -> dict:
-    user, _ = await authenticated_identity(request)
+    user, session = await session_identity(request)
+    await guard_device(request, user, session)
     return user
 
 

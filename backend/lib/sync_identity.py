@@ -12,9 +12,11 @@ from lib.db import db
 async def sync_context(user: dict) -> dict:
     if not user.get("id"):
         raise HTTPException(401, "Operador não autenticado")
-    identity = await db.settings.find_one_and_update(
-        {"_id": "sync_identity"}, {"$setOnInsert": {"server_id": uuid.uuid4().hex}},
-        projection={"_id": 0, "server_id": 1}, upsert=True, return_document=True)
+    identity = await db.settings.find_one({"_id": "sync_identity"}, {"_id": 0, "server_id": 1})
+    if not identity:
+        identity = await db.settings.find_one_and_update(
+            {"_id": "sync_identity"}, {"$setOnInsert": {"server_id": uuid.uuid4().hex}},
+            projection={"_id": 0, "server_id": 1}, upsert=True, return_document=True)
     if not identity or not identity.get("server_id"):
         raise HTTPException(503, "Identidade de sincronização indisponível")
     return {"server_id": identity["server_id"],

@@ -25,7 +25,7 @@ BACKUP_COLLS = ["employees", "suppliers", "categories", "products", "ingredients
                 "purchases", "purchase_attempts", "lot_consumptions", "inventory_counts", "production_batches",
                 "bills", "bill_audit", "account_categories", "payment_methods", "supplier_quotes",
                 "employee_audit", "employee_time_entries", "backup_audit", "live_music_events", "offline_table_receipts", "table_item_operations"]
-RESERVED_SETTINGS = {"drive", "selftest_last", "sync_identity"}
+RESERVED_SETTINGS = {"drive", "selftest_last", "sync_identity", "smart_sync_last_restore"}
 LOCAL_EMPLOYEE_AUTH_FIELDS = ("pin_hash", "password_hash", "credential_version", "must_change_password", "admin_access_audit", "mfa", "platform_role", "work_access", "access_recovery", "access_recovery_audit", "recovery_required")
 KEEP_ID = {"settings", "counters", "purchase_attempts", "cash_adjustments", "offline_table_receipts", "table_item_operations"}  # these use their own _id
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
@@ -226,7 +226,11 @@ async def restore(body: RestoreIn, me: dict = Depends(require_recent_admin)):
         data["settings"] = [d for d in data["settings"] if d.get("_id") not in RESERVED_SETTINGS]
     if not data.get("products") and not data.get("orders"):
         raise HTTPException(400, "Arquivo de backup inválido ou vazio")
-    await save_restore_safety_snapshot(me["id"])
+    snapshot_id = await save_restore_safety_snapshot(me["id"])
+    if {"orders", "tables", "offline_table_receipts", "table_item_operations"} & data.keys():
+        await db.settings.update_one({"_id": "smart_sync_last_restore"},
+                                     {"$set": {"at": datetime.now(timezone.utc), "snapshot_id": snapshot_id,
+                                               "actor_id": me["id"]}}, upsert=True)
     # A restored older snapshot must not reuse numbers already issued before it.
     prior_counters = await db.counters.find({}, {"_id": 1, "seq": 1}).to_list(1000)
     prior_order = await db.orders.find_one({}, {"_id": 0, "number": 1}, sort=[("number", -1)])

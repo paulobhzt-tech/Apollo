@@ -1,0 +1,97 @@
+"""Smart Sync exercises real session checks and synthetic MongoDB receipts."""
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import pytest
+
+from lib.auth import COOKIE, create_session
+from lib.db import db
+from lib.smart_devices import COOKIE as DEVICE_COOKIE
+from models.schemas import QuickSaleIn
+from routers.operations import sale_fingerprint
+from server import app
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+ORIGIN = "http://127.0.0.1"
+
+
+async def terminal(identifier, mfa=None):
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f"{ORIGIN}/api",
+                               headers={"Origin": ORIGIN})
+    client.cookies.set(COOKIE, await create_session(identifier, mfa_verified_at=mfa), domain="127.0.0.1")
+    return client
+
+
+async def test_device_enforcement_receipt_isolation_and_review(monkeypatch):
+    if not db.name.startswith("apollo_restore_test_"):
+        pytest.skip("Requer MongoDB descartável")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    stamp = datetime.now(timezone.utc)
+    admin, worker, outsider = "smart-test-admin", "smart-test-worker", "smart-test-other"
+    tenant = "smart-test-restaurant"
+    await db.employees.insert_many([
+        {"id": admin, "role": "admin", "name": admin, "active": True, "tenant_id": tenant, "mfa": {"secret": "fixture"}},
+        {"id": worker, "role": "caixa", "name": worker, "active": True, "tenant_id": tenant},
+        {"id": outsider, "role": "admin", "name": outsider, "active": True, "tenant_id": "other", "mfa": {"secret": "fixture"}},
+    ])
+    async with await terminal(admin, stamp) as supervisor, await terminal(admin, stamp) as enrolment,             await terminal(worker) as clerk, await terminal(outsider, stamp) as foreign:
+        route = "/smart-sync"
+        registered = await clerk.post(f"{route}/device", json={"name": "Caixa fictício", "kind": "web"})
+        assert registered.status_code == 201, registered.text
+        code = registered.json()["id"]
+        proof = clerk.cookies.get(DEVICE_COOKIE)
+        assert proof not in str(await db.smart_sync_devices.find_one({"id": code}))
+        observation = {"pending": 2, "review": 1}
+        contact = (await clerk.post(f"{route}/heartbeat", json=observation)).json()
+        assert contact["device_status"] == "pending"
+        assert contact["confirmed_at"] is None
+        assert (await clerk.get(f"{route}/dashboard")).status_code == 403
+        request = {"reference": "sale-smart-test", "kind": "sale", "reason": "unknown"}
+        assert (await clerk.post(f"{route}/reviews", json=request)).status_code == 403
+        action = f"{route}/devices/{code}"
+        assert (await foreign.put(action, json={"status": "authorized"})).status_code == 404
+        assert (await foreign.get(f"{route}/dashboard")).json()["total_devices"] == 0
+        async with await terminal(admin, stamp - timedelta(minutes=7)) as stale:
+            assert (await stale.put(action, json={"status": "authorized"})).status_code == 428
+        assert (await supervisor.put(action, json={"status": "authorized"})).status_code == 200
+        review = (await clerk.post(f"{route}/reviews", json=request)).json()
+        assert review == (await clerk.post(f"{route}/reviews", json=request)).json()
+        assert (await supervisor.put(f"{route}/reviews/{review['id']}", json={"decision": "reviewed"})).status_code == 200
+
+        body = {"items": [{"product_id": "fictional", "qty": 1}], "payments": [{"method": "dinheiro", "amount": 10}],
+                "client_ref": request["reference"], "sync_context": (await clerk.get("/auth/sync-context")).json()}
+        receipt = f"{route}/receipts/sale"
+        assert (await clerk.post(receipt, json=body)).json() == {"state": "absent"}
+        await db.settings.insert_one({"_id": "smart_sync_last_restore", "at": stamp})
+        try:
+            assert (await clerk.post(receipt, json=body)).status_code == 409
+        finally:
+            await db.settings.delete_one({"_id": "smart_sync_last_restore"})
+        await db.orders.insert_one({"id": "smart-paid-order", "client_ref": body["client_ref"], "waiter_id": worker,
+                                    "request_fingerprint": sale_fingerprint(QuickSaleIn(**body)), "status": "pago"})
+        assert (await clerk.post(receipt, json=body)).json()["state"] == "confirmed"
+        assert (await clerk.post(receipt, json={**body, "customer_name": "Divergente"})).status_code == 409
+        assert await db.orders.count_documents({"client_ref": body["client_ref"]}) == 1
+        contact = (await clerk.post(f"{route}/heartbeat", json=observation)).json()
+        assert contact["contact_at"] and contact["confirmed_at"]
+        view = (await supervisor.get(f"{route}/dashboard")).json()
+        assert view["devices"][0]["observation"]["pending"] == 2
+        assert view["reviews"][0]["status"] == "reviewed"
+        assert "proof_hash" not in str(view) and proof not in str(view)
+
+        admin_device = await enrolment.post(f"{route}/device", json={"name": "Admin fictício", "kind": "pwa"})
+        admin_id = admin_device.json()["id"]
+        assert (await supervisor.put(f"{route}/devices/{admin_id}", json={"status": "authorized"})).status_code == 200
+        assert (await enrolment.put(f"{route}/policy", json={"enforced": True})).status_code == 200
+        assert (await enrolment.put(action, json={"status": "revoked"})).status_code == 200
+        assert (await clerk.post(receipt, json=body)).status_code == 403
+        clerk.cookies.delete(DEVICE_COOKIE, domain="127.0.0.1", path="/")
+        assert (await clerk.post(receipt, json=body)).status_code == 403
+        async with await terminal(worker) as fresh:
+            assert (await fresh.post(receipt, json=body)).status_code == 403
+
+    await db.smart_sync_devices.delete_many({"establishment_id": tenant})
+    await db.smart_sync_policy.delete_many({"establishment_id": tenant})
+    await db.smart_sync_reviews.delete_many({"establishment_id": tenant})
+    await db.orders.delete_one({"id": "smart-paid-order"})
+    await db.employees.delete_many({"id": {"$in": [admin, worker, outsider]}})

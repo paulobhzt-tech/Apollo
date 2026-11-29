@@ -20,7 +20,7 @@ from lib.demo_guard import delivery_simulation_enabled
 from lib.db import client, db, ensure_indexes  # noqa: E402
 from lib.csrf import CsrfOriginMiddleware  # noqa: E402
 from lib.security_headers import SecurityHeadersMiddleware  # noqa: E402
-from routers import access_recovery, assistant, assistant_openai, auth, beverages, catalog, commercial, commercial_admin, platform_trials, config, drive, fiado, finance, mfa, operations, print_agents, production, public, reports, serverbackup, supplier_quotes, system, tables  # noqa: E402
+from routers import access_recovery, assistant, assistant_openai, auth, beverages, catalog, commercial, commercial_admin, platform_trials, config, drive, fiado, finance, mfa, operations, print_agents, production, public, reports, serverbackup, smart_sync, supplier_quotes, system, tables  # noqa: E402
 
 
 @asynccontextmanager
@@ -88,7 +88,7 @@ async def api_readiness(request: Request):
     )
 
 
-for r in (access_recovery, assistant, assistant_openai, auth, mfa, beverages, catalog, commercial, commercial_admin, platform_trials, tables, operations, reports, public, fiado, config, production, print_agents, drive, system, finance, serverbackup, supplier_quotes):
+for r in (access_recovery, assistant, assistant_openai, auth, mfa, beverages, catalog, commercial, commercial_admin, platform_trials, tables, operations, reports, public, fiado, config, production, print_agents, drive, system, finance, serverbackup, smart_sync, supplier_quotes):
     api_router.include_router(r.router)
 
 app.add_middleware(CsrfOriginMiddleware)
