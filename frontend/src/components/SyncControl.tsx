@@ -4,12 +4,13 @@ import { RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ApiError, apiGet } from "@/lib/api";
+import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { lastSync, syncQueue, syncTableSubmissions, useOffline } from "@/lib/offline";
 import { contextToken, sameContext, type QueueContext } from "@/lib/queue-context";
 import { withRequestTimeout } from "@/lib/request-timeout";
 import { listTableSubmissions } from "@/lib/table-submission";
+import { RegisterSmartDevice, useSmartContact } from "./SmartSync";
 import { cn } from "@/lib/utils";
 
 export default function SyncControl() {
@@ -20,6 +21,7 @@ export default function SyncControl() {
 function SyncStatus() {
   const { offline, queue, rejected, context } = useOffline();
   const [open, setOpen] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState("");
   const [running, setRunning] = useState(false);
   const [lastAttempt, setLastAttempt] = useState<string | null>(null);
   const [lastContact, setLastContact] = useState<string | null>(null);
@@ -32,7 +34,7 @@ function SyncStatus() {
     queryFn: async () => {
       if (!context) return [];
       const entries = await listTableSubmissions(context);
-      return entries.map(({ submission }) => ({ autoSync: submission.autoSync, savedAt: submission.savedAt }));
+      return entries.map(({ submission }) => ({ autoSync: submission.autoSync, savedAt: submission.savedAt, reference: submission.ref }));
     },
     enabled: !!context && typeof indexedDB !== "undefined",
     networkMode: "always",
@@ -43,11 +45,14 @@ function SyncStatus() {
   const review = rejected.length + known.filter(({ autoSync }) => !autoSync).length;
   const timestamps = [...queue.map(({ queued_at }) => queued_at), ...known.flatMap(({ savedAt }) => savedAt ? [savedAt] : [])];
   const oldest = timestamps.sort()[0];
+  const smart = useSmartContact(context, open, offline, pending, review, running);
   const salesSync = lastSync();
-  const confirmed = [lastConfirmed, salesSync?.synced ? salesSync.at : null].filter(Boolean).sort().at(-1);
+  const confirmed = [smart.contact.data?.confirmed_at, lastConfirmed, salesSync?.synced ? salesSync.at : null].filter(Boolean).sort().at(-1);
   const authRequired = !context || problem === "auth";
-  const failed = problem === "connection" || tables.isError;
-  const state = offline ? "Offline" : authRequired ? "Reautenticação" : running ? "Sincronizando" :
+  const failed = problem === "connection" || tables.isError ||
+    (smart.contact.isError && !(smart.contact.error instanceof ApiError && smart.contact.error.status === 404));
+  const blocked = smart.contact.data?.device_status === "revoked" || smart.device.data?.device?.status === "revoked";
+  const state = blocked ? "Dispositivo bloqueado" : offline ? "Offline" : authRequired ? "Reautenticação" : running ? "Sincronizando" :
     failed ? "Falha" : pending || review ? "Pendências" : confirmed ? "Sincronizado" : "Verificar conexão";
 
   async function synchronize() {
@@ -87,7 +92,7 @@ function SyncStatus() {
         if (context && typeof indexedDB !== "undefined") void tables.refetch();
       }} data-testid="global-sync"
         className={cn(
-          offline || failed ? "text-red-700 dark:text-red-300" : authRequired ? "text-violet-700 dark:text-violet-300" :
+          offline || failed || blocked ? "text-red-700 dark:text-red-300" : authRequired ? "text-violet-700 dark:text-violet-300" :
           running ? "text-blue-700 dark:text-blue-300" : pending || review ? "text-amber-800 dark:text-amber-300" :
           confirmed ? "text-emerald-700 dark:text-emerald-300" : "",
         )}>
@@ -96,7 +101,7 @@ function SyncStatus() {
         {pending > 0 && <span aria-label={`${pending} registros pendentes`}>{pending}</span>}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader><DialogTitle>Sincronização deste dispositivo</DialogTitle></DialogHeader>
           <p role="status" data-testid="global-sync-state">{state}</p>
           <dl className="grid grid-cols-2 gap-2 break-words text-sm">
@@ -105,14 +110,28 @@ function SyncStatus() {
             <dt>Em revisão</dt><dd>{review}</dd>
             <dt>Registro mais antigo com data</dt><dd>{oldest ? fmtDateTime(oldest) : "Indisponível"}</dd>
             <dt>Última tentativa manual</dt><dd>{lastAttempt ? fmtDateTime(lastAttempt) : "Nesta sessão, nenhuma"}</dd>
-            <dt>Último contato verificado</dt><dd>{lastContact ? fmtDateTime(lastContact) : "Nesta sessão, nenhum"}</dd>
+            <dt>Último contato verificado</dt><dd>{fmtDateTime(smart.contact.data?.contact_at ?? lastContact)}</dd>
+            <dt>Prontidão da API</dt><dd>{smart.health.data ? "Pronta" : smart.health.isError ? "Indisponível" : "Desconhecida"}</dd>
             <dt>Último envio confirmado</dt><dd>{confirmed ? fmtDateTime(confirmed) : "Indisponível"}</dd>
           </dl>
           {queue.some(({ last_error }) => last_error) && <p className="text-sm text-muted-foreground">
             Falha anterior na fila de vendas: {queue.find(({ last_error }) => last_error)?.last_error}
           </p>}
+          {known.filter(row => !row.autoSync).slice(0, 10).map(row => <div key={row.reference} className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="break-all">Envio em revisão · {row.reference}</span>
+            <Button size="sm" variant="outline" onClick={() => void apiPost("/smart-sync/reviews", {
+              reference: row.reference, kind: "table_items", reason: "conflict",
+            }).then(() => setReviewMessage("Conciliação solicitada.")).catch(() => setReviewMessage("Conciliação indisponível."))}>
+              Solicitar conciliação
+            </Button>
+          </div>)}
+          {reviewMessage && <p role="status">{reviewMessage}</p>}
+          {smart.device.isSuccess && <RegisterSmartDevice device={smart.device.data.device && {
+            ...smart.device.data.device,
+            status: smart.contact.data?.device_status !== "unregistered" ? smart.contact.data?.device_status ?? smart.device.data.device.status : smart.device.data.device.status,
+          }} refresh={() => void smart.device.refetch()} />}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" disabled={running || offline || !context || problem === "auth"}
+            <Button type="button" disabled={running || offline || blocked || !context || problem === "auth"}
               onClick={() => void synchronize()}>Sincronizar agora</Button>
             <Link className="text-sm text-primary underline" to="/mesas-offline" onClick={() => setOpen(false)}>Mesas offline</Link>
           </div>

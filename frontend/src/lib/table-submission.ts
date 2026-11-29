@@ -6,6 +6,9 @@ export interface TableSubmission {
   payload: string;
   autoSync?: boolean;
   savedAt?: string;
+  attempts?: number;
+  retryAt?: number;
+  state?: "sending" | "unknown" | "review";
 }
 
 export function tableSubmissionKey(context: QueueContext, tableId: string, orderId: string) {
@@ -101,4 +104,15 @@ export function listTableSubmissions(context: QueueContext): Promise<{ key: stri
 }
 
 export const pauseAutomaticTableSubmission = (key: string, ref: string) =>
-  access(key, "readwrite", previous => previous?.ref === ref ? { ...previous, autoSync: false } : previous);
+  access(key, "readwrite", previous => previous?.ref === ref ? { ...previous, autoSync: false, state: "review" } : previous);
+
+
+export function updateTableAttempt(key: string, ref: string, state: "sending" | "unknown", attempts: number) {
+  return access(key, "readwrite", previous => {
+    if (previous?.ref !== ref || !previous.autoSync) return previous;
+    const retryAt = state === "unknown"
+      ? Date.now() + Math.min(300_000, (4000 + Math.random() * 2000) * 2 ** Math.min(attempts - 1, 6))
+      : undefined;
+    return { ...previous, state, attempts, retryAt };
+  });
+}

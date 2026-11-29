@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "rea
 import { Link } from "react-router-dom";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { brl } from "@/lib/format";
+import { hasVerifiedReceipt } from "@/lib/smart-receipts";
 import { withRequestTimeout } from "@/lib/request-timeout";
 import { sameContext } from "@/lib/queue-context";
 import {
@@ -176,7 +177,9 @@ export default function OfflineTables() {
         check(current);
         try {
           const { review: _review, ...payload } = draft;
-          await withRequestTimeout(requestSignal => apiPost("/offline/tables", { ...payload, sync_context: online.context }, requestSignal), 15000, signal);
+          const original = { ...payload, sync_context: online.context };
+          const confirmed = await withRequestTimeout(requestSignal => hasVerifiedReceipt("offline-tables", original, requestSignal), 8000, signal);
+          if (!confirmed) await withRequestTimeout(requestSignal => apiPost("/offline/tables", original, requestSignal), 15000, signal);
         } catch (error) {
           if (!(error instanceof ApiError) || ![400, 409, 422].includes(error.status)) throw error;
           signal.throwIfAborted();

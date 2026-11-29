@@ -78,12 +78,13 @@ it("backs off automatic retries but lets the operator retry immediately", async 
   await offline.syncQueue();
   const retained = JSON.parse(storage.get(QUEUE_KEY)!)[0];
   expect(retained.attempts).toBe(1);
-  expect(new Date(retained.next_retry_at).getTime()).toBe(Date.now() + 5000);
+  expect(new Date(retained.next_retry_at).getTime()).toBeGreaterThanOrEqual(Date.now() + 3900);
+  expect(new Date(retained.next_retry_at).getTime()).toBeLessThanOrEqual(Date.now() + 6000);
   post.mockResolvedValue({});
   await offline.syncQueue();
   expect(post).toHaveBeenCalledTimes(1);
   await offline.syncQueue({ force: true });
-  expect(post).toHaveBeenCalledTimes(2);
+  expect(post.mock.calls.map(([path]) => path)).toEqual(["/pdv/sale", "/smart-sync/receipts/sale", "/pdv/sale"]);
 });
 it("archives a reviewed rejection without erasing its original payload", async () => {
   const offline = await import("./offline");
@@ -228,7 +229,7 @@ it("preserves electronic payments for review without replaying or blocking the n
   }
   expect(await offline.syncQueue()).toEqual({ synced: 1, failed: 1 });
   expect(post).toHaveBeenCalledTimes(1);
-  expect(post).toHaveBeenCalledWith("/pdv/sale", expect.objectContaining({ client_ref: "valid-cash" }));
+  expect(post).toHaveBeenCalledWith("/pdv/sale", expect.objectContaining({ client_ref: "valid-cash" }), expect.any(AbortSignal));
   expect(JSON.parse(storage.get(REJECTED_KEY)!)).toEqual([expect.objectContaining({ payload: expect.objectContaining({ client_ref: "lost-pix" }) })]);
   expect(() => offline.retryRejected("lost-pix")).toThrow("Confirme o recebimento");
 });
@@ -258,4 +259,15 @@ it("reports an uncertain server response without retrying", async () => {
   });
   await vi.advanceTimersByTimeAsync(60000);
   expect(post).toHaveBeenCalledTimes(1);
+});
+
+
+it("clears an uncertain sale only after the original receipt is confirmed", async () => {
+  const offline = await import("./offline");
+  offline.enqueue({ payload: { client_ref: "known-receipt" } as never, total: 10, queued_at: "now" }, true);
+  post.mockResolvedValueOnce({ state: "confirmed" });
+  const result = await offline.syncQueue();
+  expect(post.mock.calls.map(([path]) => path)).toEqual(["/smart-sync/receipts/sale"]);
+  expect(result.synced).toBe(1);
+  expect(JSON.parse(storage.get(QUEUE_KEY)!)).toEqual([]);
 });

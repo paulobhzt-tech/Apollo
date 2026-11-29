@@ -1,3 +1,5 @@
+import { SmartSyncDashboard } from "./SmartSync";
+import { apiPost } from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CloudOff, Monitor, RefreshCw, RotateCcw, Archive } from "lucide-react";
 import { toast } from "sonner";
@@ -38,6 +40,7 @@ export default function SyncPanel() {
   };
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <div className="lg:col-span-2"><SmartSyncDashboard /></div>
       <Panel title="Vendas offline deste computador">
         {!context && <p role="alert" className="mb-3 text-sm text-amber-300">Confirme seu acesso novamente em um servidor atualizado para habilitar a fila isolada.</p>}
         {context && <p className="mb-3 text-xs text-zinc-400">Fila exclusiva do estabelecimento, servidor e operador autenticados. Outras filas continuam preservadas no dispositivo.</p>}
@@ -84,6 +87,11 @@ export default function SyncPanel() {
                 </span>
               </div>
               <p className="text-xs text-red-300">{s.error}</p>
+              <Button size="xs" variant="outline" onClick={() => void apiPost("/smart-sync/reviews", {
+                reference: s.payload.client_ref, kind: "sale", reason: "refused",
+              }).then(() => toast.success("Solicitação encaminhada à administração.")).catch(error => toast.error(errMsg(error)))}>
+                Solicitar conciliação
+              </Button>
             </li>
           ))}
           {!rejected.length && <li className="text-xs text-zinc-500">Nenhuma venda recusada. (Ex.: caixa fechado. Abra o caixa e clique em Reenviar.)</li>}

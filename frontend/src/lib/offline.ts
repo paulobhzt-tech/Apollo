@@ -6,7 +6,8 @@ import { ApiError, apiGet, apiPost } from "./api";
 import { queryClient } from "./queryClient";
 import type { PayIn, Product, QuickSaleIn } from "./types";
 import { deviceTag, kv } from "./desktop";
-import { clearTableSubmission, listTableSubmissions, pauseAutomaticTableSubmission, readTableSubmission } from "./table-submission";
+import { clearTableSubmission, listTableSubmissions, pauseAutomaticTableSubmission, readTableSubmission, updateTableAttempt } from "./table-submission";
+import { hasVerifiedReceipt } from "./smart-receipts";
 import { withRequestTimeout } from "./request-timeout";
 
 import { contextToken, queueKeys, sameContext, sameQueuedRequest, validContext, type QueueContext } from "./queue-context";
@@ -15,7 +16,7 @@ export type { QueueContext } from "./queue-context";
 let restrictOfflineSales = false;
 let activeContext: QueueContext | null = null;
 let { KEY, REJ_KEY, ARCHIVE_KEY, LOG_KEY, MENU_KEY } = queueKeys(null);
-export interface QueuedSale { payload: QuickSaleIn; total: number; queued_at: string; attempts?: number; last_attempt_at?: string; last_error?: string; next_retry_at?: string }
+export interface QueuedSale { confirmation_unknown?: boolean; payload: QuickSaleIn; total: number; queued_at: string; attempts?: number; last_attempt_at?: string; last_error?: string; next_retry_at?: string }
 export interface RejectedSale extends QueuedSale { error: string; rejected_at: string }
 /** Bind only after an authenticated server response; never restore authorization from disk. */
 export function setQueueContext(context: QueueContext | null, onlineRequired = false) {
@@ -152,7 +153,7 @@ export function setForcedOffline(v: boolean) {
 export function enqueue(sale: QueuedSale, submittedOnline = false) {
   if (!activeContext) throw new Error("Entre novamente para confirmar estabelecimento, servidor e operador antes de salvar offline");
   if (sale.payload.sync_context && !sameContext(sale.payload.sync_context, activeContext)) throw new Error("Venda pertence a outra fila de sincronização");
-  sale = { ...sale, payload: { ...sale.payload, sync_context: { ...activeContext } } };
+  sale = { ...sale, confirmation_unknown: submittedOnline || sale.confirmation_unknown, payload: { ...sale.payload, sync_context: { ...activeContext } } };
   const queued = read(true);
   const existing = queued.find((item) => item.payload.client_ref === sale.payload.client_ref);
   if (existing) {
@@ -213,17 +214,32 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
     for (const [index, s] of snapshot.entries()) {
       if (!sameContext(activeContext, context)) { remaining.push(...snapshot.slice(index)); break; }
       if (!sameContext(s.payload.sync_context, context)) throw new Error("Registro de outra identidade encontrado. Fila preservada para revisão.");
-      if (requiresPaymentReview(s.payload)) {
-        failed++;
-        rejected.push({ ...s, error: "Confira o recebimento e a referência no servidor antes de lançar outro pagamento.", rejected_at: new Date().toISOString() });
-        continue;
-      }
       if (!force && s.next_retry_at && new Date(s.next_retry_at).getTime() > Date.now()) {
         remaining.push(...snapshot.slice(index));
         break;
       }
       try {
-        await apiPost("/pdv/sale", s.payload);
+        if (s.confirmation_unknown || s.attempts) {
+          const confirmed = await withRequestTimeout(signal => hasVerifiedReceipt("sale", s.payload, signal), 8000)
+            .catch((error: unknown) => {
+              if (error instanceof ApiError && error.status === 409) throw new ApiError(422, error.body);
+              throw error;
+            });
+          if (confirmed) { synced++; continue; }
+          if (!sameContext(activeContext, context)) { remaining.push(...snapshot.slice(index)); break; }
+        }
+        if (requiresPaymentReview(s.payload)) {
+          failed++;
+          rejected.push({ ...s, error: "Confira o recebimento e a referência no servidor antes de lançar outro pagamento.", rejected_at: new Date().toISOString() });
+          continue;
+        }
+        // Persist uncertain confirmation before dispatch, including crashes between
+        // the backend commit and receipt processing.
+        const beforeSend = JSON.stringify(readSales<QueuedSale>(KEY, true).map(row =>
+          row.payload.client_ref === s.payload.client_ref ? { ...row, confirmation_unknown: true } : row));
+        kv.set(KEY, beforeSend);
+        if (kv.get(KEY) !== beforeSend) throw new Error("Não foi possível registrar a tentativa de envio.");
+        await withRequestTimeout(signal => apiPost("/pdv/sale", s.payload, signal), 15000);
         synced++;
       } catch (e) {
         // business errors (4xx, e.g. caixa fechado) leave the queue but are KEPT in the rejected list for review;
@@ -236,9 +252,9 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
           // Preserve FIFO after a connection/authentication failure. Sending the
           // rest would hammer an unavailable server and reorder cash sales.
           const attempts = (s.attempts ?? 0) + 1;
-          const delay = Math.min(300_000, 5_000 * 2 ** Math.min(attempts - 1, 6));
+          const delay = Math.min(300_000, (4_000 + Math.random() * 2_000) * 2 ** Math.min(attempts - 1, 6));
           const error = e instanceof ApiError ? (e.status === 401 ? "Sessão expirada: entre novamente" : `Servidor retornou ${e.status}`) : "Falha de conexão";
-          remaining.push({ ...s, attempts, last_attempt_at: new Date().toISOString(), last_error: error,
+          remaining.push({ ...s, confirmation_unknown: true, attempts, last_attempt_at: new Date().toISOString(), last_error: error,
                            next_retry_at: new Date(Date.now() + delay).toISOString() }, ...snapshot.slice(index + 1));
           break;
         }
@@ -356,12 +372,22 @@ export async function syncTableSubmissions(expectedContext?: QueueContext) {
       if (!submission.autoSync) continue;
       const saved = await readTableSubmission(key);
       if (!saved?.autoSync || saved.ref !== submission.ref || !canSend()) continue;
+      if (!expectedContext && saved.retryAt && saved.retryAt > Date.now()) continue;
+      const attempts = (saved.attempts ?? 0) + 1;
       try {
-        await withRequestTimeout(signal => apiPost(`/tables/${encodeURIComponent(tableId)}/items`, {
-          order_id: saved.orderId, client_ref: saved.ref, items: JSON.parse(saved.payload), sync_context: context,
-        }, signal), 15_000);
+        const payload = { order_id: saved.orderId, client_ref: saved.ref, items: JSON.parse(saved.payload), sync_context: context };
+        const confirmed = await withRequestTimeout(signal => hasVerifiedReceipt(
+          `tables/${encodeURIComponent(tableId)}`, payload, signal), 8000);
+        if (!confirmed && canSend()) {
+          const attempt = await updateTableAttempt(key, saved.ref, "sending", attempts);
+          if (!attempt?.autoSync || attempt.ref !== saved.ref || !canSend()) continue;
+          await withRequestTimeout(signal => apiPost(
+            `/tables/${encodeURIComponent(tableId)}/items`, payload, signal), 15_000);
+        }
+        if (!confirmed && !canSend()) break;
       } catch (error) {
         if (!(error instanceof ApiError) || [401, 408, 425, 429].includes(error.status) || error.status >= 500) {
+          await updateTableAttempt(key, saved.ref, "unknown", attempts);
           result.authRequired = error instanceof ApiError && error.status === 401;
           result.unavailable = !result.authRequired;
           break;

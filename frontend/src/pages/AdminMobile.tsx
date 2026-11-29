@@ -1,3 +1,4 @@
+import { SmartSyncDashboard } from "@/components/SmartSync";
 import { AccessRecoveryCenter } from "@/components/AccessRecovery";
 import OperatingCosts from "@/components/OperatingCosts";
 import OpeningInsights from "@/components/OpeningInsights";
@@ -39,6 +40,7 @@ export default function AdminMobile() {
         <p className="mt-3 text-sm">Operador: {me?.name ?? "Administrador"} · Acesso conforme suas permissões</p>
       </header>
       <AccessRecoveryCenter />
+      <SmartSyncDashboard />
       <section aria-labelledby="admin-financial-summary" className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="admin-financial-summary" className="text-base font-semibold">Resumo financeiro</h2>

@@ -285,13 +285,14 @@ test("SYNC reports a saved table submission and retries it through the real API"
   await expect(panel.getByTestId("global-sync-state")).toHaveText("Pendências");
   await panel.screenshot({ path: info.outputPath("sync-pendente.png") });
   const acknowledgment = page.waitForResponse(response =>
-    response.url().endsWith("/api/tables/p40table402/items") && response.request().method() === "POST");
+    response.url().endsWith("/api/smart-sync/receipts/tables/p40table402") && response.request().method() === "POST");
   await panel.getByRole("button", { name: "Sincronizar agora" }).evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();
   });
   const response = await acknowledgment;
   expect(response.ok()).toBe(true);
+  expect((await response.json()).state).toBe("confirmed");
   expect(response.request().postDataJSON().client_ref).toBe(reference);
   await expect(panel.getByTestId("global-sync-state")).toHaveText("Sincronizado");
   const order = await (await page.request.get(base + "/api/tables/p40table402/order")).json();
