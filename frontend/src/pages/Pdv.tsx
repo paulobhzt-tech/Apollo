@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { brl, errMsg, uid } from "@/lib/format";
-import { cacheMenu, cachedMenu, enqueue, newClientRef, requiresPaymentReview, useOffline } from "@/lib/offline";
+import { cacheMenu, cachedMenu, confirmDirectSale, enqueue, newClientRef, requiresPaymentReview, useOffline } from "@/lib/offline";
 import { useMe } from "@/lib/auth";
 import { useOperatorDraft } from "@/lib/operator-draft";
 import { queryClient } from "@/lib/queryClient";
@@ -58,8 +58,17 @@ export default function Pdv() {
   const reset = () => { saleRef.current = null; setClientRef(null); setCart([]); setCustomer(""); setPayOpen(false); };
 
   const sale = useMutation({
-    mutationFn: (p: QuickSaleIn) => apiPost<SaleResult>("/pdv/sale", p),
-    onSuccess: (r) => {
+    mutationFn: async (p: QuickSaleIn) => {
+      if (p.sync_context && !me?.work_access && !requiresPaymentReview(p)) {
+        enqueue({ payload: p, total: subtotal, queued_at: new Date().toISOString(),
+          next_retry_at: new Date(Date.now() + 60000).toISOString() }, true);
+      }
+      return apiPost<SaleResult>("/pdv/sale", p);
+    },
+    onSuccess: (r, payload) => {
+      try { confirmDirectSale(payload); } catch (error) {
+        toast.warning(error instanceof Error ? error.message : "Confira a confirmação na fila local.");
+      }
       toast.success(`Venda #${r.order.number} finalizada${r.order.change ? ` · Troco ${brl(r.order.change)}` : ""}`);
       reset();
       if (getReceiptPref()) void printSimpleReceipt(r.order);

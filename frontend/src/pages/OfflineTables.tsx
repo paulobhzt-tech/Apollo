@@ -159,7 +159,8 @@ export default function OfflineTables() {
   function sync(automatic = false) {
     const signal = syncLifetime.current?.signal;
     if (!session || !signal || signal.aborted || (automatic && session.vault.profile.online_required)) return;
-    const candidates = session.vault.pending.filter(draft => !automatic || !draft.review);
+    const candidates = session.vault.pending.filter(draft => !automatic ||
+      (!draft.review && (draft.attempts ?? 0) < 8 && (!draft.retryAt || draft.retryAt <= Date.now())));
     if (!candidates.length) return;
     void run(async () => {
       let online: OfflineTableProfile;
@@ -176,12 +177,19 @@ export default function OfflineTables() {
         signal.throwIfAborted();
         check(current);
         try {
-          const { review: _review, ...payload } = draft;
+          const { review: _review, attempts: _attempts, retryAt: _retryAt, ...payload } = draft;
           const original = { ...payload, sync_context: online.context };
           const confirmed = await withRequestTimeout(requestSignal => hasVerifiedReceipt("offline-tables", original, requestSignal), 8000, signal);
           if (!confirmed) await withRequestTimeout(requestSignal => apiPost("/offline/tables", original, requestSignal), 15000, signal);
         } catch (error) {
-          if (!(error instanceof ApiError) || ![400, 409, 422].includes(error.status)) throw error;
+          if (!(error instanceof ApiError) || ![400, 409, 422].includes(error.status)) {
+            if (signal.aborted || (error instanceof ApiError && [401, 403].includes(error.status))) throw error;
+            const attempts = (draft.attempts ?? 0) + 1;
+            const retryAt = Date.now() + Math.min(300000, (4000 + Math.random() * 2000) * 2 ** Math.min(attempts - 1, 6));
+            await persist(current, { ...current.vault, pending: current.vault.pending.map(row =>
+              row.client_ref === draft.client_ref ? { ...row, attempts, retryAt } : row) });
+            throw error;
+          }
           signal.throwIfAborted();
           current = await persist(current, {
             ...current.vault,
