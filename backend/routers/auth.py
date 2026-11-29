@@ -16,6 +16,7 @@ from lib.admin_access import admin_password_hash, provision_first_admin
 from lib.db import db
 from lib.mfa import cipher
 from lib.work_access import enforce_work_access
+from routers.access_recovery import discard_exchange
 from routers.mfa import CHALLENGE_COOKIE, challenge_id, issue_challenge
 from models.schemas import Employee, EmployeeIn, EmployeeUpdate, LoginIn, OkOut, Profile
 
@@ -153,6 +154,7 @@ async def login(body: LoginIn, response: Response, request: Request):
     if emp.get("must_change_password"):
         raise HTTPException(403, "Troque a senha inicial no computador servidor antes de entrar")
     await successful_login(request)
+    await discard_exchange(request, response)
     if emp["role"] == "admin":
         return await issue_challenge(emp, request, response)
     if CHALLENGE_COOKIE in request.cookies:
@@ -167,6 +169,7 @@ async def login(body: LoginIn, response: Response, request: Request):
 
 @router.post("/auth/logout", response_model=OkOut)
 async def logout(response: Response, request: Request):
+    await discard_exchange(request, response)
     await revoke_session(request.cookies.get(COOKIE))
     if CHALLENGE_COOKIE in request.cookies:
         await db.mfa_challenges.delete_one({"_id": challenge_id(request)})

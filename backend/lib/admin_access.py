@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pymongo.errors import DuplicateKeyError
 
 from lib.auth import secure_hash_pin
+from lib.work_access import denied_reason, now
 from models.schemas import Employee
 
 FIRST_ADMIN_ID = "apollo-initial-administrator"
@@ -43,6 +44,8 @@ async def provision_first_admin(db, name: str, username: str, password: str, pin
 
 
 async def recover_admin_password(db, employee: dict, username: str, password: str, *, reset_mfa: bool = False) -> None:
+    if denied_reason(employee, now()):
+        raise ValueError("Renove o acesso antes de recuperar esta conta.")
     username = normalize_admin_username(username)
     if employee.get("username") and username != employee["username"]:
         raise ValueError("Informe o nome de usuário já cadastrado.")

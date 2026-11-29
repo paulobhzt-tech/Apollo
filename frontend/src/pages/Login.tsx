@@ -107,12 +107,17 @@ export default function Login() {
   const submit = (p = pin) => p.length >= 4 && login.mutate({pin: p, employee_id: selected?.id});
   const submitPassword = () => !login.isPending && !confirmRemember && username.trim() && password && login.mutate({username: username.trim(), password});
 
+  function closeHelp() {
+    if (help === "forgot") void apiPost("/auth/access-recovery/cancel").catch(() => undefined);
+    setHelp(null);
+  }
+
   const close = () => {
     if (login.isPending || mfa) return;
     setOpen(false);
     setPassword("");
     setPin("");
-    setHelp(null);
+    closeHelp();
     setRegisterAfterLogin(false);
     setShowOperators(false);
     setError("");
@@ -227,7 +232,7 @@ export default function Login() {
                 : <AccessRecoveryLogin initialUsername={username} />}
               <div className="mt-3 flex flex-wrap gap-3">
                 {help === "register" && <button type="button" className="rounded-lg bg-primary px-3 py-2 font-medium text-white" onClick={() => { setRegisterAfterLogin(true); setMode("password"); setHelp(null); }}>Entrar como administrador</button>}
-                <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => setHelp(null)}>Fechar</button>
+                <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={closeHelp}>Fechar</button>
               </div>
             </div>}
             {mode === "pin" && <button type="button" className="text-sm text-primary" onClick={() => setHelp("forgot")}>Esqueci minha senha ou PIN</button>}

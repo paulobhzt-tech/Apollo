@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from lib.admin_access import admin_password_hash
 from lib.auth import COOKIE, pin_in_use, require, require_recent_admin, revoke_session, secure_hash_pin, verify_pin
 from lib.db import db
 from lib.mfa import NO_STORE
@@ -246,6 +245,7 @@ async def replace(body: Replacement, request: Request, response: Response):
     else:
         if len(value) < 12 or len(value.encode()) > 72:
             raise HTTPException(400, "Use pelo menos 12 caracteres e até 72 bytes.")
+        from lib.admin_access import admin_password_hash
         try:
             encoded = admin_password_hash(value)
         except ValueError as error:
@@ -263,6 +263,25 @@ async def replace(body: Replacement, request: Request, response: Response):
                                        {"$set": {"status": "completed"},
                                         "$push": {"events": event("replaced", employee["id"])}})
     response.delete_cookie(RECOVERY_COOKIE, path="/")
+    response.headers.update(NO_STORE)
+    return {"ok": True}
+
+
+async def discard_exchange(request: Request, response: Response) -> None:
+    token = request.cookies.get(RECOVERY_COOKIE)
+    if token:
+        await db.employees.update_one(
+            {"access_recovery.hash": digest(token), "access_recovery.state": "used"},
+            {"$set": {"access_recovery.state": "cancelled"},
+             "$unset": {"access_recovery.hash": ""},
+             "$push": {"access_recovery_audit": event("exchange_cancelled", "session", "revoked")}},
+        )
+        response.delete_cookie(RECOVERY_COOKIE, path="/")
+
+
+@router.post("/auth/access-recovery/cancel")
+async def cancel_exchange(request: Request, response: Response):
+    await discard_exchange(request, response)
     response.headers.update(NO_STORE)
     return {"ok": True}
 
