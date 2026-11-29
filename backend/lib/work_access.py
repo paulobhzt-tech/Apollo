@@ -76,4 +76,5 @@ async def enforce_work_access(employee: dict) -> None:
         )
     if reason:
         raise HTTPException(403, "Acesso indisponível neste horário ou vínculo. Solicite revisão à administração. "
-                            "Mantenha os registros pendentes no dispositivo para conciliação autorizada.")
+                            "Mantenha os registros pendentes no dispositivo para conciliação autorizada.",
+                            headers={"Cache-Control": "no-store"})

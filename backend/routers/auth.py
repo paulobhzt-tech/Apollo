@@ -283,8 +283,8 @@ async def update_employee(id: str, body: EmployeeUpdate, user: dict = Depends(re
         data["pin_hash"] = secure_hash_pin(pin)
     if id == user["id"] and (data.get("active") is False or data.get("role", "admin") != "admin"):
         raise HTTPException(400, "Você não pode desativar ou rebaixar seu próprio usuário")
-    if id == user["id"] and data.get("work_access") is not None:
-        raise HTTPException(400, "Outro administrador precisa autorizar a restrição do seu acesso.")
+    if id == user["id"] and "work_access" in data:
+        raise HTTPException(400, "Outro administrador precisa autorizar alterações na sua vigência e nas suas jornadas.")
     security_fields = {"pin_hash", "password_hash", "username", "role", "active", "can_cancel", "work_access"}
     security_change = any(field in data for field in security_fields)
     if security_change:

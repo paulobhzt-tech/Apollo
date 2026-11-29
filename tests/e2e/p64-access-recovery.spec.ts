@@ -21,6 +21,7 @@ test("routes a login recovery through mobile administration and mandatory replac
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
   try {
     const worker = await context.newPage();
+    worker.setDefaultTimeout(15_000);
     await worker.goto("/login");
     await worker.getByTestId("forgot-password-link").click();
     const form = worker.getByRole("dialog", { name: "Recuperar acesso" });
@@ -87,6 +88,7 @@ test("keeps a queued table draft through expiration and authorized renewal", asy
   const vaultPassword = "Cofre-Ficticio-Apollo-Access";
   try {
     const worker = await context.newPage();
+    worker.setDefaultTimeout(15_000);
     const logIn = async () => {
       await worker.goto("/login");
       await worker.getByLabel("Usuário", { exact: true }).fill(username);
@@ -105,7 +107,7 @@ test("keeps a queued table draft through expiration and authorized renewal", asy
     await worker.route("**/api/offline/tables", route =>
       route.fulfill({ status: 503, json: { detail: "Interrupção fictícia" } }));
     await worker.getByLabel("Número", { exact: true }).fill("9795");
-    await worker.getByLabel("Produto", { exact: true }).selectOption("p40product");
+    await worker.getByLabel("Produto").selectOption("p40product");
     await worker.getByRole("button", { name: "Adicionar item" }).click();
     await worker.getByRole("button", { name: "Salvar pedido no dispositivo" }).click();
     await expect(worker.getByRole("heading", { name: "Pedidos pendentes (1)" })).toBeVisible();

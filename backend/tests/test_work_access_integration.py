@@ -122,6 +122,9 @@ async def test_recovery_requests_mfa_single_use_and_replacement(lab, monkeypatch
             protocol = await authorized_request(admin, first, account)
             assert len(absent.json()["protocol"]) == len(protocol)
             anchor = f"/access-recovery/requests/{protocol}/issue"
+            await session(admin, manager)
+            assert (await admin.post(anchor, json={"kind": "password"})).status_code == 401
+            await session(admin, manager, datetime.now(timezone.utc) - timedelta(minutes=6))
             assert (await admin.post(anchor, json={"kind": "password"})).status_code == 428
             assert (await admin.put(f"/access-recovery/requests/{absent.json()['protocol']}",
                                     json={"decision": "refuse"})).status_code == 200
