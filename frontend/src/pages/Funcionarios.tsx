@@ -133,7 +133,7 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
   const save = useMutation({
     mutationFn: () => {
       const body: EmployeeIn = { name: f.name, role: f.role, phone: f.phone, cpf: f.cpf, cnpj: f.cnpj, commission_pct: Number(f.commission.replace(",", ".")) || 0, active: f.active, can_cancel: f.can_cancel };
-      if (f.pin) body.pin = f.pin;
+      if (f.role !== "admin" && f.pin) body.pin = f.pin;
       if (f.username.trim()) body.username = f.username.trim();
       if (f.password) body.password = f.password;
       return isNew ? apiPost<Employee>("/employees", body) : apiPut<Employee>(`/employees/${editing.id}`, body);
@@ -141,7 +141,10 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
     onSuccess: () => { toast.success("Funcionário salvo"); inv(); onClose(); },
     onError: (e) => toast.error(errMsg(e)),
   });
-  const pinOk = /^\d{4,6}$/.test(f.pin) || (!isNew && f.pin === "");
+  const admin = f.role === "admin";
+  const needsAdminCredentials = admin && (isNew || editing.role !== "admin");
+  const pinOk = admin || /^\d{4,6}$/.test(f.pin) || (!isNew && f.pin === "");
+  const credentialsOk = !needsAdminCredentials || (f.username.trim().length >= 3 && f.password.length >= 12);
   return (
     <>
       <DialogHeader><DialogTitle className="font-heading text-white">{isNew ? "Novo funcionário" : "Editar funcionário"}</DialogTitle></DialogHeader>
@@ -154,9 +157,9 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
             <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <div><Label className="text-xs text-zinc-400">{isNew ? "PIN (4-6 dígitos)" : "Novo PIN (opcional)"}</Label><Input value={f.pin} inputMode="numeric" maxLength={6} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "") })} className="mt-1 font-mono" data-testid="employee-pin-input" /></div>
-        <div><Label className="text-xs text-zinc-400">Usuário de acesso (opcional)</Label><Input value={f.username} autoComplete="off" onChange={(e) => setF({ ...f, username: e.target.value })} className="mt-1" placeholder={isNew ? "ex.: operador01" : "Manter atual se vazio"} /></div>
-        <div><Label htmlFor="employee-password" className="text-xs text-zinc-400">Senha (mín. 8 caracteres)</Label><PasswordInput id="employee-password" value={f.password} autoComplete="new-password" onChange={(e) => setF({ ...f, password: e.target.value })} className="mt-1" /></div>
+        {!admin && <div><Label className="text-xs text-zinc-400">{isNew ? "PIN (4-6 dígitos)" : "Novo PIN (opcional)"}</Label><Input value={f.pin} inputMode="numeric" maxLength={6} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "") })} className="mt-1 font-mono" data-testid="employee-pin-input" /></div>}
+        <div><Label className="text-xs text-zinc-400">{needsAdminCredentials ? "Usuário de acesso" : "Usuário de acesso (opcional)"}</Label><Input value={f.username} autoComplete="off" onChange={(e) => setF({ ...f, username: e.target.value })} className="mt-1" placeholder={isNew ? "ex.: operador01" : "Manter atual se vazio"} /></div>
+        <div><Label htmlFor="employee-password" className="text-xs text-zinc-400">Senha (mín. {admin ? 12 : 8} caracteres)</Label><PasswordInput id="employee-password" value={f.password} autoComplete="new-password" onChange={(e) => setF({ ...f, password: e.target.value })} className="mt-1" /></div>
         <div><Label className="text-xs text-zinc-400">Telefone</Label><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className="mt-1" data-testid="employee-phone-input" /></div>
         <div><Label className="text-xs text-zinc-400">CPF</Label><Input value={f.cpf} onChange={(e) => setF({ ...f, cpf: e.target.value })} className="mt-1" placeholder="000.000.000-00" /></div>
         <div><Label className="text-xs text-zinc-400">CNPJ</Label><Input value={f.cnpj} onChange={(e) => setF({ ...f, cnpj: e.target.value })} className="mt-1" placeholder="00.000.000/0000-00" /></div>
@@ -167,7 +170,7 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
         </label>
         <label className="col-span-2 flex items-center gap-2 text-sm text-zinc-300"><Checkbox checked={f.active} onCheckedChange={(v) => setF({ ...f, active: !!v })} data-testid="employee-active-checkbox" /> Ativo (pode acessar o sistema)</label>
       </div>
-      <Button disabled={f.name.trim().length < 2 || !pinOk || save.isPending} onClick={() => save.mutate()} data-testid="employee-save-button">Salvar</Button>
+      <Button disabled={f.name.trim().length < 2 || !pinOk || !credentialsOk || save.isPending} onClick={() => save.mutate()} data-testid="employee-save-button">Salvar</Button>
     </>
   );
 }

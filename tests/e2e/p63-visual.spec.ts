@@ -1,3 +1,4 @@
+import { signInFixture } from "./fictitious-mfa";
 import { expect, test } from '@playwright/test';
 
 const base = process.env.APOLLO_E2E_BASE_URL || 'https://127.0.0.1:8001';
@@ -27,9 +28,7 @@ for (const theme of ['dark', 'light'] as const) {
     const html = page.locator('html');
     await expect(html).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
     await capture('login');
-    await page.getByLabel('Usuário', { exact: true }).fill('p40admin');
-    await page.getByLabel('Senha', { exact: true }).fill('P40-Fictitious-Password!');
-    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await signInFixture(page);
     await expect(page.getByTestId('apollo-ribbon')).toBeVisible();
     if (!(await html.evaluate((element, value) => element.classList.contains(value), theme))) {
       await page.getByTestId('theme-toggle').click();

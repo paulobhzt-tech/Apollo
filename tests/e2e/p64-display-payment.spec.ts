@@ -1,3 +1,4 @@
+import { signInFixture } from "./fictitious-mfa";
 import { expect, test } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
@@ -7,9 +8,7 @@ const sizes = [[800, 600], [1024, 768], [1280, 720], [1280, 800], [1366, 768], [
 test("keeps payment totals and actions in the viewport across zoom settings", async ({ page }, info) => {
   test.setTimeout(300_000);
   await page.goto(base);
-  await page.getByLabel("Usuário", { exact: true }).fill("p40admin");
-  await page.getByLabel("Senha", { exact: true }).fill("P40-Fictitious-Password!");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await signInFixture(page);
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
   const open = await page.request.post(base + "/api/cash/open", {
     data: { opening_amount: 0, note: "P64 layout fixture" }, headers: { Origin: base },
@@ -109,9 +108,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
 test("adapts the cash and stock records and keeps their actions reachable at 175%", async ({ page }, info) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto(base);
-  await page.getByLabel("Usuário", { exact: true }).fill("p40admin");
-  await page.getByLabel("Senha", { exact: true }).fill("P40-Fictitious-Password!");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await signInFixture(page);
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
   await page.goto(base + "/caixa");
   const response = await page.request.post(base + "/api/cash/open", {
@@ -151,9 +148,7 @@ test("adapts the cash and stock records and keeps their actions reachable at 175
 
 test("keeps each operator's zoom and supports the table workspace shortcuts", async ({ page }) => {
   async function signIn(username: string) {
-    await page.getByLabel("Usuário", { exact: true }).fill(username);
-    await page.getByLabel("Senha", { exact: true }).fill("P40-Fictitious-Password!");
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await signInFixture(page, username);
     await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
   }
 
@@ -260,9 +255,7 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
 
 test("SYNC reports a saved table submission and retries it through the real API", async ({ page }, info) => {
   await page.goto(base + "/login");
-  await page.getByLabel("Usuário", { exact: true }).fill("p40admin");
-  await page.getByLabel("Senha", { exact: true }).fill("P40-Fictitious-Password!");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await signInFixture(page);
   await expect(page.getByTestId("global-sync")).toBeVisible();
   await page.goto(base + "/mesas");
   await page.getByTestId("table-card-402").click();

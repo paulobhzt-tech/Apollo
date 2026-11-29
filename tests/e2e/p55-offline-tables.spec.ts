@@ -1,3 +1,4 @@
+import { signInFixture } from "./fictitious-mfa";
 import { test, expect, chromium, firefox, webkit } from '@playwright/test';
 import { createServer, request } from 'node:https';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
@@ -40,9 +41,7 @@ test(`P55 ${actor} reopens encrypted drafts and replays automatically after HTTP
     page.setDefaultTimeout(20_000);
     const login = async (username: string = actor) => {
       await page.goto(origin + '/login');
-      await page.getByLabel('Usuário', { exact: true }).fill(username);
-      await page.getByLabel('Senha', { exact: true }).fill('P40-Fictitious-Password!');
-      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await signInFixture(page, username);
       await expect(page.getByTestId('apollo-ribbon')).toBeVisible();
     };
     const unlock = async (secret: string) => {

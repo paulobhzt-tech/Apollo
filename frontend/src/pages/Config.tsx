@@ -1,3 +1,4 @@
+import { AdminSecurity } from "@/components/AdminMfa";
 import { DisplayControls } from "@/components/DisplayPreferences";
 import ReleaseDiagnostics from "@/components/ReleaseDiagnostics";
 import PrintAgentSettings from "@/components/PrintAgentSettings";
@@ -45,6 +46,7 @@ export default function Config() {
           <TabsTrigger value="autoteste" data-testid="config-tab-selftest">Auto teste</TabsTrigger>
           <TabsTrigger value="sync" data-testid="config-tab-sync">Sincronização</TabsTrigger>
           <TabsTrigger value="interface">Visualização</TabsTrigger>
+          <TabsTrigger value="seguranca">Segurança da Informação</TabsTrigger>
           <TabsTrigger value="sistema" data-testid="config-tab-system">Sistema</TabsTrigger>
         </TabsList>
         <TabsContent value="impressoras" className="mt-3 lg:mt-0"><Printers /></TabsContent>
@@ -54,6 +56,7 @@ export default function Config() {
         <TabsContent value="autoteste" className="mt-3 lg:mt-0"><SelfTest /></TabsContent>
         <TabsContent value="sync" className="mt-3 lg:mt-0"><SyncPanel /></TabsContent>
         <TabsContent value="interface" className="min-w-0 rounded border border-border bg-panel p-3"><DisplayControls /></TabsContent>
+        <TabsContent value="seguranca" className="mt-3 lg:mt-0"><AdminSecurity /></TabsContent>
         <TabsContent value="sistema" className="mt-3 lg:mt-0"><ReleaseDiagnostics /><SystemPanel /></TabsContent>
       </Tabs>
     </AppShell>

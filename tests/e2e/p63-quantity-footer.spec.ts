@@ -1,3 +1,4 @@
+import { signInFixture } from "./fictitious-mfa";
 import { expect, test } from '@playwright/test';
 
 const base = process.env.APOLLO_E2E_BASE_URL || 'https://127.0.0.1:8001';
@@ -6,9 +7,7 @@ test('accepts typed whole quantities and keeps table payment in view', async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('apollo-display-zoom', '150'));
   await page.goto(base);
-  await page.getByLabel('Usuário', { exact: true }).fill('p40admin');
-  await page.getByLabel('Senha', { exact: true }).fill('P40-Fictitious-Password!');
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await signInFixture(page);
   await expect(page.getByTestId('apollo-ribbon')).toBeVisible();
   await page.goto(base + '/mesas');
   await page.getByTestId('table-card-401').click();

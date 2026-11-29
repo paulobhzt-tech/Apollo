@@ -1,3 +1,4 @@
+import { signInFixture } from "./fictitious-mfa";
 import { expect, test, request } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
@@ -7,9 +8,7 @@ test.use({ trace: "off" });
 
 test("enrolls a terminal and dispatches a PWA order only to its bound sector", async ({ page }, info) => {
   await page.goto(base);
-  await page.getByLabel("Usuário", { exact: true }).fill("p40admin");
-  await page.getByLabel("Senha", { exact: true }).fill("P40-Fictitious-Password!");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await signInFixture(page);
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
 
   async function post(path: string, data: object) {

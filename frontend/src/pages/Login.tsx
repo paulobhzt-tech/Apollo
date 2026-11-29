@@ -1,3 +1,4 @@
+import { AdminMfaLogin, type MfaMode } from "@/components/AdminMfa";
 import { withRequestTimeout } from "@/lib/request-timeout";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 
 export default function Login() {
   const nav = useNavigate();
+  const [mfa, setMfa] = useState<MfaMode>();
   const [pin, setPin] = useState("");
   const [mode, setMode] = useState<"password" | "pin">("password");
   const [username, setUsername] = useState(() => localStorage.getItem("apollo-login-username") || "");
@@ -51,22 +53,36 @@ export default function Login() {
     localStorage.removeItem("apollo-remember-operator");
   }, []);
 
+  async function completeLogin(emp: Employee) {
+    beginSession();
+    await bindOperatorQueue(emp);
+    queryClient.setQueryData(["me"], emp);
+    toast.success(`Bem-vindo(a), ${emp.name}`);
+    if (registerAfterLogin && emp.role === "admin") nav("/funcionarios", { replace: true });
+    else {
+      if (registerAfterLogin) toast.info("Somente administradores podem cadastrar usuários.");
+      nav(homeFor(emp.role), { replace: true });
+    }
+  }
+
+  async function cancelMfa() {
+    await withRequestTimeout((signal) => apiPost("/auth/logout", undefined, signal), 5000).catch(() => undefined);
+    setMfa(undefined);
+  }
+
   const login = useMutation({
     mutationFn: async (credentials: {pin?: string; username?: string; password?: string; employee_id?: string}) => {
       setError("");
       await waitForLogout();
-      return withRequestTimeout((signal) => apiPost<Employee>("/auth/login", credentials, signal), 10000);
+      return withRequestTimeout((signal) => apiPost<Employee | { mfa: MfaMode }>("/auth/login", credentials, signal), 10000);
     },
     onSuccess: async (emp, credentials) => {
       if (rememberOperator && credentials.username) localStorage.setItem("apollo-login-username", credentials.username.trim());
-      beginSession();
-      await bindOperatorQueue(emp);
-      queryClient.setQueryData(["me"], emp);
-      toast.success(`Bem-vindo(a), ${emp.name}`);
-      if (registerAfterLogin && emp.role === "admin") nav("/funcionarios", { replace: true });
-      else {
-        if (registerAfterLogin) toast.info("Somente administradores podem cadastrar usuários.");
-        nav(homeFor(emp.role), { replace: true });
+      setPassword("");
+      if ("mfa" in emp) {
+        setMfa(emp.mfa);
+      } else {
+        await completeLogin(emp);
       }
     },
     onError: (e, credentials) => {
@@ -91,7 +107,7 @@ export default function Login() {
   const submitPassword = () => !login.isPending && !confirmRemember && username.trim() && password && login.mutate({username: username.trim(), password});
 
   const close = () => {
-    if (login.isPending) return;
+    if (login.isPending || mfa) return;
     setOpen(false);
     setPassword("");
     setPin("");
@@ -118,6 +134,8 @@ export default function Login() {
             </div>
           </header>
           <div className="grid gap-3 px-4 py-4 sm:px-6">
+            {mfa ? <AdminMfaLogin mode={mfa} onComplete={(emp) => void completeLogin(emp)}
+              onCancel={() => void cancelMfa()} onEnroll={() => setMfa("enroll")} /> : <>
             {mode === "pin" && operators.length > 0 && operators.every((p) => p.pin_enabled === false)
               ? <p role="status" className="mt-3 text-sm text-amber-700 dark:text-amber-300">Nenhum operador ativo tem PIN neste servidor. Use usuário e senha.</p>
               : null}
@@ -205,7 +223,7 @@ export default function Login() {
               <p className="font-semibold text-foreground">{help === "register" ? "Cadastro de usuários" : "Esqueceu a senha?"}</p>
               <p className="mt-2">{help === "register"
                 ? "Por segurança, somente um administrador pode cadastrar usuários. Entre com uma conta de administrador para abrir o cadastro de funcionários."
-                : "Solicite ao administrador do Apollo a redefinição da sua senha na tela Funcionários > Editar. Se você é o único administrador, o responsável pelo servidor pode recuperar a sua conta pelo terminal com python first_run.py --list-admins e python first_run.py --recover ID. No primeiro acesso, o comando python first_run.py configura o administrador somente se ainda não houver um cadastrado."}</p>
+                : "Solicite ao administrador do Apollo a redefinição da sua senha na tela Funcionários > Editar. Se você é o único administrador, o responsável pelo servidor pode recuperar a sua conta pelo terminal com python first_run.py --list-admins e python first_run.py --recover ID. Se também perdeu o autenticador e os códigos, o responsável pode usar python first_run.py --recover-mfa ID. No primeiro acesso, o comando python first_run.py configura o administrador somente se ainda não houver um cadastrado."}</p>
               <div className="mt-3 flex flex-wrap gap-3">
                 {help === "register" && <button type="button" className="rounded-lg bg-primary px-3 py-2 font-medium text-white" onClick={() => { setRegisterAfterLogin(true); setMode("password"); setHelp(null); }}>Entrar como administrador</button>}
                 <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => setHelp(null)}>Fechar</button>
@@ -220,6 +238,7 @@ export default function Login() {
             >
               <ShieldCheck className="size-5" /> {login.isPending ? "Entrando…" : "Entrar"}
             </button>}
+            </>}
           </div>
           <footer className="flex flex-wrap justify-between gap-2 border-t border-border bg-elevated px-4 py-3 text-xs text-muted-foreground sm:px-6">
             <Link to="/mesas-offline" className="underline">Mesas e comandas offline</Link>

@@ -42,6 +42,11 @@ jobs:
           npm --prefix tests ci --no-audit --no-fund
           cd tests
           npx playwright install --with-deps "$P47_BROWSER"
+      - name: Gerar chave MFA exclusiva do banco fictício
+        run: |
+          key="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          echo "::add-mask::$key"
+          echo "APOLLO_MFA_KEY=$key" >> "$GITHUB_ENV"
       - name: Start transactional test database
         run: |
           docker run -d --name apollo-p63-mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet p63 --bind_ip_all
@@ -88,7 +93,7 @@ jobs:
           cd tests
           specs=(p63-visual.spec.ts p63-quantity-footer.spec.ts p63-selected-items.spec.ts)
           if [[ "$P47_BROWSER" == chromium ]]; then
-            specs+=(p64-display-payment.spec.ts)
+            specs+=(p64-display-payment.spec.ts p64-admin-mfa.spec.ts)
             if [[ "$GITHUB_REF_NAME" == feat/p64-9-reconstrucao-integral-interface-consumer || ( "$GITHUB_REF_NAME" == feat/p64-10-finalizacao-visual-operacional || "$GITHUB_REF_NAME" == feat/p64-11-finalizacao-homologacao-operacional || "$GITHUB_REF_NAME" == feat/p64-12-interface-interativa-mesas-cardapio ) ]]; then
               specs+=(operator-session.spec.ts)
             fi
@@ -175,7 +180,7 @@ jobs:
           git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
           previous="$RUNNER_TEMP/apollo-p646"
           mkdir -p "$previous"
-          git archive "$baseline" frontend | tar -x -C "$previous"
+          git archive "$baseline" frontend backend | tar -x -C "$previous"
           ln -s "$GITHUB_WORKSPACE/frontend/node_modules" "$previous/frontend/node_modules"
           APOLLO_SOURCE_COMMIT="$baseline" npm --prefix "$previous/frontend" run build
           EXPECTED_COMMIT="$baseline" node frontend/scripts/verify-build.mjs "$previous/frontend/dist"
@@ -184,9 +189,14 @@ jobs:
             export DB_NAME="apollo_p40_browser_${side}_comparison"
             export SERVE_FRONTEND_DIR="$2"
             export APOLLO_P647_SIDE="$side"
-            python backend/p40_seed_ci.py
+            backend_dir=backend
+            if [[ "$side" == "$before" ]]; then
+              backend_dir="$previous/backend"
+              unset APOLLO_MFA_KEY
+            fi
+            python "$backend_dir/p40_seed_ci.py"
             (
-              cd backend
+              cd "$backend_dir"
               exec python -m uvicorn server:app --host 127.0.0.1 --port 8001 --ssl-keyfile /tmp/apollo-p41-tls/server.key --ssl-certfile /tmp/apollo-p41-tls/server.crt
             ) > "evidence/$side-comparison-backend.log" 2>&1 &
             server_pid=$!

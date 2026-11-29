@@ -1,3 +1,4 @@
+import { signInFixture } from "./fictitious-mfa";
 import { expect, test } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
@@ -15,9 +16,7 @@ test("captures the same populated screens in each version", async ({ page }, inf
     expect(await login.evaluate((element) => element.scrollHeight <= element.clientHeight + 2)).toBe(true);
     await page.screenshot({ path: info.outputPath(`${side}-login.png`), animations: "disabled" });
   }
-  await page.getByLabel("Usuário", { exact: true }).fill("p40admin");
-  await page.getByLabel("Senha", { exact: true }).fill("P40-Fictitious-Password!");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await signInFixture(page);
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
 
   async function post(path: string, data: object) {

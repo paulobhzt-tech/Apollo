@@ -1,3 +1,4 @@
+import { signInFixture } from "./fictitious-mfa";
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
@@ -5,9 +6,7 @@ const base = process.env.APOLLO_E2E_BASE_URL || 'https://127.0.0.1:8001';
 
 test('links a registered customer and moves and copies selected items without duplicate stock movements', async ({ page }, info) => {
   await page.goto(base);
-  await page.getByLabel('Usuário', { exact: true }).fill('p40admin');
-  await page.getByLabel('Senha', { exact: true }).fill('P40-Fictitious-Password!');
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await signInFixture(page);
   await expect(page.getByTestId('apollo-ribbon')).toBeVisible();
 
   async function post(path: string, data: object) {
