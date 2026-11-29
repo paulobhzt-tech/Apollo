@@ -49,3 +49,50 @@ test("registers, monitors and revokes an isolated Smart Sync terminal", async ({
     await context.close();
   }
 });
+
+test("saves cash sale before dispatch and confirms the original receipt after a lost response", async ({ page, baseURL }) => {
+  test.setTimeout(90000);
+  const origin = new URL(baseURL!).origin;
+  await page.goto("/login");
+  await signInFixture(page, "p40caixa1");
+  await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
+  const opened = await page.request.post("/api/cash/open", { headers: { Origin: origin }, data: { opening_amount: 20 } });
+  expect(opened.ok()).toBe(true);
+  await page.goto("/pdv");
+  await page.getByTestId("product-card-p40product").click();
+  await page.getByTestId("pdv-checkout-button").click();
+  const payment = page.getByTestId("payment-dialog");
+  await expect(payment).toBeVisible();
+  await page.getByTestId("payment-emit-invoice-checkbox").uncheck();
+  await payment.getByRole("button", { name: /^R\$\s*10,00$/ }).click();
+  await payment.getByTestId("payment-add-button").click();
+  let attempts = 0;
+  let reference = "";
+  let recorded = false;
+  let committed = false;
+  const request = "**/api/pdv/sale";
+  await page.route(request, async route => {
+    attempts++;
+    reference = route.request().postDataJSON().client_ref;
+    recorded = await page.evaluate(clientRef => Object.keys(localStorage)
+      .filter(key => key.startsWith("pdv_offline_queue")).some(key =>
+        JSON.parse(localStorage.getItem(key) ?? "[]").some((entry: { payload: { client_ref: string } }) =>
+          entry.payload.client_ref === clientRef)), reference);
+    committed = (await route.fetch()).ok();
+    await route.abort("connectionreset");
+  });
+  await payment.getByTestId("payment-confirm-button").click();
+  await expect(payment).toBeHidden();
+  expect(recorded).toBe(true);
+  expect(committed).toBe(true);
+
+  await page.getByTestId("global-sync").click();
+  const panel = page.getByRole("dialog", { name: "Sincronização deste dispositivo" });
+  await expect(panel.getByTestId("global-sync-state")).toHaveText("Pendências");
+  const verified = page.waitForResponse(response => response.url().endsWith("/api/smart-sync/receipts/sale"));
+  await panel.getByRole("button", { name: "Sincronizar agora" }).click();
+  const response = await verified;
+  expect(await response.json()).toMatchObject({ state: "confirmed", reference });
+  await expect(panel.getByTestId("global-sync-state")).toHaveText("Sincronizado");
+  expect(attempts).toBe(1);
+});
