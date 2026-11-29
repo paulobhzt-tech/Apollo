@@ -136,7 +136,7 @@ async def login(body: LoginIn, response: Response, request: Request):
         candidate = await db.employees.find_one({"username": body.username.strip().lower(), "active": True}, {"_id": 0})
         if candidate and candidate.get("password_hash"):
             try:
-                if len(body.password.encode()) <= 72 and bcrypt.checkpw(body.password.encode(), candidate["password_hash"].encode()):
+                if bcrypt.checkpw(body.password.encode(), candidate["password_hash"].encode()):
                     emp = candidate
             except ValueError:
                 pass

@@ -132,15 +132,15 @@ async def require_recent_platform_admin(
 
 
 async def cancel_authorizer(user: dict, manager_pin: str | None) -> str:
-    """Name of who authorised a cancel/refund: the user, or a manager who typed their PIN."""
+    """Name of who authorised a cancel/refund: the user, or an authorised operator who typed their PIN."""
     if user["role"] == "admin" or user.get("can_cancel"):
         return user["name"]
     if manager_pin:
         m = await find_employee_by_pin(manager_pin)
         if m and m["role"] != "admin" and m.get("can_cancel"):
             return m["name"]
-        raise HTTPException(403, "PIN de gerente inválido ou sem autorização")
-    raise HTTPException(403, "Sem autorização para cancelar ou estornar. Informe o PIN do gerente.")
+        raise HTTPException(403, "PIN de operador inválido ou sem autorização")
+    raise HTTPException(403, "Sem autorização para cancelar ou estornar. Informe o PIN de um operador autorizado.")
 
 
 async def require_cancel(user: dict = Depends(current_user)) -> dict:

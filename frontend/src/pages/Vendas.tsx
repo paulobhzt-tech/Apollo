@@ -59,7 +59,7 @@ export default function Vendas() {
       <div className="min-w-0">
       {!allowed && (
         <p className="mb-4 flex items-center gap-2 rounded-xl border border-white/8 bg-panel px-4 py-3 text-sm text-zinc-400" data-testid="history-no-permission">
-          <Lock className="size-4" /> Você pode consultar o histórico, mas estornos e cancelamentos exigem o PIN de um gerente autorizado.
+          <Lock className="size-4" /> Você pode consultar o histórico, mas estornos e cancelamentos exigem o PIN de um operador autorizado.
         </p>
       )}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -175,7 +175,7 @@ function ReasonDialog({ target, allowed, onClose }: { target: Target | null; all
         </p>
         <Input placeholder="Motivo (obrigatório)" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="refund-reason-input" />
         {!allowed && (
-          <Input type="password" inputMode="numeric" maxLength={6} placeholder="PIN do gerente (autorização)" value={pin}
+          <Input type="password" inputMode="numeric" maxLength={6} placeholder="PIN do operador autorizado" value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} className="font-mono" data-testid="refund-manager-pin-input" />
         )}
         <Button variant="destructive" disabled={reason.trim().length < 3 || (!allowed && pin.length < 4) || m.isPending} onClick={() => m.mutate()} data-testid="refund-confirm-button">

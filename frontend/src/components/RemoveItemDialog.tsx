@@ -65,7 +65,7 @@ function Body({ group, needsPin, pending, onConfirm }: { group: GroupedItem; nee
       </div>
       {needsPin && (
         <div>
-          <Label className="text-xs text-zinc-400">PIN do gerente (você não tem permissão para apagar)</Label>
+          <Label className="text-xs text-zinc-400">PIN de um operador autorizado</Label>
           <Input className="mt-1 font-mono" type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} data-testid="remove-manager-pin-input" />
         </div>
       )}

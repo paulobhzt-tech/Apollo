@@ -55,6 +55,9 @@ async def test_business_inventory_and_audit_restore_roundtrip(disposable_databas
         {"id": "cashier", "name": "Cashier", "role": "caixa", "active": True, "pin_hash": "cashier-pin", "password_hash": "cashier-password", "credential_version": "local-version",
          "must_change_password": True, "admin_access_audit": [{"action": "password_recovered_on_server"}]},
         {"id": "new-employee", "name": "New", "active": True},
+        {"id": "platform-admin", "name": "Platform", "role": "admin", "active": True,
+         "platform_role": "superadmin", "password_hash": "platform-password",
+         "mfa": {"secret": "ciphertext", "last_counter": 10, "recovery_hashes": ["test-hash"]}},
     ])
     source = {
         "products": [{"id": "product", "name": "Espetinho", "price": 12, "recipe": [{"ingredient_id": "meat", "qty": 0.1}]}],
@@ -87,6 +90,8 @@ async def test_business_inventory_and_audit_restore_roundtrip(disposable_databas
     assert "pin_hash" not in json.dumps(backup)
     assert "password_hash" not in json.dumps(backup)
     assert "credential_version" not in json.dumps(backup)
+    assert "ciphertext" not in json.dumps(backup)
+    assert "platform_role" not in json.dumps(backup)
     assert "admin_access_audit" not in json.dumps(backup)
     assert {d["_id"] for d in backup["data"]["settings"]} == {"general"}
     # Simulate foreign/legacy backup attempting to overwrite install identity and actor.
@@ -95,6 +100,9 @@ async def test_business_inventory_and_audit_restore_roundtrip(disposable_databas
     cashier = next(e for e in backup["data"]["employees"] if e["id"] == "cashier")
     cashier.update(pin_hash="injected", password_hash="injected", credential_version="old-version",
                    must_change_password=False, admin_access_audit=[])
+    platform = next(e for e in backup["data"]["employees"] if e["id"] == "platform-admin")
+    platform.update({"role": "garcom", "platform_role": "operator", "active": False,
+                     "mfa": {"secret": "injected"}, "mfa.last_counter": 0})
     await db.products.update_one({"id": "product"}, {"$set": {"price": 99}})
     await db.orders.insert_one({"id": "post-backup", "number": 124})
     await db.counters.update_one({"_id": "order"}, {"$set": {"seq": 600}}, upsert=True)
@@ -105,6 +113,9 @@ async def test_business_inventory_and_audit_restore_roundtrip(disposable_databas
     admin = await db.employees.find_one({"id": "admin"})
     assert admin["active"] is True and admin["role"] == "admin"
     assert admin["pin_hash"] == "admin-pin" and admin["password_hash"] == "admin-password"
+    platform = await db.employees.find_one({"id": "platform-admin"})
+    assert platform["active"] and platform["role"] == "admin" and platform["platform_role"] == "superadmin"
+    assert platform["mfa"] == {"secret": "ciphertext", "last_counter": 10, "recovery_hashes": ["test-hash"]}
     cashier = await db.employees.find_one({"id": "cashier"})
     assert cashier["pin_hash"] == "cashier-pin" and cashier["password_hash"] == "cashier-password"
     assert cashier["credential_version"] == "local-version"

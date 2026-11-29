@@ -718,7 +718,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
   const requestCancellation = () => {
     const reason = window.prompt(`Motivo do cancelamento de ${tableLabel(table)}:`);
     if (!reason || reason.trim().length < 3) return;
-    const manager_pin = canCancel(me) ? undefined : window.prompt("Sem permissão. PIN do gerente para autorizar:") ?? "";
+    const manager_pin = canCancel(me) ? undefined : window.prompt("Sem permissão. PIN de um operador autorizado:") ?? "";
     cancelTable.mutate({ reason, manager_pin });
   };
   const draftTotal = pending.reduce((sum, item) => sum + item.qty * (item.product.price + item.extra), 0);

@@ -160,7 +160,7 @@ async def step_up(body: StepUpIn, request: Request, response: Response, user: di
         raise HTTPException(401, "Entre novamente.", headers=NO_STORE)
     await limit(user["id"])
     try:
-        valid = len(body.password.encode()) <= 72 and bcrypt.checkpw(
+        valid = bcrypt.checkpw(
             body.password.encode(), employee.get("password_hash", "").encode())
     except ValueError:
         valid = False

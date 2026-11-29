@@ -11,9 +11,9 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
-from lib.auth import require, require_recent_admin
+from lib.auth import require, require_recent_admin, session_identity
 from lib.db import db
-from lib.mfa import admin_match
+from lib.mfa import RECENT_MINUTES, admin_match
 from models.schemas import AuthUrlOut, DriveBackupInfo, DriveSettingsIn, DriveStatus, OkOut
 
 router = APIRouter()
@@ -58,6 +58,7 @@ async def drive_status(_: dict = Depends(require())):
 async def drive_connect(request: Request, admin: dict = Depends(require_recent_admin)):
     if not _configured():
         raise HTTPException(400, "Credenciais do Google ainda não cadastradas no servidor")
+    _, session = await session_identity(request)
     state = secrets.token_urlsafe(24)
     redirect = f"{_base_url(request)}/api/drive/callback"
     flow = _flow(redirect, [SCOPE, "openid", "https://www.googleapis.com/auth/userinfo.email"])
@@ -65,8 +66,8 @@ async def drive_connect(request: Request, admin: dict = Depends(require_recent_a
     verifier = getattr(flow, "code_verifier", None)
     await db.settings.update_one({"_id": "drive"}, {"$set": {
         "pending_state": state, "pending_redirect": redirect, "pending_verifier": verifier,
-        "pending_admin": admin_match(admin),
-        "pending_expires": datetime.now(timezone.utc) + timedelta(minutes=5)}}, upsert=True)
+        "pending_admin": admin_match(admin), "pending_session": session["_id"],
+        "pending_expires": session["mfa_verified_at"] + timedelta(minutes=RECENT_MINUTES)}}, upsert=True)
     return AuthUrlOut(authorization_url=url)
 
 
@@ -77,10 +78,13 @@ async def drive_callback(request: Request, code: str = Query(""), state: str = Q
     if error or not code or not state or not hmac.compare_digest(state, d.get("pending_state") or "-"):
         return RedirectResponse(f"{base}/config?tab=backup&drive=erro")
     if (not d.get("pending_expires") or d["pending_expires"] <= datetime.now(timezone.utc)
-            or not d.get("pending_admin") or not await db.employees.find_one(d["pending_admin"], {"_id": 1})):
+            or not d.get("pending_admin") or not await db.employees.find_one(d["pending_admin"], {"_id": 1})
+            or not await db.sessions.find_one({"_id": d.get("pending_session"),
+                                                "expires_at": {"$gt": datetime.now(timezone.utc)}}, {"_id": 1})):
         return RedirectResponse(f"{base}/config?tab=backup&drive=erro")
     used = await db.settings.update_one({"_id": "drive", "pending_state": state}, {"$unset": {
-        "pending_state": "", "pending_verifier": "", "pending_admin": "", "pending_expires": "", "pending_redirect": ""}})
+        "pending_state": "", "pending_verifier": "", "pending_admin": "", "pending_session": "",
+        "pending_expires": "", "pending_redirect": ""}})
     if not used.modified_count:
         return RedirectResponse(f"{base}/config?tab=backup&drive=erro")
     try:
