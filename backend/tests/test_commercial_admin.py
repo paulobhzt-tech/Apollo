@@ -1,7 +1,7 @@
 """Regression tests for reseller and franchise administration."""
 from unittest.mock import AsyncMock
 from types import SimpleNamespace
-from lib.auth import require_platform_admin
+from lib.auth import require_platform_admin, require_recent_platform_admin
 import pytest
 from fastapi import HTTPException
 from routers import commercial_admin as admin
@@ -63,7 +63,7 @@ def test_registry_endpoints_require_admin():
     for route in routes:
         dependencies = [dependency.call for dependency in route.dependant.dependencies]
         assert len(dependencies) == 1
-        assert dependencies[0] is require_platform_admin
+        assert dependencies[0] is (require_recent_platform_admin if "POST" in route.methods else require_platform_admin)
 
 
 @pytest.mark.asyncio

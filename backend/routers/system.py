@@ -34,10 +34,11 @@ async def check_access() -> SelfTestCheck:
     valid_text = {"$type": "string", "$ne": ""}
     credentials = [{"pin_hash": valid_text}, {"username": valid_text, "password_hash": valid_text}]
     admins = await db.employees.count_documents(
-        {"role": "admin", "active": True, "must_change_password": {"$ne": True}, "$or": credentials},
+        {"role": "admin", "active": True, "must_change_password": {"$ne": True},
+         "username": valid_text, "password_hash": valid_text, "mfa.secret": valid_text},
     )
     no_login = await db.employees.count_documents({"active": True, "$nor": credentials})
-    detail = f"{admins} administrador(es) com acesso configurado"
+    detail = f"{admins} administrador(es) com autenticador configurado"
     if no_login:
         detail += f" · {no_login} operador(es) ativo(s) sem credencial"
     status = "falha" if not admins else "aviso" if no_login else "ok"

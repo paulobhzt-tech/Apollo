@@ -11,9 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response, Request
 
 from lib.auth import (COOKIE, SESSION_HOURS, create_session, current_user, secure_hash_pin, require,
                       find_employee_by_pin, pin_in_use, revoke_session,
-                      check_login_limit, failed_login, successful_login)
-from lib.admin_access import provision_first_admin
+                      check_login_limit, failed_login, successful_login, require_recent_admin)
+from lib.admin_access import admin_password_hash, provision_first_admin
 from lib.db import db
+from lib.mfa import cipher
+from routers.mfa import CHALLENGE_COOKIE, challenge_id, issue_challenge
 from models.schemas import Employee, EmployeeIn, EmployeeUpdate, LoginIn, OkOut, Profile
 
 router = APIRouter()
@@ -47,7 +49,7 @@ class OperatorTerminalIn(BaseModel):
 
 @router.put("/auth/operator-terminal")
 async def set_operator_terminal(body: OperatorTerminalIn, request: Request, response: Response,
-                                admin: dict = Depends(require())):
+                                admin: dict = Depends(require_recent_admin)):
     key = directory_key(request)
     if key:
         await db.operator_terminals.delete_one({"_id": key})
@@ -83,7 +85,7 @@ async def profiles(request: Request, response: Response):
     ).sort("name", 1).to_list(200)
     return [{**{key: operator[key] for key in ("id", "name", "role")},
              "username": operator.get("username"),
-             "pin_enabled": bool(operator.get("pin_hash"))} for operator in operators]
+             "pin_enabled": operator["role"] != "admin" and bool(operator.get("pin_hash"))} for operator in operators]
 
 
 class FirstAccessIn(BaseModel):
@@ -91,7 +93,7 @@ class FirstAccessIn(BaseModel):
     password: str = Field(min_length=12, max_length=128)
 
 
-@router.post("/auth/first-access", response_model=Employee)
+@router.post("/auth/first-access")
 async def first_access(body: FirstAccessIn, response: Response, request: Request):
     """One-time local-only bootstrap. Never expose predictable credentials publicly."""
     if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
@@ -102,15 +104,12 @@ async def first_access(body: FirstAccessIn, response: Response, request: Request
     supplied = request.headers.get("x-apollo-bootstrap-token", "")
     if len(expected) < 32 or not supplied or not hmac.compare_digest(expected.encode(), supplied.encode()):
         raise HTTPException(403, "Configuração inicial não autorizada")
+    cipher()
     try:
         emp = await provision_first_admin(db, "Administrador", body.username, body.password)
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
-    token = await create_session(emp["id"])
-    response.set_cookie(COOKIE, token, httponly=True,
-        secure=os.environ.get("COOKIE_SECURE", "true").lower() != "false",
-        samesite="lax", max_age=SESSION_HOURS * 3600, path="/")
-    return emp
+    return await issue_challenge(emp, request, response)
 
 
 class FirstPasswordChangeIn(BaseModel):
@@ -129,7 +128,7 @@ async def first_password(body: FirstPasswordChangeIn, user: dict = Depends(curre
     return OkOut(message="Senha inicial alterada")
 
 
-@router.post("/auth/login", response_model=Employee)
+@router.post("/auth/login")
 async def login(body: LoginIn, response: Response, request: Request):
     await check_login_limit(request)
     emp = None
@@ -137,31 +136,37 @@ async def login(body: LoginIn, response: Response, request: Request):
         candidate = await db.employees.find_one({"username": body.username.strip().lower(), "active": True}, {"_id": 0})
         if candidate and candidate.get("password_hash"):
             try:
-                if bcrypt.checkpw(body.password.encode(), candidate["password_hash"].encode()):
+                if len(body.password.encode()) <= 72 and bcrypt.checkpw(body.password.encode(), candidate["password_hash"].encode()):
                     emp = candidate
             except ValueError:
                 pass
     elif body.pin:
         emp = (await find_employee_by_pin(body.pin, employee_id=body.employee_id)
                if body.employee_id else await find_employee_by_pin(body.pin))
-    if not emp:
+    if not emp or (emp["role"] == "admin" and not (body.username and body.password)):
         await failed_login(request)
         raise HTTPException(401, "Credenciais inválidas")
     if emp.get("must_change_password"):
         raise HTTPException(403, "Troque a senha inicial no computador servidor antes de entrar")
     await successful_login(request)
-    emp.pop("pin_hash", None)
-    emp.pop("password_hash", None)
-    emp.pop("_id", None)
+    if emp["role"] == "admin":
+        return await issue_challenge(emp, request, response)
+    if CHALLENGE_COOKIE in request.cookies:
+        await db.mfa_challenges.delete_one({"_id": challenge_id(request)})
+    response.delete_cookie(CHALLENGE_COOKIE, path="/")
+    response.headers["Cache-Control"] = "no-store"
     await revoke_session(request.cookies.get(COOKIE))
     token = await create_session(emp["id"], emp.get("credential_version"))
     response.set_cookie(COOKIE, token, httponly=True, secure=os.environ.get("COOKIE_SECURE", "true").lower() != "false", samesite="lax", max_age=SESSION_HOURS * 3600, path="/")
-    return emp
+    return Employee.model_validate(emp).model_dump()
 
 
 @router.post("/auth/logout", response_model=OkOut)
 async def logout(response: Response, request: Request):
     await revoke_session(request.cookies.get(COOKIE))
+    if CHALLENGE_COOKIE in request.cookies:
+        await db.mfa_challenges.delete_one({"_id": challenge_id(request)})
+    response.delete_cookie(CHALLENGE_COOKIE, path="/")
     response.delete_cookie(COOKIE, path="/")
     return OkOut()
 
@@ -197,16 +202,23 @@ async def _pin_free(pin: str, exclude_id: str | None = None) -> None:
 
 @router.get("/employees", response_model=list[Employee])
 async def list_employees(_: dict = Depends(require())):
-    return await db.employees.find({}, {"_id": 0, "pin_hash": 0, "password_hash": 0}).sort("name", 1).to_list(500)
+    return await db.employees.find({}, {"_id": 0, "pin_hash": 0, "password_hash": 0, "mfa": 0}).sort("name", 1).to_list(500)
 
 
 @router.post("/employees", response_model=Employee)
-async def create_employee(body: EmployeeIn, actor: dict = Depends(require())):
-    await _pin_free(body.pin)
+async def create_employee(body: EmployeeIn, actor: dict = Depends(require_recent_admin)):
+    if body.role != "admin" and not body.pin:
+        raise HTTPException(400, "Informe o PIN do operador.")
     data = body.model_dump()
     pin = data.pop("pin")
+    if body.role == "admin":
+        pin = None
+    if pin:
+        await _pin_free(pin)
     username = (data.pop("username", None) or "").strip().lower()
     password = data.pop("password", None)
+    if body.role == "admin" and not (username and password):
+        raise HTTPException(400, "Administradores precisam de usuário e senha.")
     if username:
         if not password:
             raise HTTPException(400, "Informe uma senha para o novo usuário")
@@ -215,13 +227,22 @@ async def create_employee(body: EmployeeIn, actor: dict = Depends(require())):
     elif password:
         raise HTTPException(400, "Informe o nome de usuário")
     emp = Employee(**data).model_dump()
-    await db.employees.insert_one({**emp, "pin_hash": secure_hash_pin(pin), **({"username": username, "password_hash": secure_hash_pin(password)} if username and password else {})})
+    credentials = {}
+    if username and password:
+        try:
+            password_hash = admin_password_hash(password) if body.role == "admin" else secure_hash_pin(password)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        credentials = {"username": username, "password_hash": password_hash}
+    if pin:
+        credentials["pin_hash"] = secure_hash_pin(pin)
+    await db.employees.insert_one({**emp, **credentials})
     await audit_employee_change("created", actor, emp["id"], list(data.keys()))
     return emp
 
 
 @router.put("/employees/{id}", response_model=Employee)
-async def update_employee(id: str, body: EmployeeUpdate, user: dict = Depends(require())):
+async def update_employee(id: str, body: EmployeeUpdate, user: dict = Depends(require_recent_admin)):
     data = body.model_dump(exclude_none=True)
     username = data.pop("username", None)
     password = data.pop("password", None)
@@ -232,33 +253,54 @@ async def update_employee(id: str, body: EmployeeUpdate, user: dict = Depends(re
         if await db.employees.find_one({"username": username, "id": {"$ne": id}}):
             raise HTTPException(400, "Usuário já cadastrado")
         data["username"] = username
+    existing = await db.employees.find_one({"id": id}, {"username": 1, "password_hash": 1, "role": 1,
+                                                          "credential_version": 1, "platform_role": 1})
+    if not existing:
+        raise HTTPException(404, "Funcionário não encontrado")
+    role = data.get("role", existing["role"])
+    if role == "admin" and not ((username or existing.get("username")) and (password or existing.get("password_hash"))):
+        raise HTTPException(400, "Administradores precisam de usuário e senha.")
+    if existing.get("platform_role") == "superadmin" and user.get("platform_role") != "superadmin":
+        raise HTTPException(403, "Acesso restrito à administração da plataforma")
     if password:
-        existing = await db.employees.find_one({"id": id}, {"username": 1})
-        if not existing:
-            raise HTTPException(404, "Funcionário não encontrado")
         if not (username or existing.get("username")):
             raise HTTPException(400, "Informe o nome de usuário antes de definir senha")
-        data["password_hash"] = secure_hash_pin(password)
+        try:
+            data["password_hash"] = admin_password_hash(password) if role == "admin" else secure_hash_pin(password)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
     if "pin" in data:
         pin = data.pop("pin")
         await _pin_free(pin, id)
         data["pin_hash"] = secure_hash_pin(pin)
     if id == user["id"] and (data.get("active") is False or data.get("role", "admin") != "admin"):
         raise HTTPException(400, "Você não pode desativar ou rebaixar seu próprio usuário")
-    res = await db.employees.find_one_and_update({"id": id}, {"$set": data}, projection={"_id": 0, "pin_hash": 0, "password_hash": 0}, return_document=True)
+    security_fields = {"pin_hash", "password_hash", "username", "role", "active", "can_cancel"}
+    security_change = any(field in data for field in security_fields)
+    if security_change:
+        data["credential_version"] = secrets.token_hex(16)
+    update = {"$set": data}
+    if role != existing["role"]:
+        update["$unset"] = {"mfa": ""}
+    res = await db.employees.find_one_and_update(
+        {"id": id, "credential_version": existing.get("credential_version")}, update,
+        projection={"_id": 0, "pin_hash": 0, "password_hash": 0, "mfa": 0}, return_document=True)
     if not res:
-        raise HTTPException(404, "Funcionário não encontrado")
-    if "pin_hash" in data or "password_hash" in data or "username" in data or "role" in data or data.get("active") is False:
-        await db.sessions.delete_many({"employee_id": id})
+        raise HTTPException(409, "O funcionário foi alterado. Atualize e tente novamente.")
+    if security_change:
+        await db.sessions.delete_many({"employee_id": id, "credential_version": {"$ne": data["credential_version"]}})
     await audit_employee_change("updated", user, id, list(data.keys()))
     return res
 
 
 @router.delete("/employees/{id}", response_model=OkOut)
-async def delete_employee(id: str, user: dict = Depends(require())):
+async def delete_employee(id: str, user: dict = Depends(require_recent_admin)):
     if id == user["id"]:
         raise HTTPException(400, "Você não pode excluir seu próprio usuário")
-    res = await db.employees.delete_one({"id": id})
+    query = {"id": id}
+    if user.get("platform_role") != "superadmin":
+        query["platform_role"] = {"$ne": "superadmin"}
+    res = await db.employees.delete_one(query)
     if not res.deleted_count:
         raise HTTPException(404, "Funcionário não encontrado")
     await db.sessions.delete_many({"employee_id": id})

@@ -14,10 +14,10 @@ from typing import Literal
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
-from lib.auth import current_user, require
+from lib.auth import current_user, require, require_recent_admin
 from lib.db import db
 from lib.restore_recovery import inspect_restore_snapshot
-from models.schemas import GeneralSettings, OkOut, Printer, PrinterIn, RestoreIn, RestoreOut
+from models.schemas import Employee, GeneralSettings, OkOut, Printer, PrinterIn, RestoreIn, RestoreOut
 
 router = APIRouter()
 BACKUP_COLLS = ["employees", "suppliers", "categories", "products", "ingredients", "stock_moves", "tables", "orders", "kitchen_tickets",
@@ -26,7 +26,7 @@ BACKUP_COLLS = ["employees", "suppliers", "categories", "products", "ingredients
                 "bills", "bill_audit", "account_categories", "payment_methods", "supplier_quotes",
                 "employee_audit", "employee_time_entries", "backup_audit", "live_music_events", "offline_table_receipts", "table_item_operations"]
 RESERVED_SETTINGS = {"drive", "selftest_last", "sync_identity"}
-LOCAL_EMPLOYEE_AUTH_FIELDS = ("pin_hash", "password_hash", "credential_version", "must_change_password", "admin_access_audit")
+LOCAL_EMPLOYEE_AUTH_FIELDS = ("pin_hash", "password_hash", "credential_version", "must_change_password", "admin_access_audit", "mfa", "platform_role")
 KEEP_ID = {"settings", "counters", "purchase_attempts", "cash_adjustments", "offline_table_receipts", "table_item_operations"}  # these use their own _id
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
@@ -71,7 +71,7 @@ async def get_general(_: dict = Depends(current_user)):
 
 
 @router.put("/settings/general", response_model=GeneralSettings)
-async def put_general(body: GeneralSettings, _: dict = Depends(require())):
+async def put_general(body: GeneralSettings, _: dict = Depends(require_recent_admin)):
     if body.logo_url:
         parsed = urlsplit(body.logo_url)
         if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
@@ -149,6 +149,8 @@ def validate_restore_data(source: dict) -> dict[str, list[dict]]:
     for name, docs in source.items():
         if not isinstance(docs, list) or any(not isinstance(doc, dict) for doc in docs):
             raise HTTPException(400, f"Coleção {name} deve conter uma lista de registros válidos")
+        if name == "employees" and any(not isinstance(doc.get("id"), str) or not doc["id"] for doc in docs):
+            raise HTTPException(400, "Backup contém identificador de funcionário inválido")
         keys = [doc.get("_id") if name in KEEP_ID else doc.get("id") for doc in docs]
         present_keys = [str(key) for key in keys if key is not None]
         if len(present_keys) != len(set(present_keys)):
@@ -210,9 +212,8 @@ async def inspect_recovery_snapshot(snapshot_id: str, _: dict = Depends(require(
 
 
 @router.post("/backup/restore", response_model=RestoreOut)
-async def restore(body: RestoreIn, me: dict = Depends(require())):
-    """Replaces each collection present in the backup. Employees keep their current PINs (backups never carry PINs);
-    employees that do not exist here are restored inactive until the admin sets a PIN. The logged-in admin is always kept."""
+async def restore(body: RestoreIn, me: dict = Depends(require_recent_admin)):
+    """Restore operational data while retaining live employee access controls."""
     if body.data_sha256 is not None:
         try:
             checksum = backup_data_checksum(body.data)
@@ -233,20 +234,22 @@ async def restore(body: RestoreIn, me: dict = Depends(require())):
     for c, docs in data.items():
         docs = [revive(d) for d in docs if isinstance(d, dict)]
         if c == "employees":
-            credentials = {e["id"]: e for e in await db.employees.find(
-                {}, {"_id": 0, "id": 1, **dict.fromkeys(LOCAL_EMPLOYEE_AUTH_FIELDS, 1)}).to_list(1000)}
-            keep = [d for d in docs if d.get("id") and d["id"] != me["id"]]
+            keep = [d for d in docs if isinstance(d.get("id"), str) and d["id"] and d["id"] != me["id"]]
+            profile_fields = Employee.model_fields.keys() - {"id", "role", "active", "can_cancel"}
+            await db.employees.delete_many({"id": {"$nin": [d["id"] for d in keep] + [me["id"]]},
+                                            "role": {"$ne": "admin"}, "platform_role": {"$ne": "superadmin"}})
             for d in keep:
-                current = credentials.get(d["id"], {})
-                for field in LOCAL_EMPLOYEE_AUTH_FIELDS:
-                    d.pop(field, None)
-                    if field in current:
-                        d[field] = current[field]
-                if not current.get("pin_hash") and not current.get("password_hash"):
-                    d["active"] = False
-            await db.employees.delete_many({"id": {"$nin": [d["id"] for d in keep] + [me["id"]]}})
-            for d in keep:
-                await db.employees.replace_one({"id": d["id"]}, d, upsert=True)
+                # Restore profile data in place. A backup must never overwrite live
+                # privilege, password, authenticator or replay state.
+                employee_id = d["id"]
+                profile = {key: value for key, value in d.items() if key in profile_fields}
+                await db.employees.update_one(
+                    {"id": employee_id},
+                    {"$set": profile, "$setOnInsert": {"id": employee_id, "role": d.get("role", "caixa"),
+                                                       "active": False, "can_cancel": False}}, upsert=True)
+                await db.employees.update_one(
+                    {"id": employee_id, "pin_hash": None, "password_hash": None},
+                    {"$set": {"active": False}})
             counts[c] = len(keep)
             continue
         await db[c].delete_many({"_id": {"$nin": sorted(RESERVED_SETTINGS)}} if c == "settings" else {})
@@ -276,7 +279,7 @@ async def get_backup_destination(_: dict = Depends(require("admin"))):
 
 
 @router.put("/settings/backup-destination")
-async def put_backup_destination(body: BackupDestinationIn, _: dict = Depends(require("admin"))):
+async def put_backup_destination(body: BackupDestinationIn, _: dict = Depends(require_recent_admin)):
     if body.destination == "google_drive":
         drive = await db.settings.find_one({"_id": "drive"}) or {}
         if not drive.get("refresh_token"):

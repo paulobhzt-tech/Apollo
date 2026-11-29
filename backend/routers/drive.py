@@ -6,13 +6,14 @@ import json
 import logging
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
-from lib.auth import require
+from lib.auth import require, require_recent_admin
 from lib.db import db
+from lib.mfa import admin_match
 from models.schemas import AuthUrlOut, DriveBackupInfo, DriveSettingsIn, DriveStatus, OkOut
 
 router = APIRouter()
@@ -54,7 +55,7 @@ async def drive_status(_: dict = Depends(require())):
 
 
 @router.get("/drive/connect", response_model=AuthUrlOut)
-async def drive_connect(request: Request, _: dict = Depends(require())):
+async def drive_connect(request: Request, admin: dict = Depends(require_recent_admin)):
     if not _configured():
         raise HTTPException(400, "Credenciais do Google ainda não cadastradas no servidor")
     state = secrets.token_urlsafe(24)
@@ -62,7 +63,10 @@ async def drive_connect(request: Request, _: dict = Depends(require())):
     flow = _flow(redirect, [SCOPE, "openid", "https://www.googleapis.com/auth/userinfo.email"])
     url, _s = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent", state=state)
     verifier = getattr(flow, "code_verifier", None)
-    await db.settings.update_one({"_id": "drive"}, {"$set": {"pending_state": state, "pending_redirect": redirect, "pending_verifier": verifier}}, upsert=True)
+    await db.settings.update_one({"_id": "drive"}, {"$set": {
+        "pending_state": state, "pending_redirect": redirect, "pending_verifier": verifier,
+        "pending_admin": admin_match(admin),
+        "pending_expires": datetime.now(timezone.utc) + timedelta(minutes=5)}}, upsert=True)
     return AuthUrlOut(authorization_url=url)
 
 
@@ -71,6 +75,13 @@ async def drive_callback(request: Request, code: str = Query(""), state: str = Q
     d = await _doc()
     base = _base_url(request)
     if error or not code or not state or not hmac.compare_digest(state, d.get("pending_state") or "-"):
+        return RedirectResponse(f"{base}/config?tab=backup&drive=erro")
+    if (not d.get("pending_expires") or d["pending_expires"] <= datetime.now(timezone.utc)
+            or not d.get("pending_admin") or not await db.employees.find_one(d["pending_admin"], {"_id": 1})):
+        return RedirectResponse(f"{base}/config?tab=backup&drive=erro")
+    used = await db.settings.update_one({"_id": "drive", "pending_state": state}, {"$unset": {
+        "pending_state": "", "pending_verifier": "", "pending_admin": "", "pending_expires": "", "pending_redirect": ""}})
+    if not used.modified_count:
         return RedirectResponse(f"{base}/config?tab=backup&drive=erro")
     try:
         flow = _flow(d["pending_redirect"], None)
@@ -91,8 +102,7 @@ async def drive_callback(request: Request, code: str = Query(""), state: str = Q
         await db.settings.update_one({"_id": "drive"}, {"$set": {
             "access_token": c.token, "refresh_token": c.refresh_token or d.get("refresh_token"), "scopes": list(c.scopes or []),
             "expiry": c.expiry.replace(tzinfo=timezone.utc) if c.expiry else None, "email": email, "folder_id": None,
-            "connected_at": datetime.now(timezone.utc), "auto": d.get("auto", True)},
-            "$unset": {"pending_state": "", "pending_verifier": ""}}, upsert=True)
+            "connected_at": datetime.now(timezone.utc), "auto": d.get("auto", True)}}, upsert=True)
         return RedirectResponse(f"{base}/config?tab=backup&drive=ok")
     except Exception as e:  # noqa: BLE001
         log.error("Drive OAuth callback failed: %s", type(e).__name__)
@@ -100,13 +110,13 @@ async def drive_callback(request: Request, code: str = Query(""), state: str = Q
 
 
 @router.put("/drive/settings", response_model=OkOut)
-async def drive_settings(body: DriveSettingsIn, _: dict = Depends(require())):
+async def drive_settings(body: DriveSettingsIn, _: dict = Depends(require_recent_admin)):
     await db.settings.update_one({"_id": "drive"}, {"$set": {"auto": body.auto}}, upsert=True)
     return OkOut(message="Backup automático " + ("ligado" if body.auto else "desligado"))
 
 
 @router.delete("/drive", response_model=OkOut)
-async def drive_disconnect(_: dict = Depends(require())):
+async def drive_disconnect(_: dict = Depends(require_recent_admin)):
     await db.settings.update_one({"_id": "drive"}, {"$unset": {"access_token": "", "refresh_token": "", "email": "", "folder_id": "", "expiry": ""}})
     return OkOut(message="Google Drive desconectado")
 

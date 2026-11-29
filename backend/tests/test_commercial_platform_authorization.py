@@ -2,7 +2,7 @@
 import pytest
 from fastapi import HTTPException
 from fastapi.routing import APIRoute
-from lib.auth import require_platform_admin
+from lib.auth import require_platform_admin, require_recent_platform_admin
 from routers import commercial_admin
 
 
@@ -29,4 +29,5 @@ def test_all_commercial_admin_routes_require_platform_admin():
     routes = [r for r in commercial_admin.router.routes if isinstance(r, APIRoute)]
     assert len(routes) == 6
     for route in routes:
-        assert any(d.call is require_platform_admin for d in route.dependant.dependencies), route.path
+        expected = require_recent_platform_admin if "POST" in route.methods else require_platform_admin
+        assert any(d.call is expected for d in route.dependant.dependencies), route.path

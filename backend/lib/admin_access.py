@@ -42,21 +42,29 @@ async def provision_first_admin(db, name: str, username: str, password: str, pin
     return employee
 
 
-async def recover_admin_password(db, employee: dict, username: str, password: str) -> None:
+async def recover_admin_password(db, employee: dict, username: str, password: str, *, reset_mfa: bool = False) -> None:
     username = normalize_admin_username(username)
     if employee.get("username") and username != employee["username"]:
         raise ValueError("Informe o nome de usuário já cadastrado.")
     if await db.employees.find_one({"username": username, "id": {"$ne": employee["id"]}}, {"_id": 1}):
         raise ValueError("Usuário já cadastrado para outro operador.")
     credential_version = secrets.token_hex(16)
+    update = {
+        "$set": {"username": username, "password_hash": admin_password_hash(password),
+                 "credential_version": credential_version, "must_change_password": False},
+        "$push": {"admin_access_audit": {"at": datetime.now(timezone.utc), "action":
+                  "mfa_reset_on_server" if reset_mfa else "password_recovered_on_server"}},
+    }
+    if reset_mfa:
+        update["$unset"] = {"mfa": ""}
     result = await db.employees.update_one(
         {"id": employee["id"], "role": "admin", "active": True,
          "username": employee.get("username"), "password_hash": employee.get("password_hash"),
          "credential_version": employee.get("credential_version")},
-        {"$set": {"username": username, "password_hash": admin_password_hash(password),
-                  "credential_version": credential_version, "must_change_password": False},
-         "$push": {"admin_access_audit": {"at": datetime.now(timezone.utc),
-                                          "action": "password_recovered_on_server"}}},
+        update,
     )
     if result.modified_count != 1:
         raise ValueError("A conta mudou durante a recuperação. Confira os dados e tente novamente.")
+    if reset_mfa:
+        await db.sessions.delete_many({"employee_id": employee["id"],
+                                       "credential_version": {"$ne": credential_version}})

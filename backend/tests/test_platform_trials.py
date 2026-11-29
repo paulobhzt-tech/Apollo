@@ -39,4 +39,5 @@ def test_activation_route_requires_platform_operator():
     routes = [r for r in platform_trials.router.routes if isinstance(r, APIRoute)]
     assert len(routes) == 2
     for route in routes:
-        assert any(dep.call is platform_trials.platform_operator for dep in route.dependant.dependencies)
+        expected = platform_trials.recent_platform_operator if "POST" in route.methods else platform_trials.platform_operator
+        assert any(dep.call is expected for dep in route.dependant.dependencies)

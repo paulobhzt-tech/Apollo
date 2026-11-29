@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 
-from lib.auth import require
+from lib.auth import require, require_recent_admin
 from lib.db import db
 from models.schemas import LocalBackupSettings, OkOut, RestoreIn, RestoreOut, ServerBackupInfo
 
@@ -203,7 +203,7 @@ async def backup_health(overdue_hours: int = Query(default=36, ge=1, le=720),
 
 
 @router.put("/backups/server/settings", response_model=LocalBackupSettings)
-async def put_local_settings(body: LocalBackupSettings, me: dict = Depends(require())):
+async def put_local_settings(body: LocalBackupSettings, me: dict = Depends(require_recent_admin)):
     await db.settings.update_one({"_id": "backup_local"}, {"$set": body.model_dump()}, upsert=True)
     await audit_backup("settings_updated", me)
     return body
@@ -253,7 +253,7 @@ async def download_backup(id: str, _: dict = Depends(require())):
 
 
 @router.post("/backups/server/{id}/restore", response_model=RestoreOut)
-async def restore_backup(id: str, me: dict = Depends(require())):
+async def restore_backup(id: str, me: dict = Depends(require_recent_admin)):
     from routers.config import restore
     _d, payload = await _load(id)
     from routers.config import validate_restore_data
@@ -265,7 +265,7 @@ async def restore_backup(id: str, me: dict = Depends(require())):
 
 
 @router.delete("/backups/server/{id}", response_model=OkOut)
-async def delete_backup(id: str, me: dict = Depends(require())):
+async def delete_backup(id: str, me: dict = Depends(require_recent_admin)):
     if not (await db.server_backups.delete_one({"id": id})).deleted_count:
         raise HTTPException(404, "Backup não encontrado")
     await audit_backup("deleted", me, id)

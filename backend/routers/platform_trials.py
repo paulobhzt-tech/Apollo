@@ -5,9 +5,9 @@ verified the customer identity out of band. Private signing keys are server-only
 """
 import os
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Request, APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from lib.auth import require_platform_admin
+from lib.auth import check_recent_admin, require_platform_admin
 from lib.db import db
 from lib.trial_issuance import issue_trial, TrialConflict, evaluate_trial
 from lib.trial_signing import sign_trial_license
@@ -28,8 +28,12 @@ class ManualTrialRequest(BaseModel):
     installation_id: str = Field(min_length=8, max_length=256)
 
 
+async def recent_platform_operator(request: Request, operator: dict = Depends(platform_operator)) -> dict:
+    return await check_recent_admin(request, operator)
+
+
 @router.post("/issue")
-async def activate_trial(body: ManualTrialRequest, operator: dict = Depends(platform_operator)):
+async def activate_trial(body: ManualTrialRequest, operator: dict = Depends(recent_platform_operator)):
     key = os.environ.get("APOLLO_LICENSE_PRIVATE_KEY", "")
     if not key:
         raise HTTPException(503, "Assinatura de licenças não configurada")

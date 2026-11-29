@@ -118,7 +118,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Instalar dependencias dos testes de restauracao isolada
-        run: python -m pip install pytest pytest-xdist pytest-asyncio httpx fastapi motor pymongo python-dotenv bcrypt
+        run: python -m pip install pytest pytest-xdist pytest-asyncio httpx fastapi motor pymongo python-dotenv bcrypt pyotp cryptography
       - name: Iniciar MongoDB descartavel sem dados existentes
         run: |
           docker run -d --name apollo-restore-mongo -p 127.0.0.1:27017:27017 mongo:7 --bind_ip_all

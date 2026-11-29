@@ -3,6 +3,7 @@ import concurrent.futures as futures
 import json, os, ssl, time, uuid
 from pathlib import Path
 import httpx
+import pyotp
 from pymongo import MongoClient
 assert os.environ["DB_NAME"] == "apollo_p40_browser_fictitious"
 assert os.environ["MONGO_URL"].startswith("mongodb://127.0.0.1:")
@@ -14,7 +15,12 @@ clients=[]
 measurements=[]
 def connect(name):
     c=httpx.Client(base_url=base,verify=tls,headers={"Origin":base},timeout=60)
-    c.post("/api/auth/login",json={"username":name,"password":"P40-Fictitious-Password!"}).raise_for_status()
+    login = c.post("/api/auth/login", json={"username": name, "password": "P40-Fictitious-Password!"})
+    login.raise_for_status()
+    if login.json().get("mfa") == "enroll":
+        enrollment = c.post("/api/auth/mfa/enrollment")
+        enrollment.raise_for_status()
+        c.post("/api/auth/mfa/confirm", json={"code": pyotp.TOTP(enrollment.json()["secret"]).now()}).raise_for_status()
     clients.append(c)
     return c
 def call(c,path,payload=None):

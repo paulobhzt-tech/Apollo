@@ -2,6 +2,8 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, APIRouter, Request
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from pymongo.errors import PyMongoError
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -18,7 +20,7 @@ from lib.demo_guard import delivery_simulation_enabled
 from lib.db import client, db, ensure_indexes  # noqa: E402
 from lib.csrf import CsrfOriginMiddleware  # noqa: E402
 from lib.security_headers import SecurityHeadersMiddleware  # noqa: E402
-from routers import assistant, assistant_openai, auth, beverages, catalog, commercial, commercial_admin, platform_trials, config, drive, fiado, finance, operations, print_agents, production, public, reports, serverbackup, supplier_quotes, system, tables  # noqa: E402
+from routers import assistant, assistant_openai, auth, beverages, catalog, commercial, commercial_admin, platform_trials, config, drive, fiado, finance, mfa, operations, print_agents, production, public, reports, serverbackup, supplier_quotes, system, tables  # noqa: E402
 
 
 @asynccontextmanager
@@ -37,6 +39,14 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 api_router = APIRouter(prefix="/api")
+
+@app.exception_handler(RequestValidationError)
+async def validate_request(request: Request, error: RequestValidationError):
+    if request.url.path.startswith("/api/auth/") or request.url.path.startswith("/api/employees"):
+        return JSONResponse({"detail": "Dados inválidos. Verifique os campos."}, status_code=422,
+                            headers={"Cache-Control": "no-store"})
+    return await request_validation_exception_handler(request, error)
+
 
 
 @api_router.get("/demo-status")
@@ -78,7 +88,7 @@ async def api_readiness(request: Request):
     )
 
 
-for r in (assistant, assistant_openai, auth, beverages, catalog, commercial, commercial_admin, platform_trials, tables, operations, reports, public, fiado, config, production, print_agents, drive, system, finance, serverbackup, supplier_quotes):
+for r in (assistant, assistant_openai, auth, mfa, beverages, catalog, commercial, commercial_admin, platform_trials, tables, operations, reports, public, fiado, config, production, print_agents, drive, system, finance, serverbackup, supplier_quotes):
     api_router.include_router(r.router)
 
 app.add_middleware(CsrfOriginMiddleware)

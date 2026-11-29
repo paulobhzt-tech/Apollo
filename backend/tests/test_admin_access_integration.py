@@ -3,6 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 import bcrypt
+from cryptography.fernet import Fernet
 import pytest
 from fastapi import HTTPException, Response
 
@@ -19,6 +20,7 @@ async def test_standalone_provision_and_recover_legacy_admin(monkeypatch):
     if not db.name.startswith("apollo_restore_test_"):
         pytest.skip("Requer o MongoDB descartável da CI")
 
+    monkeypatch.setenv("APOLLO_MFA_KEY", Fernet.generate_key().decode())
     legacy_pin = "749216"
     operator = {"id": "test-first-admin-operator", "name": "Operador fictício", "active": True,
                 "role": "caixa", "pin_hash": auth.hash_pin(legacy_pin)}
@@ -42,7 +44,9 @@ async def test_standalone_provision_and_recover_legacy_admin(monkeypatch):
              "$set": {"pin_hash": auth.hash_pin("648319")}})
         account = await db.employees.find_one({"id": admin_id})
         old_token = await auth.create_session(admin_id)
-        assert (await auth.current_user(SimpleNamespace(cookies={auth.COOKIE: old_token})))["id"] == admin_id
+        with pytest.raises(HTTPException) as unverified:
+            await auth.current_user(SimpleNamespace(cookies={auth.COOKIE: old_token}))
+        assert unverified.value.status_code == 401
 
         await recover_admin_password(db, account, "admin-recuperado", new_password)
         with pytest.raises(HTTPException) as stale:
@@ -72,9 +76,8 @@ async def test_standalone_provision_and_recover_legacy_admin(monkeypatch):
         assert (await db.employees.find_one({"id": operator["id"]}))["pin_hash"].startswith("$2")
         response = Response()
         logged_in = await routes.login(LoginIn(username="ADMIN-RECUPERADO", password=new_password), response, request)
-        assert logged_in["id"] == admin_id
-        token = response.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
-        assert (await auth.current_user(SimpleNamespace(cookies={auth.COOKIE: token})))["id"] == admin_id
+        assert logged_in == {"mfa": "enroll"}
+        assert any("pdv_admin_challenge=" in cookie for cookie in response.headers.getlist("set-cookie"))
     finally:
         test_ids = [operator["id"]]
         created = await db.employees.find_one({"_id": "apollo-initial-administrator", "name": {"$in": ["Primeiro fictício", "Segundo fictício"]}})

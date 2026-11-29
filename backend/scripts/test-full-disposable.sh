@@ -43,6 +43,7 @@ run tests/test_partial_payment_integration.py tests/test_table_merge_integration
 
 port=${APOLLO_TEST_PORT:-18650}
 export DB_NAME="apollo_p40_browser_full_$suffix" APOLLO_CASH_MODE=operator APOLLO_DEMO_MODE=true
+export APOLLO_MFA_KEY="$("$python_cmd" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
 export COOKIE_SECURE=true BACKEND_URL="https://127.0.0.1:$port"
 export CORS_ORIGINS="$BACKEND_URL"
 "$python_cmd" ../local-server/gerar-certificado.py "$fixtures" 127.0.0.1

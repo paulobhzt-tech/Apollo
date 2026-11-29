@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import Depends, HTTPException, Request
 
 from lib.db import db
+from lib.mfa import NO_STORE, RECENT_MINUTES
 
 COOKIE = "pdv_session"
 def configured_session_hours() -> int:
@@ -44,7 +45,8 @@ def verify_pin(pin: str, stored: str | None) -> bool:
     return hmac.compare_digest(hash_pin(pin), stored)
 
 
-async def create_session(employee_id: str, credential_version: str | None = None) -> str:
+async def create_session(employee_id: str, credential_version: str | None = None, *,
+                         mfa_verified_at: datetime | None = None) -> str:
     token = secrets.token_urlsafe(32)
     digest = hashlib.sha256(token.encode()).hexdigest()
     await db.sessions.insert_one({
@@ -52,27 +54,39 @@ async def create_session(employee_id: str, credential_version: str | None = None
         "token_hash": digest,
         "employee_id": employee_id,
         "credential_version": credential_version,
+        "mfa_verified_at": mfa_verified_at,
         "expires_at": datetime.now(timezone.utc) + timedelta(hours=SESSION_HOURS),
     })
     return token
 
 
-async def authenticated_identity(request: Request) -> tuple[dict, datetime]:
+async def session_identity(request: Request) -> tuple[dict, dict]:
     token = request.cookies.get(COOKIE)
     if not token:
         raise HTTPException(401, "Não autenticado")
     digest = hashlib.sha256(token.encode()).hexdigest()
-    s = await db.sessions.find_one({"$or": [{"token_hash": digest}, {"token": token}]})
-    if not s or s["expires_at"] < datetime.now(timezone.utc):
+    s = await db.sessions.find_one({"$or": [{"token_hash": digest}, {"token": token, "token_hash": {"$exists": False}}]})
+    if not s or s["expires_at"] <= datetime.now(timezone.utc):
         raise HTTPException(401, "Sessão expirada")
-    emp = await db.employees.find_one({"id": s["employee_id"], "active": True}, {"_id": 0, "pin_hash": 0, "password_hash": 0})
+    query = {"id": s["employee_id"], "active": True}
+    if s.get("mfa_verified_at"):
+        query["$or"] = [{"role": {"$ne": "admin"}}, {"mfa.secret": {"$type": "string"}}]
+    emp = await db.employees.find_one(
+        query, {"_id": 0, "pin_hash": 0, "password_hash": 0, "mfa": 0, "admin_access_audit": 0})
     if not emp:
         raise HTTPException(401, "Funcionário inativo")
     if emp.get("credential_version") != s.get("credential_version"):
         raise HTTPException(401, "Sessão expirada")
+    if emp["role"] == "admin" and not s.get("mfa_verified_at"):
+        raise HTTPException(401, "Entre novamente para confirmar o autenticador")
     if emp.get("must_change_password") and request.url.path not in ("/auth/first-password", "/api/auth/first-password", "/auth/logout", "/api/auth/logout"):
         raise HTTPException(403, "É obrigatório alterar a senha inicial antes de usar o PDV")
-    return emp, s["expires_at"]
+    return emp, s
+
+
+async def authenticated_identity(request: Request) -> tuple[dict, datetime]:
+    employee, session = await session_identity(request)
+    return employee, session["expires_at"]
 
 
 async def current_user(request: Request) -> dict:
@@ -89,11 +103,32 @@ def require(*roles: str):
     return dep
 
 
+async def check_recent_admin(request: Request, user: dict) -> dict:
+    employee, session = await session_identity(request)
+    verified = session.get("mfa_verified_at")
+    if employee["id"] != user["id"] or employee["role"] != "admin" or not verified or (
+        datetime.now(timezone.utc) - verified >= timedelta(minutes=RECENT_MINUTES)
+    ):
+        raise HTTPException(428, "Confirme a autenticação em Configurações → Segurança da Informação.",
+                            headers=NO_STORE)
+    return user
+
+
+async def require_recent_admin(request: Request, user: dict = Depends(require())) -> dict:
+    return await check_recent_admin(request, user)
+
+
 async def require_platform_admin(user: dict = Depends(current_user)) -> dict:
     """Fail closed: restaurant admins cannot manage global SaaS accounts."""
     if user.get("role") != "admin" or user.get("platform_role") != "superadmin":
         raise HTTPException(403, "Acesso restrito à administração da plataforma")
     return user
+
+
+async def require_recent_platform_admin(
+    request: Request, user: dict = Depends(require_platform_admin)
+) -> dict:
+    return await check_recent_admin(request, user)
 
 
 async def cancel_authorizer(user: dict, manager_pin: str | None) -> str:
@@ -102,7 +137,7 @@ async def cancel_authorizer(user: dict, manager_pin: str | None) -> str:
         return user["name"]
     if manager_pin:
         m = await find_employee_by_pin(manager_pin)
-        if m and (m["role"] == "admin" or m.get("can_cancel")):
+        if m and m["role"] != "admin" and m.get("can_cancel"):
             return m["name"]
         raise HTTPException(403, "PIN de gerente inválido ou sem autorização")
     raise HTTPException(403, "Sem autorização para cancelar ou estornar. Informe o PIN do gerente.")
@@ -151,7 +186,7 @@ async def revoke_session(token: str | None) -> None:
     if token:
         await db.sessions.delete_many({"$or": [
             {"token_hash": hashlib.sha256(token.encode()).hexdigest()},
-            {"token": token},
+            {"token": token, "token_hash": {"$exists": False}},
         ]})
 
 

@@ -50,9 +50,12 @@ async def test_bootstrap_stores_chosen_password_not_default(monkeypatch):
     inserted = AsyncMock()
     employees = SimpleNamespace(find_one=AsyncMock(return_value=None), insert_one=inserted)
     monkeypatch.setattr(auth, "db", SimpleNamespace(employees=employees))
-    monkeypatch.setattr(auth, "create_session", AsyncMock(return_value="session"))
+    monkeypatch.setattr(auth, "cipher", lambda: None)
+    issue = AsyncMock(return_value={"mfa": "enroll"})
+    monkeypatch.setattr(auth, "issue_challenge", issue)
     await auth.first_access(auth.FirstAccessIn(username="admin", password="A_Strong_Password_2026!"),
                             Response(), request("x" * 40))
+    issue.assert_awaited_once()
     record = inserted.await_args.args[0]
     assert record["password_hash"] != "admin"
     assert auth.bcrypt.checkpw(b"A_Strong_Password_2026!", record["password_hash"].encode())

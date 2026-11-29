@@ -6,6 +6,8 @@ file — add app-specific fixtures below the marker at the bottom.
 """
 
 import os
+import runpy
+from pathlib import Path
 import ssl
 from urllib.parse import urlsplit
 
@@ -57,8 +59,17 @@ def seeded_operator_client(username: str) -> httpx.Client:
     client = httpx.Client(base_url=API_URL, verify=verify, timeout=30,
                           headers={"Origin": f"{url.scheme}://{url.netloc}"})
     try:
+        if username == "p40admin":
+            fixture = Path(__file__).resolve().parents[1] / "scripts/reset-fictitious-mfa.py"
+            runpy.run_path(str(fixture))["reset_fixture_mfa"](username)
         response = client.post("/auth/login", json={"username": username, "password": "P40-Fictitious-Password!"})
         assert response.status_code == 200, response.text
+        if response.json().get("mfa") == "enroll":
+            import pyotp
+            enrollment = client.post("/auth/mfa/enrollment")
+            assert enrollment.status_code == 200, enrollment.text
+            confirmed = client.post("/auth/mfa/confirm", json={"code": pyotp.TOTP(enrollment.json()["secret"]).now()})
+            assert confirmed.status_code == 200, confirmed.text
         return client
     except BaseException:
         client.close()

@@ -51,7 +51,7 @@ async def test_pin_only_operator_can_authenticate_without_password_reset(monkeyp
     from fastapi import HTTPException, Response
     from models.schemas import LoginIn
 
-    operator = {"id": "operator-test", "name": "Operador de teste", "pin_hash": "stored"}
+    operator = {"id": "operator-test", "name": "Operador de teste", "role": "caixa", "pin_hash": "stored"}
     employees = SimpleNamespace(find_one=AsyncMock(return_value=operator))
     monkeypatch.setattr(auth_router, "db", SimpleNamespace(employees=employees))
     monkeypatch.setattr(auth_router, "check_login_limit", AsyncMock())
@@ -74,8 +74,9 @@ async def test_pin_only_operator_can_authenticate_without_password_reset(monkeyp
     monkeypatch.setattr(auth_router, "revoke_session", revoke)
     request.cookies[auth_router.COOKIE] = "previous-operator"
     result = await auth_router.login(LoginIn(pin="459142"), response, request)
-    assert result == {"id": "operator-test", "name": "Operador de teste"}
-    assert "HttpOnly" in response.headers["set-cookie"]
+    assert result["id"] == "operator-test" and result["role"] == "caixa"
+    assert "pin_hash" not in result
+    assert any("HttpOnly" in cookie for cookie in response.headers.getlist("set-cookie"))
     revoke.assert_awaited_once_with("previous-operator")
 
 

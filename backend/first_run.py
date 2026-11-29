@@ -5,7 +5,6 @@ import getpass
 import sys
 
 from lib.admin_access import provision_first_admin, recover_admin_password
-from lib.auth import pin_in_use, secure_hash_pin
 from lib.db import db
 
 
@@ -16,15 +15,17 @@ def secret(prompt: str) -> str:
     return value
 
 
-async def first_run(recover: str | None) -> None:
+async def first_run(recover: str | None, *, reset_mfa: bool = False) -> None:
     if recover is not None:
         employee = await db.employees.find_one({"id": recover, "role": "admin", "active": True})
         if not employee:
             raise ValueError("Administrador ativo não encontrado para esse ID.")
         print(f"Conta selecionada: {employee['name']}")
         username = employee.get("username") or input("Novo usuário para a conta existente: ")
-        await recover_admin_password(db, employee, username, secret("Nova senha: "))
+        await recover_admin_password(db, employee, username, secret("Nova senha: "), reset_mfa=reset_mfa)
         print("Senha atualizada. Entre novamente com o usuário e a nova senha.")
+        if reset_mfa:
+            print("Sessões revogadas. Cadastre o novo autenticador ao entrar.")
         return
 
     if await db.employees.find_one({"role": "admin"}, {"_id": 1}):
@@ -34,10 +35,7 @@ async def first_run(recover: str | None) -> None:
         raise ValueError("Nome inválido.")
     username = input("Usuário do administrador: ")
     password = secret("Senha inicial: ")
-    pin = secret("PIN exclusivo de 4 a 6 dígitos (vazio para usar apenas senha): ")
-    if pin and (not pin.isascii() or not pin.isdecimal() or not 4 <= len(pin) <= 6 or await pin_in_use(pin)):
-        raise ValueError("PIN inválido ou já utilizado.")
-    await provision_first_admin(db, name, username, password, secure_hash_pin(pin) if pin else None)
+    await provision_first_admin(db, name, username, password)
     print("Administrador inicial criado. Entre com as credenciais escolhidas.")
 
 
@@ -46,6 +44,7 @@ async def run() -> None:
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--list-admins", action="store_true")
     actions.add_argument("--recover", metavar="ID")
+    actions.add_argument("--recover-mfa", metavar="ID")
     args = parser.parse_args()
     if args.list_admins:
         async for employee in db.employees.find(
@@ -57,7 +56,7 @@ async def run() -> None:
         return
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise ValueError("Abra um terminal interativo no servidor para inserir credenciais com segurança.")
-    await first_run(args.recover)
+    await first_run(args.recover_mfa or args.recover, reset_mfa=args.recover_mfa is not None)
 
 
 if __name__ == "__main__":
