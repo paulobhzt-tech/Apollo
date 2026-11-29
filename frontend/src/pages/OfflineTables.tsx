@@ -94,7 +94,7 @@ export default function OfflineTables() {
           || (error instanceof ApiError && [502, 503, 504].includes(error.status));
         if (!unreachable) throw error;
       }
-      if (!online && (!opened || lock || !active(opened.vault.profile))) {
+      if (!online && (!opened || lock || opened.vault.profile.online_required || !active(opened.vault.profile))) {
         throw new Error("Valide o operador online para preparar ou renovar o acesso local.");
       }
       if (online && opened && !sameContext(opened.vault.profile.context, online.context)) {
@@ -132,7 +132,7 @@ export default function OfflineTables() {
 
   function save(event: FormEvent) {
     event.preventDefault();
-    if (!session || !items.length) return;
+    if (!session || session.vault.profile.online_required || !items.length) return;
     const existing = session.vault.profile.tables.find(row => row.id === target);
     if (target && (!existing?.id || !existing.order_id || existing.status !== "ocupada")) return;
     if (!target && session.vault.profile.can_create === false) return;
@@ -157,7 +157,7 @@ export default function OfflineTables() {
 
   function sync(automatic = false) {
     const signal = syncLifetime.current?.signal;
-    if (!session || !signal || signal.aborted) return;
+    if (!session || !signal || signal.aborted || (automatic && session.vault.profile.online_required)) return;
     const candidates = session.vault.pending.filter(draft => !automatic || !draft.review);
     if (!candidates.length) return;
     void run(async () => {
@@ -230,7 +230,8 @@ export default function OfflineTables() {
           <details><summary>Mesas e comandas da última consulta</summary>
             <ul>{session.vault.profile.tables.map(table => <li key={table.kind + table.number}>{table.kind} {table.number} · {table.name} · {table.status}</li>)}</ul>
           </details>
-          <form onSubmit={save} className="space-y-3">
+          {session.vault.profile.online_required && <p>Este vínculo exige operações online. Os pedidos já guardados continuam disponíveis para conciliação.</p>}
+          {!session.vault.profile.online_required && <form onSubmit={save} className="space-y-3">
             <div><label className="block" htmlFor="offline-table-target">Atendimento</label><select id="offline-table-target" value={target} onChange={e => setTarget(e.target.value)}>
               <option value="">{session.vault.profile.can_create === false ? "Selecione um atendimento" : "Nova mesa ou comanda"}</option>
               {session.vault.profile.tables.filter(row => row.id && row.order_id && row.status === "ocupada").map(row =>
@@ -252,7 +253,7 @@ export default function OfflineTables() {
             }}>Adicionar item</button>
             <ul>{items.map((item, index) => <li key={index}>{item.qty} × {session.vault.profile.products.find(row => row.id === item.product_id)?.name} · {item.notes} <button type="button" onClick={() => setItems(items.filter((_, i) => i !== index))}>Remover</button></li>)}</ul>
             <button className="rounded border p-2" disabled={busy || !items.length || (!target && session.vault.profile.can_create === false)}>Salvar pedido no dispositivo</button>
-          </form>
+          </form>}
           <h2 className="text-lg font-semibold">Pedidos pendentes ({session.vault.pending.length})</h2>
           <ul>{session.vault.pending.map(draft => <li key={draft.client_ref}>{draft.table.kind} {draft.table.number} · {draft.items.length} linha(s){draft.review && ` · Revisão necessária (HTTP ${draft.review.status})`}</li>)}</ul>
           <button className="rounded border p-2" disabled={busy || !session.vault.pending.length} onClick={() => sync()}>Enviar após reconectar</button>

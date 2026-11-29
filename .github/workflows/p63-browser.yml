@@ -21,6 +21,7 @@ jobs:
       APOLLO_CASH_MODE: operator
       APOLLO_E2E_BASE_URL: https://127.0.0.1:8001
       COOKIE_SECURE: 'true'
+      APOLLO_ACCESS_LAB_DELIVERY: '1'
       CORS_ORIGINS: https://127.0.0.1:8001
       P47_BROWSER: ${{ matrix.browser }}
       SERVE_FRONTEND_DIR: ${{ github.workspace }}/frontend/dist
@@ -93,7 +94,7 @@ jobs:
           cd tests
           specs=(p63-visual.spec.ts p63-quantity-footer.spec.ts p63-selected-items.spec.ts)
           if [[ "$P47_BROWSER" == chromium ]]; then
-            specs+=(p64-display-payment.spec.ts p64-admin-mfa.spec.ts)
+            specs+=(p64-display-payment.spec.ts p64-admin-mfa.spec.ts p64-access-recovery.spec.ts)
             if [[ "$GITHUB_REF_NAME" == feat/p64-9-reconstrucao-integral-interface-consumer || ( "$GITHUB_REF_NAME" == feat/p64-10-finalizacao-visual-operacional || "$GITHUB_REF_NAME" == feat/p64-11-finalizacao-homologacao-operacional || "$GITHUB_REF_NAME" == feat/p64-12-interface-interativa-mesas-cardapio ) ]]; then
               specs+=(operator-session.spec.ts)
             fi

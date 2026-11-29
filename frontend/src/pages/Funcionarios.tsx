@@ -1,3 +1,5 @@
+import { AccessRecoveryCenter } from "@/components/AccessRecovery";
+import { WorkAccessFields } from "@/components/WorkAccessFields";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -82,13 +84,14 @@ export default function Funcionarios() {
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
   const del = useMutation({
     mutationFn: (id: string) => apiDelete(`/employees/${id}`),
-    onSuccess: () => { toast.success("Funcionário removido"); inv(); },
+    onSuccess: () => { toast.success("Acesso do colaborador revogado"); inv(); },
     onError: (e) => toast.error(errMsg(e)),
   });
   return (
     <AppShell roles={[]}>
       <PageHeader title="Funcionários" subtitle="Cadastro, perfis de acesso por PIN e comissão de garçons"
         actions={<Button onClick={() => setEditing("new")} data-testid="new-employee-button"><Plus className="size-4" /> Novo funcionário</Button>} />
+      <div className="mb-5"><AccessRecoveryCenter /></div>
       <TimeClock />
       <ProductivityPanel />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -109,13 +112,13 @@ export default function Funcionarios() {
             </div>
             <div className="mt-3 flex gap-2">
               <Button size="sm" variant="outline" className="flex-1" onClick={() => setEditing(e)} data-testid={`edit-employee-${e.id}`}><Pencil className="size-3.5" /> Editar</Button>
-              <Button size="sm" variant="ghost" onClick={() => window.confirm(`Excluir ${e.name}?`) && del.mutate(e.id)} data-testid={`delete-employee-${e.id}`}><Trash2 className="size-3.5" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => window.confirm(`Revogar o acesso de ${e.name}?`) && del.mutate(e.id)} disabled={!e.active || del.isPending} aria-label="Revogar acesso" data-testid={`delete-employee-${e.id}`}><Trash2 className="size-3.5" /></Button>
             </div>
           </article>
         ))}
       </div>
       <Dialog open={!!editing} onOpenChange={(v) => !v && setEditing(null)}>
-        <DialogContent className="border-white/10 bg-elevated" data-testid="employee-dialog">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto border-white/10 bg-elevated" data-testid="employee-dialog">
           {editing && <EmployeeForm key={editing === "new" ? "n" : editing.id} editing={editing} onClose={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
@@ -127,14 +130,16 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
   const isNew = editing === "new";
   const [f, setF] = useState({
     name: isNew ? "" : editing.name, role: (isNew ? "garcom" : editing.role) as Role, phone: isNew ? "" : editing.phone, cpf: isNew ? "" : (editing.cpf || ""), cnpj: isNew ? "" : (editing.cnpj || ""),
-    commission: isNew ? "0" : String(editing.commission_pct), active: isNew ? true : editing.active, pin: "", username: "", password: "",
+    commission: isNew ? "0" : String(editing.commission_pct), active: isNew ? true : editing.active, pin: "", username: isNew ? "" : editing.username ?? "", password: "",
+    policy: isNew ? null : editing.work_access ?? null,
     can_cancel: isNew ? false : editing.can_cancel,
   });
   const save = useMutation({
     mutationFn: () => {
       const body: EmployeeIn = { name: f.name, role: f.role, phone: f.phone, cpf: f.cpf, cnpj: f.cnpj, commission_pct: Number(f.commission.replace(",", ".")) || 0, active: f.active, can_cancel: f.can_cancel };
       if (f.role !== "admin" && f.pin) body.pin = f.pin;
-      if (f.username.trim()) body.username = f.username.trim();
+      if (f.username.trim() && (isNew || f.username.trim() !== editing.username)) body.username = f.username.trim();
+      if (isNew ? f.policy : f.policy !== (editing.work_access ?? null)) body.work_access = f.policy;
       if (f.password) body.password = f.password;
       return isNew ? apiPost<Employee>("/employees", body) : apiPut<Employee>(`/employees/${editing.id}`, body);
     },
@@ -168,6 +173,7 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
           <Checkbox checked={f.role === "admin" || f.can_cancel} disabled={f.role === "admin"} onCheckedChange={(v) => setF({ ...f, can_cancel: !!v })} data-testid="employee-can-cancel-checkbox" />
           <span>Autorizado a <b className="text-white">cancelar produtos e fazer estornos</b><span className="block text-xs text-zinc-500">Administradores sempre têm essa permissão.</span></span>
         </label>
+        <WorkAccessFields value={f.policy} onChange={policy => setF({ ...f, policy })} />
         <label className="col-span-2 flex items-center gap-2 text-sm text-zinc-300"><Checkbox checked={f.active} onCheckedChange={(v) => setF({ ...f, active: !!v })} data-testid="employee-active-checkbox" /> Ativo (pode acessar o sistema)</label>
       </div>
       <Button disabled={f.name.trim().length < 2 || !pinOk || !credentialsOk || save.isPending} onClick={() => save.mutate()} data-testid="employee-save-button">Salvar</Button>

@@ -70,7 +70,7 @@ export default function Pdv() {
     onError: (e, p) => {
       if (!(e instanceof ApiError)) {
         try {
-          enqueue({ payload: p, total: subtotal, queued_at: new Date().toISOString() });
+          enqueue({ payload: p, total: subtotal, queued_at: new Date().toISOString() }, true);
           toast.warning(requiresPaymentReview(p)
             ? "Resposta indisponível. Confira o recebimento e a referência na fila antes de lançar outro pagamento."
             : "Sem conexão: venda salva no modo contingência e será sincronizada");

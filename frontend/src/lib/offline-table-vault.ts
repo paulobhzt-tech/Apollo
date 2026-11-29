@@ -4,6 +4,7 @@ export interface OfflineTableProfile {
   context: QueueContext;
   operator: string;
   can_create?: boolean;
+  online_required?: boolean;
   issued_at: string;
   expires_at: string;
   products: { id: string; name: string; price: number }[];

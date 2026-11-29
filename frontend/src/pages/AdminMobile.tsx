@@ -1,3 +1,4 @@
+import { AccessRecoveryCenter } from "@/components/AccessRecovery";
 import OperatingCosts from "@/components/OperatingCosts";
 import OpeningInsights from "@/components/OpeningInsights";
 import ManagementAlerts from "@/components/ManagementAlerts";
@@ -37,6 +38,7 @@ export default function AdminMobile() {
         <div className="flex items-center gap-3"><ShieldCheck aria-hidden="true" className="size-8 text-primary" /><div><h1 className="text-xl font-bold">Apollo Administrador</h1><p className="text-sm text-muted-foreground">Gestão completa no celular e tablet</p></div></div>
         <p className="mt-3 text-sm">Operador: {me?.name ?? "Administrador"} · Acesso conforme suas permissões</p>
       </header>
+      <AccessRecoveryCenter />
       <section aria-labelledby="admin-financial-summary" className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="admin-financial-summary" className="text-base font-semibold">Resumo financeiro</h2>

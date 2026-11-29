@@ -13,7 +13,7 @@ export async function bindOperatorQueue(operator: Employee, sessionSignal?: Abor
   try {
     await withRequestTimeout(async (signal) => {
       const context = await apiGet<QueueContext>("/auth/sync-context", signal);
-      if (!signal.aborted && context.operator_id === operator.id) setQueueContext(context);
+      if (!signal.aborted && context.operator_id === operator.id) setQueueContext(context, Boolean(operator.work_access));
     }, 5000, sessionSignal);
   } catch {
     // Older servers still work online. Their queues remain unbound.

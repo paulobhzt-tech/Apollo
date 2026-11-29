@@ -12,12 +12,14 @@ import { withRequestTimeout } from "./request-timeout";
 import { contextToken, queueKeys, sameContext, sameQueuedRequest, validContext, type QueueContext } from "./queue-context";
 import { reconcileLegacyPreview, type LegacyReviewItem } from "./legacy-reconciliation";
 export type { QueueContext } from "./queue-context";
+let restrictOfflineSales = false;
 let activeContext: QueueContext | null = null;
 let { KEY, REJ_KEY, ARCHIVE_KEY, LOG_KEY, MENU_KEY } = queueKeys(null);
 export interface QueuedSale { payload: QuickSaleIn; total: number; queued_at: string; attempts?: number; last_attempt_at?: string; last_error?: string; next_retry_at?: string }
 export interface RejectedSale extends QueuedSale { error: string; rejected_at: string }
 /** Bind only after an authenticated server response; never restore authorization from disk. */
-export function setQueueContext(context: QueueContext | null) {
+export function setQueueContext(context: QueueContext | null, onlineRequired = false) {
+  restrictOfflineSales = onlineRequired;
   if (context && !validContext(context)) throw new Error("Identidade de sincronização inválida");
   activeContext = context ? { ...context } : null;
   ({ KEY, REJ_KEY, ARCHIVE_KEY, LOG_KEY, MENU_KEY } = queueKeys(activeContext));
@@ -147,7 +149,7 @@ export function setForcedOffline(v: boolean) {
   emit();
   if (!isOffline()) void syncTableSubmissions();
 }
-export function enqueue(sale: QueuedSale) {
+export function enqueue(sale: QueuedSale, submittedOnline = false) {
   if (!activeContext) throw new Error("Entre novamente para confirmar estabelecimento, servidor e operador antes de salvar offline");
   if (sale.payload.sync_context && !sameContext(sale.payload.sync_context, activeContext)) throw new Error("Venda pertence a outra fila de sincronização");
   sale = { ...sale, payload: { ...sale.payload, sync_context: { ...activeContext } } };
@@ -158,6 +160,7 @@ export function enqueue(sale: QueuedSale) {
     return;
   }
   // A failed write must never be presented as a successfully saved sale.
+  if (restrictOfflineSales && !submittedOnline) throw new Error("Este vínculo exige operações online. Confirme o resultado no servidor antes de repetir.");
   const next = JSON.stringify([...queued, sale]);
   kv.set(KEY, next);
   if (kv.get(KEY) !== next) throw new Error("Não foi possível salvar a venda neste dispositivo");

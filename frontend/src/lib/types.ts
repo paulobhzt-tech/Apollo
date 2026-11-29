@@ -8,6 +8,15 @@ export type PayMethod = string; // builtin key or a custom payment method key
 export type Source = "pdv" | "mesa" | "cardapio" | "ifood" | "99food" | "keeta" | "site";
 export type DeliveryStatus = "pendente" | "aceito" | "preparo" | "saiu" | "entregue" | "recusado";
 
+export type Employment = "efetivo" | "temporario" | "freelancer";
+export interface WorkShift { weekday: number; start: string; end: string }
+export interface WorkAccess {
+  employment: Employment;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  shifts: WorkShift[];
+}
+
 export interface Employee {
   id: string;
   name: string;
@@ -16,11 +25,14 @@ export interface Employee {
   cpf: string;
   cnpj: string;
   commission_pct: number;
+  username?: string | null;
+  work_access?: WorkAccess | null;
   can_cancel: boolean;
   active: boolean;
   created_at: string;
 }
 export interface EmployeeIn {
+  work_access?: WorkAccess | null;
   username?: string;
   password?: string;
   name: string;

@@ -1,3 +1,4 @@
+import { AccessRecoveryLogin } from "@/components/AccessRecovery";
 import { AdminMfaLogin, type MfaMode } from "@/components/AdminMfa";
 import { withRequestTimeout } from "@/lib/request-timeout";
 import { useEffect, useState } from "react";
@@ -124,7 +125,7 @@ export default function Login() {
         <button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-white" onClick={() => setOpen(true)}>Abrir login</button>
       </div>}
       <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }} disablePointerDismissal>
-        <DialogContent className="gap-0 overflow-x-hidden rounded-xl border border-border bg-panel p-0 shadow-xl sm:max-w-md"
+        <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-panel p-0 shadow-xl sm:max-w-md"
           overlayClassName="bg-black/60" data-testid="pin-panel">
           <header className="flex min-h-14 items-center gap-3 border-b border-border bg-elevated px-4 py-2 pr-12">
             <span className="grid size-8 shrink-0 place-items-center rounded bg-primary text-white"><Flame className="size-4" aria-hidden="true" /></span>
@@ -194,7 +195,7 @@ export default function Login() {
                     }
                   }} /> Memorizar usuário
                 </label>
-                <button type="button" onClick={() => setHelp("forgot")} className="text-primary hover:underline" data-testid="forgot-password-link">Esqueci minha senha</button>
+                <button type="button" onClick={() => setHelp("forgot")} className="text-primary hover:underline" data-testid="forgot-password-link">Esqueci minha senha ou PIN</button>
               </div>
               <button type="submit" disabled={!username.trim() || !password || login.isPending} className="w-full rounded bg-primary px-3 py-2 font-semibold text-white disabled:opacity-40">{login.isPending ? "Entrando…" : "Entrar"}</button>
             </form> : <><p className="text-[11px] font-medium uppercase tracking-[0.15em] text-zinc-500">
@@ -221,14 +222,15 @@ export default function Login() {
             </div>
             {help && <div role="dialog" aria-label={help === "register" ? "Cadastrar usuário" : "Recuperar acesso"} className="mt-4 rounded-xl border border-border bg-elevated p-4 text-sm text-muted-foreground">
               <p className="font-semibold text-foreground">{help === "register" ? "Cadastro de usuários" : "Esqueceu a senha?"}</p>
-              <p className="mt-2">{help === "register"
-                ? "Por segurança, somente um administrador pode cadastrar usuários. Entre com uma conta de administrador para abrir o cadastro de funcionários."
-                : "Solicite ao administrador do Apollo a redefinição da sua senha na tela Funcionários > Editar. Se você é o único administrador, o responsável pelo servidor pode recuperar a sua conta pelo terminal com python first_run.py --list-admins e python first_run.py --recover ID. Se também perdeu o autenticador e os códigos, o responsável pode usar python first_run.py --recover-mfa ID. No primeiro acesso, o comando python first_run.py configura o administrador somente se ainda não houver um cadastrado."}</p>
+              {help === "register"
+                ? <p className="mt-2">Somente um administrador pode cadastrar usuários. Entre com uma conta administrativa.</p>
+                : <AccessRecoveryLogin initialUsername={username} />}
               <div className="mt-3 flex flex-wrap gap-3">
                 {help === "register" && <button type="button" className="rounded-lg bg-primary px-3 py-2 font-medium text-white" onClick={() => { setRegisterAfterLogin(true); setMode("password"); setHelp(null); }}>Entrar como administrador</button>}
                 <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => setHelp(null)}>Fechar</button>
               </div>
             </div>}
+            {mode === "pin" && <button type="button" className="text-sm text-primary" onClick={() => setHelp("forgot")}>Esqueci minha senha ou PIN</button>}
             {mode === "pin" && <button
               type="button"
               onClick={() => submit()}
