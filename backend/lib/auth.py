@@ -10,6 +10,7 @@ from fastapi import Depends, HTTPException, Request
 
 from lib.db import db
 from lib.mfa import NO_STORE, RECENT_MINUTES
+from lib.work_access import enforce_work_access
 
 COOKIE = "pdv_session"
 def configured_session_hours() -> int:
@@ -68,13 +69,16 @@ async def session_identity(request: Request) -> tuple[dict, dict]:
     s = await db.sessions.find_one({"$or": [{"token_hash": digest}, {"token": token, "token_hash": {"$exists": False}}]})
     if not s or s["expires_at"] <= datetime.now(timezone.utc):
         raise HTTPException(401, "Sessão expirada")
-    query = {"id": s["employee_id"], "active": True}
+    query = {"id": s["employee_id"]}
     if s.get("mfa_verified_at"):
         query["$or"] = [{"role": {"$ne": "admin"}}, {"mfa.secret": {"$type": "string"}}]
     emp = await db.employees.find_one(
-        query, {"_id": 0, "pin_hash": 0, "password_hash": 0, "mfa": 0, "admin_access_audit": 0})
+        query, {"_id": 0, "pin_hash": 0, "password_hash": 0, "mfa": 0, "admin_access_audit": 0, "access_recovery": 0, "access_recovery_audit": 0})
     if not emp:
         raise HTTPException(401, "Funcionário inativo")
+    await enforce_work_access(emp)
+    if emp.get("recovery_required"):
+        raise HTTPException(401, "Troca de credencial obrigatória")
     if emp.get("credential_version") != s.get("credential_version"):
         raise HTTPException(401, "Sessão expirada")
     if emp["role"] == "admin" and not s.get("mfa_verified_at"):
@@ -137,7 +141,8 @@ async def cancel_authorizer(user: dict, manager_pin: str | None) -> str:
         return user["name"]
     if manager_pin:
         m = await find_employee_by_pin(manager_pin)
-        if m and m["role"] != "admin" and m.get("can_cancel"):
+        if m and m["role"] != "admin" and m.get("can_cancel") and not m.get("recovery_required"):
+            await enforce_work_access(m)
             return m["name"]
         raise HTTPException(403, "PIN de operador inválido ou sem autorização")
     raise HTTPException(403, "Sem autorização para cancelar ou estornar. Informe o PIN de um operador autorizado.")

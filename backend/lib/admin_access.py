@@ -55,8 +55,9 @@ async def recover_admin_password(db, employee: dict, username: str, password: st
         "$push": {"admin_access_audit": {"at": datetime.now(timezone.utc), "action":
                   "mfa_reset_on_server" if reset_mfa else "password_recovered_on_server"}},
     }
+    update["$unset"] = {"access_recovery": "", "recovery_required": ""}
     if reset_mfa:
-        update["$unset"] = {"mfa": ""}
+        update["$unset"]["mfa"] = ""
     result = await db.employees.update_one(
         {"id": employee["id"], "role": "admin", "active": True,
          "username": employee.get("username"), "password_hash": employee.get("password_hash"),

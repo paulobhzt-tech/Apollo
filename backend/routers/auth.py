@@ -15,6 +15,7 @@ from lib.auth import (COOKIE, SESSION_HOURS, create_session, current_user, secur
 from lib.admin_access import admin_password_hash, provision_first_admin
 from lib.db import db
 from lib.mfa import cipher
+from lib.work_access import enforce_work_access
 from routers.mfa import CHALLENGE_COOKIE, challenge_id, issue_challenge
 from models.schemas import Employee, EmployeeIn, EmployeeUpdate, LoginIn, OkOut, Profile
 
@@ -146,6 +147,9 @@ async def login(body: LoginIn, response: Response, request: Request):
     if not emp or (emp["role"] == "admin" and not (body.username and body.password)):
         await failed_login(request)
         raise HTTPException(401, "Credenciais inválidas")
+    await enforce_work_access(emp)
+    if emp.get("recovery_required"):
+        raise HTTPException(403, "Conclua a troca obrigatória da credencial.")
     if emp.get("must_change_password"):
         raise HTTPException(403, "Troque a senha inicial no computador servidor antes de entrar")
     await successful_login(request)
@@ -186,6 +190,7 @@ async def audit_employee_change(action: str, actor: dict, employee_id: str, fiel
         "actor_id": actor.get("id", ""),
         "employee_id": employee_id,
         "fields": safe_fields,
+        "result": "applied",
     })
 
 
@@ -220,20 +225,18 @@ async def create_employee(body: EmployeeIn, actor: dict = Depends(require_recent
     if body.role == "admin" and not (username and password):
         raise HTTPException(400, "Administradores precisam de usuário e senha.")
     if username:
-        if not password:
-            raise HTTPException(400, "Informe uma senha para o novo usuário")
         if await db.employees.find_one({"username": username}):
             raise HTTPException(400, "Usuário já cadastrado")
     elif password:
         raise HTTPException(400, "Informe o nome de usuário")
     emp = Employee(**data).model_dump()
-    credentials = {}
+    credentials = {"username": username} if username else {}
     if username and password:
         try:
             password_hash = admin_password_hash(password) if body.role == "admin" else secure_hash_pin(password)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
-        credentials = {"username": username, "password_hash": password_hash}
+        credentials["password_hash"] = password_hash
     if pin:
         credentials["pin_hash"] = secure_hash_pin(pin)
     await db.employees.insert_one({**emp, **credentials})
@@ -244,6 +247,8 @@ async def create_employee(body: EmployeeIn, actor: dict = Depends(require_recent
 @router.put("/employees/{id}", response_model=Employee)
 async def update_employee(id: str, body: EmployeeUpdate, user: dict = Depends(require_recent_admin)):
     data = body.model_dump(exclude_none=True)
+    if "work_access" in body.model_fields_set:
+        data["work_access"] = body.work_access.model_dump() if body.work_access else None
     username = data.pop("username", None)
     password = data.pop("password", None)
     if username is not None:
@@ -254,7 +259,7 @@ async def update_employee(id: str, body: EmployeeUpdate, user: dict = Depends(re
             raise HTTPException(400, "Usuário já cadastrado")
         data["username"] = username
     existing = await db.employees.find_one({"id": id}, {"username": 1, "password_hash": 1, "role": 1,
-                                                          "credential_version": 1, "platform_role": 1})
+                                                          "credential_version": 1, "platform_role": 1, "work_access": 1, "active": 1})
     if not existing:
         raise HTTPException(404, "Funcionário não encontrado")
     role = data.get("role", existing["role"])
@@ -275,21 +280,39 @@ async def update_employee(id: str, body: EmployeeUpdate, user: dict = Depends(re
         data["pin_hash"] = secure_hash_pin(pin)
     if id == user["id"] and (data.get("active") is False or data.get("role", "admin") != "admin"):
         raise HTTPException(400, "Você não pode desativar ou rebaixar seu próprio usuário")
-    security_fields = {"pin_hash", "password_hash", "username", "role", "active", "can_cancel"}
+    if id == user["id"] and data.get("work_access") is not None:
+        raise HTTPException(400, "Outro administrador precisa autorizar a restrição do seu acesso.")
+    security_fields = {"pin_hash", "password_hash", "username", "role", "active", "can_cancel", "work_access"}
     security_change = any(field in data for field in security_fields)
     if security_change:
         data["credential_version"] = secrets.token_hex(16)
     update = {"$set": data}
+    unset = {}
+    if security_change:
+        unset["access_recovery"] = ""
+    if "password_hash" in data or "pin_hash" in data:
+        unset["recovery_required"] = ""
     if role != existing["role"]:
-        update["$unset"] = {"mfa": ""}
+        unset["mfa"] = ""
+    if unset:
+        update["$unset"] = unset
+    action = "updated"
+    if data.get("active") is False:
+        action = "access_revoked"
+    elif ("work_access" in data and data["work_access"] != existing.get("work_access")
+          or data.get("active") is True and existing.get("active") is False):
+        action = "access_renewed"
+    if action != "updated":
+        update["$push"] = {"access_recovery_audit": {
+            "action": action, "actor_id": user["id"], "at": datetime.now(timezone.utc), "result": "applied"}}
     res = await db.employees.find_one_and_update(
         {"id": id, "credential_version": existing.get("credential_version")}, update,
         projection={"_id": 0, "pin_hash": 0, "password_hash": 0, "mfa": 0}, return_document=True)
     if not res:
         raise HTTPException(409, "O funcionário foi alterado. Atualize e tente novamente.")
     if security_change:
-        await db.sessions.delete_many({"employee_id": id, "credential_version": {"$ne": data["credential_version"]}})
-    await audit_employee_change("updated", user, id, list(data.keys()))
+        await db.sessions.delete_many({"employee_id": id, "credential_version": existing.get("credential_version")})
+    await audit_employee_change(action, user, id, list(data.keys()))
     return res
 
 
@@ -300,11 +323,16 @@ async def delete_employee(id: str, user: dict = Depends(require_recent_admin)):
     query = {"id": id}
     if user.get("platform_role") != "superadmin":
         query["platform_role"] = {"$ne": "superadmin"}
-    res = await db.employees.delete_one(query)
-    if not res.deleted_count:
+    previous = await db.employees.find_one_and_update(query, {
+        "$set": {"active": False, "credential_version": secrets.token_hex(16)},
+        "$unset": {"access_recovery": ""},
+        "$push": {"access_recovery_audit": {"action": "access_revoked", "actor_id": user["id"],
+                                           "at": datetime.now(timezone.utc), "result": "applied"}},
+    })
+    if not previous:
         raise HTTPException(404, "Funcionário não encontrado")
-    await db.sessions.delete_many({"employee_id": id})
-    await audit_employee_change("deleted", user, id)
+    await db.sessions.delete_many({"employee_id": id, "credential_version": previous.get("credential_version")})
+    await audit_employee_change("access_revoked", user, id)
     return OkOut()
 
 

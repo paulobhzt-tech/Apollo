@@ -51,7 +51,7 @@ async def test_pin_only_operator_can_authenticate_without_password_reset(monkeyp
     from fastapi import HTTPException, Response
     from models.schemas import LoginIn
 
-    operator = {"id": "operator-test", "name": "Operador de teste", "role": "caixa", "pin_hash": "stored"}
+    operator = {"id": "operator-test", "name": "Operador de teste", "role": "caixa", "active": True, "pin_hash": "stored"}
     employees = SimpleNamespace(find_one=AsyncMock(return_value=operator))
     monkeypatch.setattr(auth_router, "db", SimpleNamespace(employees=employees))
     monkeypatch.setattr(auth_router, "check_login_limit", AsyncMock())

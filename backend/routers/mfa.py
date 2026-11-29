@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from lib.auth import COOKIE, SESSION_HOURS, create_session, require, require_recent_admin, revoke_session, session_identity
 from lib.db import db
+from lib.work_access import enforce_work_access
 from lib.mfa import (CHALLENGE_MINUTES, NO_STORE, RECENT_MINUTES, admin_match, audit, cipher, decrypt,
                      limit, now, recovery_hash, totp_counter, verify_totp)
 from models.schemas import Employee
@@ -55,7 +56,9 @@ async def pending(request: Request, mode: str) -> tuple[dict, dict]:
             {"id": challenge["employee_id"], "role": "admin", "active": True,
              "credential_version": challenge.get("credential_version")})
         if employee and bool(employee.get("mfa")) == (mode == "challenge"):
-            return challenge, employee
+            await enforce_work_access(employee)
+            if not employee.get("recovery_required"):
+                return challenge, employee
     raise HTTPException(401, "Desafio expirado. Entre novamente com usuário e senha.", headers=NO_STORE)
 
 

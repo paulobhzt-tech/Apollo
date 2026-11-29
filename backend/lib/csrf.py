@@ -38,7 +38,7 @@ class CsrfOriginMiddleware(BaseHTTPMiddleware):
             origin = request.headers.get("origin")
             site = request.headers.get("sec-fetch-site")
             host = request.headers.get("host", "")
-            has_session = any(request.cookies.get(name) for name in ("pdv_session", "pdv_admin_challenge"))
+            has_session = any(request.cookies.get(name) for name in ("pdv_session", "pdv_admin_challenge", "pdv_recovery_exchange"))
             # Login endpoints also reject explicitly hostile Origins.
             configured = urlsplit(os.environ.get("APP_URL", ""))
             scheme = (configured.scheme if configured.netloc.lower() == host.lower()

@@ -24,10 +24,13 @@ def _id_idx() -> IndexModel:
 # One entry per collection: every field a route filters, sorts, or dedupes on. Applied by ensure_indexes() at startup.
 INDEXES: dict[str, list[IndexModel]] = {
     "status_checks": [IndexModel([("timestamp", DESCENDING)], name="timestamp_desc")],
-    "employees": [_id_idx(), IndexModel([("pin_hash", ASCENDING)], name="pin_hash")],
+    "employees": [_id_idx(), IndexModel([("pin_hash", ASCENDING)], name="pin_hash"),
+                  IndexModel([("access_recovery.protocol", ASCENDING)], name="access_recovery_protocol", unique=True, sparse=True),
+                  IndexModel([("access_recovery.hash", ASCENDING)], name="access_recovery_proof", sparse=True)],
     "sessions": [IndexModel([("token_hash", ASCENDING)], name="token_hash", unique=True, partialFilterExpression={"token_hash": {"$type": "string"}}),
                  IndexModel([("token", ASCENDING)], name="token", unique=True),
                  IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
+    "access_requests": [IndexModel([("at", DESCENDING)], name="submitted_at")],
     "mfa_challenges": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
     "operator_terminals": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
     "login_attempts": [IndexModel([("expires_at", ASCENDING)], name="login_attempts_ttl", expireAfterSeconds=0)],

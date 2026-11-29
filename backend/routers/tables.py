@@ -364,6 +364,7 @@ async def offline_table_profile(response: Response, identity: tuple = Depends(au
         "context": await sync_context(user),
         "operator": user["name"],
         "can_create": user["role"] in ("admin", "caixa"),
+        "online_required": bool(user.get("work_access")),
         "issued_at": issued_at,
         "expires_at": min(session_expires_at, issued_at + timedelta(hours=8)),
         "products": [{"id": item["id"], "name": item["name"], "price": round(item["price"], 2)} for item in products

@@ -26,7 +26,7 @@ BACKUP_COLLS = ["employees", "suppliers", "categories", "products", "ingredients
                 "bills", "bill_audit", "account_categories", "payment_methods", "supplier_quotes",
                 "employee_audit", "employee_time_entries", "backup_audit", "live_music_events", "offline_table_receipts", "table_item_operations"]
 RESERVED_SETTINGS = {"drive", "selftest_last", "sync_identity"}
-LOCAL_EMPLOYEE_AUTH_FIELDS = ("pin_hash", "password_hash", "credential_version", "must_change_password", "admin_access_audit", "mfa", "platform_role")
+LOCAL_EMPLOYEE_AUTH_FIELDS = ("pin_hash", "password_hash", "credential_version", "must_change_password", "admin_access_audit", "mfa", "platform_role", "work_access", "access_recovery", "access_recovery_audit", "recovery_required")
 KEEP_ID = {"settings", "counters", "purchase_attempts", "cash_adjustments", "offline_table_receipts", "table_item_operations"}  # these use their own _id
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
@@ -235,9 +235,7 @@ async def restore(body: RestoreIn, me: dict = Depends(require_recent_admin)):
         docs = [revive(d) for d in docs if isinstance(d, dict)]
         if c == "employees":
             keep = [d for d in docs if isinstance(d.get("id"), str) and d["id"] and d["id"] != me["id"]]
-            profile_fields = Employee.model_fields.keys() - {"id", "role", "active", "can_cancel"}
-            await db.employees.delete_many({"id": {"$nin": [d["id"] for d in keep] + [me["id"]]},
-                                            "role": {"$ne": "admin"}, "platform_role": {"$ne": "superadmin"}})
+            profile_fields = Employee.model_fields.keys() - {"id", "role", "active", "can_cancel", "work_access", "username"}
             for d in keep:
                 # Restore profile data in place. A backup must never overwrite live
                 # privilege, password, authenticator or replay state.

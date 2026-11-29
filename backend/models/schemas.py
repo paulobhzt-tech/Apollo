@@ -4,6 +4,8 @@ from decimal import Decimal
 from datetime import datetime, timezone
 from typing import Annotated, Literal, Optional
 
+from lib.work_access import WorkAccess
+
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_serializer, model_validator
 
 
@@ -53,6 +55,8 @@ class Employee(BaseModel):
     can_cancel: bool = False
     active: bool = True
     created_at: datetime = Field(default_factory=_now)
+    work_access: WorkAccess | None = None
+    username: str | None = None
 
 
 class EmployeeIn(BaseModel):
@@ -67,6 +71,7 @@ class EmployeeIn(BaseModel):
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
     can_cancel: bool = False
     active: bool = True
+    work_access: WorkAccess | None = None
 
 
 class EmployeeUpdate(BaseModel):
@@ -81,6 +86,7 @@ class EmployeeUpdate(BaseModel):
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
     active: Optional[bool] = None
     can_cancel: Optional[bool] = None
+    work_access: WorkAccess | None = None
 
 
 class LoginIn(BaseModel):
