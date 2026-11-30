@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { signInFixture } from "./fictitious-mfa";
 
@@ -11,6 +12,7 @@ test("registers, monitors and revokes an isolated Smart Sync terminal", async ({
   await page.getByText("Central Apollo Smart Sync", { exact: true }).click();
   await expect(page.getByText(/cadastrados/)).toBeVisible();
 
+  const terminalName = `Caixa Smart Sync fictício ${randomUUID().slice(0, 8)}`;
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
   try {
     const worker = await context.newPage();
@@ -18,7 +20,7 @@ test("registers, monitors and revokes an isolated Smart Sync terminal", async ({
     await signInFixture(worker, "p40caixa2");
     await worker.getByTestId("global-sync").click();
     const dialog = worker.getByRole("dialog", { name: "Sincronização deste dispositivo" });
-    await dialog.getByLabel("Nome do dispositivo").fill("Caixa Smart Sync fictício");
+    await dialog.getByLabel("Nome do dispositivo").fill(terminalName);
     await dialog.getByRole("button", { name: "Solicitar autorização do dispositivo" }).click();
     await expect(dialog.getByText(/Aguardando autorização/)).toBeVisible();
     expect((await worker.request.post("/api/cash/open", {
@@ -28,7 +30,7 @@ test("registers, monitors and revokes an isolated Smart Sync terminal", async ({
     const state = async () => (await worker.request.get("/api/smart-sync/device")).json();
     const { device } = await state();
     expect(device.status).toBe("pending");
-    const row = page.getByRole("article").filter({ hasText: "Caixa Smart Sync fictício" });
+    const row = page.getByRole("article").filter({ hasText: terminalName });
     await expect(row).toBeVisible({ timeout: 35000 });
     await row.getByRole("button", { name: "Autorizar", exact: true }).click();
     await expect(row.getByRole("heading")).toContainText("Autorizado");
