@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: p6413-endurance-${{ github.ref }}
+  group: p6413-endurance-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:

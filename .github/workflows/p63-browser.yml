@@ -247,7 +247,10 @@ jobs:
             backend_dir=backend
             if [[ "$side" == "$before" ]]; then
               backend_dir="$previous/backend"
-              unset APOLLO_MFA_KEY
+              # P64.12 already requires MFA. Keep the fictitious key on both sides of this comparison.
+              if [[ "$GITHUB_REF_NAME" != feat/p64-13-smart-sync-homologacao-integral ]]; then
+                unset APOLLO_MFA_KEY
+              fi
             fi
             python "$backend_dir/p40_seed_ci.py"
             (
