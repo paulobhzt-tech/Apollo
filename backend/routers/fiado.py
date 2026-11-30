@@ -4,12 +4,13 @@ from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from lib.audit import audit_event
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
 from lib.auth import require
 from lib.db import db
+from lib.operation_receipts import run_operation, with_order_transaction
 from lib.orders import current_cash, validate_methods
 from models.schemas import CustomerMove, FiadoCustomer, FiadoCustomerIn, OkOut, ReceiveIn
 
@@ -129,11 +130,17 @@ async def record_customer_move(id, ref, fingerprint, user, build_move, *, revers
 
 
 @router.post("/customers/{id}/receive", response_model=FiadoCustomer)
-async def receive(id: str, body: ReceiveIn, user: dict = Depends(require("caixa"))):
-    if independent_cash():
-        from routers.operations import with_order_transaction
-        return await with_order_transaction(lambda session: apply_receive(id, body, user, session=session))
-    return await apply_receive(id, body, user)
+async def receive(id: str, body: ReceiveIn, user: dict = Depends(require("caixa")), request: Request = None):
+    async def apply(session):
+        return FiadoCustomer.model_validate(await apply_receive(id, body, user, session=session))
+
+    async def legacy():
+        if independent_cash():
+            return await with_order_transaction(lambda session: apply_receive(id, body, user, session=session))
+        return await apply_receive(id, body, user)
+
+    return await run_operation(request, user, "fiado_receive", id, body.model_dump(mode="json", exclude={"client_ref"}),
+        apply, legacy=legacy)
 
 
 async def apply_receive(id: str, body: ReceiveIn, user: dict, *, session=None):
@@ -171,7 +178,7 @@ class ReverseDebtIn(BaseModel):
 
 
 @router.post("/customers/{id}/debts", response_model=FiadoCustomer)
-async def record_debt(id: str, body: DebtIn, user: dict = Depends(require())):
+async def record_debt(id: str, body: DebtIn, user: dict = Depends(require()), request: Request = None):
     async def build(customer):
         amount = round(body.amount, 2)
         if amount <= 0 or len(body.reason.strip()) < 5:
@@ -181,11 +188,17 @@ async def record_debt(id: str, body: DebtIn, user: dict = Depends(require())):
         return CustomerMove(customer_id=id, type="compra", amount=amount, method="divida_manual",
                             note=body.reason.strip(), by_name=user["name"]).model_dump(), amount
 
-    return await record_customer_move(id, body.client_ref, "debt:" + body.model_dump_json(), user, build)
+    async def apply(session):
+        options = {"session": session} if session is not None else {}
+        result = await record_customer_move(id, body.client_ref, "debt:" + body.model_dump_json(), user, build, **options)
+        return FiadoCustomer.model_validate(result) if session is not None else result
+
+    return await run_operation(request, user, "fiado_debt", id, body.model_dump(mode="json", exclude={"client_ref"}),
+        apply, legacy=lambda: apply(None))
 
 
 @router.post("/customers/{id}/debts/{move_id}/reverse", response_model=FiadoCustomer)
-async def reverse_debt(id: str, move_id: str, body: ReverseDebtIn, user: dict = Depends(require())):
+async def reverse_debt(id: str, move_id: str, body: ReverseDebtIn, user: dict = Depends(require()), request: Request = None):
     async def build(customer):
         source = next((record["move"] for record in customer.get("fiado_journal", {}).values()
                        if record["move"]["id"] == move_id and record["move"]["method"] == "divida_manual"), None)
@@ -196,5 +209,11 @@ async def reverse_debt(id: str, move_id: str, body: ReverseDebtIn, user: dict = 
         return CustomerMove(customer_id=id, type="estorno", amount=source["amount"], reverses_id=move_id,
                             note=body.reason.strip(), by_name=user["name"]).model_dump(), -source["amount"]
 
-    return await record_customer_move(id, body.client_ref, "reverse:" + move_id + ":" + body.model_dump_json(),
-                                      user, build, reverse_id=move_id)
+    async def apply(session):
+        options = {"session": session} if session is not None else {}
+        result = await record_customer_move(id, body.client_ref, "reverse:" + move_id + ":" + body.model_dump_json(),
+        user, build, reverse_id=move_id, **options)
+        return FiadoCustomer.model_validate(result) if session is not None else result
+
+    return await run_operation(request, user, "fiado_reverse", [id, move_id], body.model_dump(mode="json", exclude={"client_ref"}),
+        apply, legacy=lambda: apply(None))

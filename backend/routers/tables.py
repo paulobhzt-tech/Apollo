@@ -601,15 +601,20 @@ class SelectedItemsIn(BaseModel):
 
 
 @router.post("/tables/{id}/selected-items", response_model=OkOut)
-async def selected_table_items(id: str, body: SelectedItemsIn, user: dict = Depends(require("caixa"))):
+async def selected_table_items(id: str, body: SelectedItemsIn, user: dict = Depends(require("caixa")), request: Request = None):
     if id == body.target_table_id or body.source_order_id == body.target_order_id:
         raise HTTPException(400, "Escolha um atendimento de destino diferente.")
+
+    async def apply(session):
+        await apply_selected_items(id, body, user, session=session)
+        return OkOut(ok=True, message="Itens registrados no destino.")
+
     try:
-        await with_order_transaction(lambda session: apply_selected_items(id, body, user, session=session))
+        return await run_operation(request, user, "table_selected_items", id,
+            body.model_dump(mode="json", exclude={"client_ref"}), apply)
     except DuplicateKeyError as exc:
         # The winning transaction owns this reference. The same request can be retried.
         raise HTTPException(409, "Operação concorrente. Confira o destino antes de tentar novamente.") from exc
-    return OkOut(ok=True, message="Itens registrados no destino.")
 
 
 async def apply_selected_items(id: str, body: SelectedItemsIn, user: dict, *, session):
@@ -772,6 +777,7 @@ async def merge_tables(id: str, body: MergeTablesIn, user: dict = Depends(requir
             session=session)
         if updated_src.modified_count != 1:
             raise HTTPException(409, "Mesa de origem alterada durante a junção")
+        return await get_table(dst["id"], session=session)
 
     return await run_operation(request, user, "table_merge", id, body.model_dump(mode="json"), apply,
         legacy=lambda: with_order_transaction(apply, required=True))

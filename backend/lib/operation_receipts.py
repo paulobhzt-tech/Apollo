@@ -51,7 +51,10 @@ async def run_operation(request: Request | None, user, kind, target, body, apply
     if reference is None:
         return await (legacy() if legacy else with_order_transaction(apply))
     key, identity = await receipt_key(user, reference)
-    fingerprint = digest([kind, target, jsonable_encoder(body)])
+    try:
+        fingerprint = digest([kind, target, jsonable_encoder(body)])
+    except ValueError as error:
+        raise HTTPException(422, "Dados da operação inválidos.") from error
     device = getattr(request.state, "smart_sync_device", None)
 
     def replay(receipt):

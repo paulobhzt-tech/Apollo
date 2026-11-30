@@ -28,7 +28,8 @@ type Device = {id: string; name: string; kind: string; status: string; build?: s
 type Review = {id: string; reference: string; kind: string; reason: string; operator_id: string; device_id: string | null;
   status: string; at: string; events: Event[]};
 type Policy = {enforced: boolean; interval_seconds: number; unstable_seconds: number; disconnected_seconds: number; backlog_threshold: number};
-type PrintAgent = {id: string; name: string; station: string; active: boolean; last_seen?: string; last_outcome?: string; last_outcome_at?: string};
+type PrintAgent = {id: string; name: string; station: string; active: boolean; last_seen?: string; last_outcome?: string; last_outcome_at?: string;
+  runtime?: { protocol_version?: number; powershell_version?: string }};
 type Dashboard = {last_restore?: string;
   receipts: {reference: string; kind: string; actor_id: string; confirmed_at: string}[];
   alerts: {kind: string; source: string; at?: string}[];
@@ -71,7 +72,7 @@ export function RegisterSmartDevice({ device, refresh }: { device?: Device | nul
     setError("");
     try {
       const manifest = await fetch("/build-integrity.json").then(result => result.json()).catch(() => null);
-      await apiPost("/smart-sync/device", { name, kind, build: manifest?.commit, version: manifest?.version ?? desktop()?.version });
+      await apiPost("/smart-sync/device", { name, kind, build: manifest?.commit, version: desktop()?.version ?? manifest?.version });
       refresh();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   }
@@ -160,6 +161,7 @@ export function SmartSyncDashboard() {
           <h3 className="font-medium">Apollo Print Bridge</h3>
           {data.print_agents.map(agent => <p key={agent.id} className="break-words text-sm">
             {agent.name} · {agent.station} · {agent.active ? "Autorizado" : "Revogado"} · Contato {fmtDateTime(agent.last_seen ?? null)}
+            {agent.runtime?.powershell_version && ` · PowerShell ${agent.runtime.powershell_version} informado pelo agente`}
             {agent.last_outcome && ` · ${agent.last_outcome === "spooler_accepted" ? "Aceito pelo spooler; confirme no papel" : "Resultado indeterminado; revisar"} ${fmtDateTime(agent.last_outcome_at ?? null)}`}
           </p>)}
         </section>}

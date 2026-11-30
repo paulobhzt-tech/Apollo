@@ -196,7 +196,7 @@ async def dashboard(response: Response, admin: dict = Depends(require())):
     print_agents = []
     if not admin.get("tenant_id"):
         print_agents = await db.print_agents.find({}, {"_id": 0, "id": 1, "name": 1, "station": 1, "active": 1,
-                                                     "last_seen": 1, "last_outcome": 1, "last_outcome_at": 1}).limit(100).to_list(100)
+                                                     "last_seen": 1, "last_outcome": 1, "last_outcome_at": 1, "runtime": 1}).limit(100).to_list(100)
     restored = await db.settings.find_one({"_id": "smart_sync_last_restore"}, {"at": 1, "operation_epoch": 1})
     receipt_query = {**identity, "epoch": (restored or {}).get("operation_epoch")}
     receipts = await db.operation_receipts.find(receipt_query, {"_id": 0, "reference": 1, "kind": 1,

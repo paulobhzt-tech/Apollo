@@ -175,18 +175,25 @@ async def bills_alerts(_: dict = Depends(require("caixa"))):
                       alert_phone=gen.get("alert_phone", ""))
 
 
-async def _category_name(cid: str, kind: str) -> str:
+async def _category_name(cid: str, kind: str, *, session=None) -> str:
     if not cid:
         return ""
-    c = await db.account_categories.find_one({"id": cid})
+    c = await db.account_categories.find_one({"id": cid}, session=session)
     if not c or c["kind"] != kind:
         raise HTTPException(400, "Categoria inválida para este tipo de conta")
     return c["name"]
 
 
 @router.post("/bills", response_model=list[Bill])
-async def create_bill(body: BillIn, user: dict = Depends(require())):
-    cname = await _category_name(body.category_id, body.kind)
+async def create_bill(body: BillIn, user: dict = Depends(require()), request: Request = None):
+    return await run_operation(request, user, "bill_create", None, body.model_dump(mode="json", exclude={"client_ref"}),
+        lambda session: apply_create_bill(body, user, session=session),
+        legacy=lambda: apply_create_bill(body, user))
+
+
+async def apply_create_bill(body: BillIn, user: dict, *, session=None):
+    options = {"session": session} if session is not None else {}
+    cname = await _category_name(body.category_id, body.kind, **options)
     data = body.model_dump(exclude={"repeat_months", "client_ref"})
     fingerprint = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
     try:
@@ -200,18 +207,19 @@ async def create_bill(body: BillIn, user: dict = Depends(require())):
         if body.client_ref:
             bill_id = str(uuid5(NAMESPACE_URL, f"apollo:bill:{user['id']}:{body.client_ref}:{i}"))
             b["id"] = bill_id
-            existing = await db.bills.find_one({"id": bill_id}, {"_id": 0})
+            existing = await db.bills.find_one({"id": bill_id}, {"_id": 0}, **options)
             if existing is None:
                 try:
-                    await db.bills.update_one({"_id": bill_id}, {"$setOnInsert": {**b, "creation_fingerprint": fingerprint}}, upsert=True)
+                    await db.bills.update_one({"_id": bill_id}, {"$setOnInsert": {**b, "creation_fingerprint": fingerprint}}, upsert=True, **options)
                 except DuplicateKeyError:
-                    pass
-                existing = await db.bills.find_one({"_id": bill_id}, {"_id": 0})
+                    if session is not None:
+                        raise
+                existing = await db.bills.find_one({"_id": bill_id}, {"_id": 0}, **options)
             b = existing
             if not b or b.get("creation_fingerprint") != fingerprint:
                 raise HTTPException(409, "Referência já usada com outros dados. Confira as contas registradas.")
         else:
-            await db.bills.insert_one(dict(b))
+            await db.bills.insert_one(dict(b), **options)
         out.append(b)
     return out
 

@@ -65,7 +65,7 @@ try {
     $secure = ConvertTo-SecureString $config.secret
     $credential = [Net.NetworkCredential]::new('', $secure).Password
     $request = @{ Method='Post'; Headers=@{ Authorization="Bearer $credential" }; TimeoutSec=10; MaximumRedirection=0; UseBasicParsing=$true }
-    $poll = @{ queue = $config.queue } | ConvertTo-Json
+    $poll = @{ queue = $config.queue; protocol_version = 1; powershell_version = $PSVersionTable.PSVersion.ToString() } | ConvertTo-Json
     Write-AgentStatus 'Agente iniciado.'
     Write-Output 'Apollo Print Agent em execução. Ctrl+C encerra.'
     while ($true) {

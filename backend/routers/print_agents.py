@@ -41,6 +41,8 @@ class EnrolledTerminal(TerminalStatus):
 
 class AgentPoll(BaseModel):
     queue: str = Field(min_length=1, max_length=1024)
+    protocol_version: int | None = Field(default=None, ge=1, le=100)
+    powershell_version: str | None = Field(default=None, pattern=r"^[0-9]+(?:\.[0-9]+){1,3}$", max_length=32)
 
 
 class AgentResult(TicketPrintedIn):
@@ -95,7 +97,9 @@ async def revoke_terminal(id: str, user: dict = Depends(require())):
 @router.post("/jobs/next")
 async def next_job(body: AgentPoll, response: Response, terminal: dict = Depends(authenticated_terminal)):
     response.headers["Cache-Control"] = "no-store"
-    seen = await db.print_agents.update_one({"_id": terminal["id"], "active": True}, {"$set": {"last_seen": now()}})
+    runtime = body.model_dump(exclude={"queue"}, exclude_none=True)
+    seen = await db.print_agents.update_one({"_id": terminal["id"], "active": True},
+        {"$set": {"last_seen": now(), "runtime": runtime}})
     if not seen.matched_count:
         raise HTTPException(401, "Terminal revogado.")
     station = terminal["station"]

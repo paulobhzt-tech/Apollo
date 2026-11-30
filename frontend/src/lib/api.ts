@@ -1,3 +1,5 @@
+import { desktop, kv } from "./desktop";
+
 // Typed fetch layer over the FastAPI backend. Base is the relative "/api" prefix so the
 // same code works in dev (Vite proxies /api → :8001) and behind a single origin in prod.
 const BASE = "/api";
@@ -46,9 +48,10 @@ export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>("GET
 const receiptedPosts = [
   /^\/cash\/(open|movement|close)$/,
   /^\/stock\/moves$/,
-  /^\/tables\/[^/]+\/(open|transfer|merge|pay|partial-bill\/pay|items\/[^/]+\/cancel)$/,
+  /^\/customers\/[^/]+\/(receive|debts(?:\/[^/]+\/reverse)?)$/,
+  /^\/tables\/[^/]+\/(open|transfer|merge|selected-items|pay|partial-bill\/pay|items\/[^/]+\/cancel)$/,
   /^\/orders\/[^/]+\/(cancel|items\/[^/]+\/refund)$/,
-  /^\/bills\/[^/]+\/(pay|reopen|cancel)$/,
+  /^\/bills(?:\/[^/]+\/(pay|reopen|cancel))?$/,
 ];
 
 function stableBody(value: unknown): unknown {
@@ -59,21 +62,29 @@ function stableBody(value: unknown): unknown {
   return Object.fromEntries(entries.map(([name, item]) => [name, stableBody(item)]));
 }
 
+function clearOperation(key: string) {
+  if (desktop()) kv.set(key, "");
+  else localStorage.removeItem(key);
+}
+
 async function receiptedPost<T>(path: string, body: JsonBody, signal?: AbortSignal): Promise<T> {
   const context = await request<{
     epoch: string | null; server_id: string; establishment_id: string; operator_id: string;
   }>("GET", "/smart-sync/operations/epoch", undefined, signal);
-  const intent = JSON.stringify([context.server_id, context.establishment_id, context.operator_id, path, stableBody(body)]);
+  const requiresReview = /\/(pay|receive|refund|cancel|reverse)$/.test(path);
+  const identity = [context.server_id, context.establishment_id, context.operator_id, path];
+  // An unsettled financial action also blocks a changed payment amount for the same target.
+  const intent = JSON.stringify(requiresReview ? identity : [...identity, stableBody(body)]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(intent));
   const key = "apollo-operation:" + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const execute = async () => {
-    const pending = localStorage.getItem(key);
+    const pending = kv.get(key) || null;
     const reference = pending ?? (context.epoch ? context.epoch + "_" : "") + crypto.randomUUID();
     if (pending) {
       const receipt = await request<{ state: "confirmed" | "absent" }>(
         "POST", "/smart-sync/operations/lookup", { reference }, signal,
       );
-      if (receipt.state === "absent" && /\/(pay|refund|cancel)$/.test(path)) {
+      if (receipt.state === "absent" && requiresReview) {
         await request("POST", "/smart-sync/reviews", {
           reference, kind: "operation", reason: "unknown",
         }, signal);
@@ -81,16 +92,17 @@ async function receiptedPost<T>(path: string, body: JsonBody, signal?: AbortSign
       }
     } else {
       // Persist before transmission so a reload can recover a lost confirmation.
-      localStorage.setItem(key, reference);
+      kv.set(key, reference);
+      if (kv.get(key) !== reference) throw new ApiError(409, { detail: "Não foi possível preservar a referência no dispositivo." });
     }
     try {
       const result = await request<T>("POST", path, body, signal, reference);
-      localStorage.removeItem(key);
+      clearOperation(key);
       return result;
     } catch (error) {
       if (!pending && error instanceof ApiError && error.status >= 400 && error.status < 500
           && ![408, 429].includes(error.status)) {
-        localStorage.removeItem(key);
+        clearOperation(key);
       }
       throw error;
     }

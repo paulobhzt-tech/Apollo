@@ -1,6 +1,7 @@
 """Use the disposable HTTPS replica created by test-full-disposable.sh."""
 import asyncio
 import os
+import ssl
 from uuid import uuid4
 
 import httpx
@@ -19,7 +20,7 @@ async def test_receipt_survives_a_later_cash_shift_and_rejects_changed_payload()
     operator = database.employees.find_one({"id": "p40caixa1"}, {"_id": 0})
     identifier = "cash-receipts-" + uuid4().hex
     database.employees.insert_one({**operator, "id": identifier, "username": identifier})
-    async with httpx.AsyncClient(base_url=BASE, verify=os.environ["APOLLO_TEST_CA_PATH"],
+    async with httpx.AsyncClient(base_url=BASE, verify=ssl.create_default_context(cafile=os.environ["APOLLO_TEST_CA_PATH"]),
                                  headers={"Origin": BASE}) as client:
         login = await client.post("/api/auth/login", json={
             "username": identifier, "password": "P40-Fictitious-Password!"})
