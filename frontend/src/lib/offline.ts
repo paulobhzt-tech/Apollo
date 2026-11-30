@@ -16,7 +16,7 @@ export type { QueueContext } from "./queue-context";
 let restrictOfflineSales = false;
 let activeContext: QueueContext | null = null;
 let { KEY, REJ_KEY, ARCHIVE_KEY, LOG_KEY, MENU_KEY } = queueKeys(null);
-export interface QueuedSale { confirmation_unknown?: boolean; payload: QuickSaleIn; total: number; queued_at: string; attempts?: number; last_attempt_at?: string; last_error?: string; next_retry_at?: string }
+export interface QueuedSale { review_only?: boolean; confirmation_unknown?: boolean; payload: QuickSaleIn; total: number; queued_at: string; attempts?: number; last_attempt_at?: string; last_error?: string; next_retry_at?: string }
 export interface RejectedSale extends QueuedSale { error: string; rejected_at: string }
 /** Bind only after an authenticated server response; never restore authorization from disk. */
 export function setQueueContext(context: QueueContext | null, onlineRequired = false) {
@@ -167,17 +167,27 @@ export function enqueue(sale: QueuedSale, submittedOnline = false) {
   if (kv.get(KEY) !== next) throw new Error("Não foi possível salvar a venda neste dispositivo");
   emit();
 }
-export function confirmDirectSale(payload: QuickSaleIn) {
-  if (!payload.sync_context) return;
+function removeDirectSale(payload: QuickSaleIn): { log: string; pending: number } | null {
+  if (!payload.sync_context) return null;
   const { KEY: originalKey, LOG_KEY: originalLog } = queueKeys(payload.sync_context);
   const rows = readSales<QueuedSale>(originalKey, true);
   const confirmed = rows.find(row => row.payload.client_ref === payload.client_ref && sameQueuedRequest(row.payload, payload));
-  if (!confirmed) return;
+  if (!confirmed) return null;
   const next = JSON.stringify(rows.filter(row => row !== confirmed));
   kv.set(originalKey, next);
   if (kv.get(originalKey) !== next) throw new Error("O recibo foi confirmado. Confira o registro na fila local.");
-  kv.set(originalLog, JSON.stringify({ at: new Date().toISOString(), synced: 1, failed: 0, pending: rows.length - 1 }));
+  return { log: originalLog, pending: rows.length - 1 };
+}
+
+export function confirmDirectSale(payload: QuickSaleIn) {
+  const result = removeDirectSale(payload);
+  if (!result) return;
+  kv.set(result.log, JSON.stringify({ at: new Date().toISOString(), synced: 1, failed: 0, pending: result.pending }));
   emit();
+}
+
+export function discardUncommittedDirectSale(payload: QuickSaleIn) {
+  if (removeDirectSale(payload)) emit();
 }
 
 export function cacheMenu(products: Product[]) {
@@ -241,7 +251,7 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
           if (confirmed) { synced++; continue; }
           if (!sameContext(activeContext, context)) { remaining.push(...snapshot.slice(index)); break; }
         }
-        if (requiresPaymentReview(s.payload)) {
+        if (s.review_only || requiresPaymentReview(s.payload)) {
           failed++;
           rejected.push({ ...s, error: "Confira o recebimento e a referência no servidor antes de lançar outro pagamento.", rejected_at: new Date().toISOString() });
           continue;

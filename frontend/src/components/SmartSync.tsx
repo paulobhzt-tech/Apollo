@@ -11,7 +11,7 @@ import { withRequestTimeout } from "@/lib/request-timeout";
 const labels: Record<string, string> = {
   pending: "Aguardando autorização", authorized: "Autorizado", revoked: "Dispositivo bloqueado",
   online: "Online", unstable: "Conexão instável", offline: "Offline", unknown: "Desconhecido", blocked: "Bloqueado",
-  open: "Aguardando conciliação", reviewed: "Revisada", retain: "Preservada",
+  open: "Aguardando conciliação", reviewed: "Revisada", retain: "Preservada", confirmed: "Recibo conferido",
 };
 const backupLabels: Record<string, string> = {
   unconfigured: "Sem destino configurado", waiting: "Aguardando primeira cópia", running: "Em execução",
@@ -173,6 +173,9 @@ export function SmartSyncDashboard() {
             <p>Motivo: {entry.reason} · Operador: {entry.operator_id} · {fmtDateTime(entry.at)}</p>
             {entry.status === "open" && <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void update(`/smart-sync/reviews/${entry.id}`, { decision: "retain" })}>Manter pendente</Button>
+              {(entry.kind === "operation" || entry.kind === "sale") &&
+                <Button size="sm" variant="outline" disabled={busy} onClick={() =>
+                  void update(`/smart-sync/reviews/${entry.id}`, { decision: "confirmed" })}>Conferir recibo</Button>}
               <Button size="sm" variant="outline" disabled={busy} onClick={() => {
                 if (window.confirm("Registrar revisão? A fila de origem e o financeiro serão preservados."))
                   void update(`/smart-sync/reviews/${entry.id}`, { decision: "reviewed" });

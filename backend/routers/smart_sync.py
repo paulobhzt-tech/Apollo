@@ -10,7 +10,7 @@ from pymongo.errors import DuplicateKeyError
 
 from lib.auth import current_user, require, require_recent_admin, session_identity
 from lib.db import db
-from lib.operation_receipts import operation_state
+from lib.operation_receipts import operation_state, with_order_transaction
 from lib.smart_devices import COOKIE, device_key, scope
 from lib.sync_identity import sync_context
 from routers.access_recovery import digest, throttle
@@ -164,18 +164,57 @@ async def request_review(body: ReviewIn, request: Request, user: dict = Depends(
 
 
 class Resolution(BaseModel):
-    decision: Literal["reviewed", "retain"]
+    decision: Literal["reviewed", "retain", "confirmed"]
+
+
+async def verify_review_receipt(row, identity, session):
+    actor_id, reference = row["operator_id"], row["reference"]
+    if row["kind"] == "operation":
+        marker = await db.settings.find_one(
+            {"_id": "smart_sync_last_restore"}, {"operation_epoch": 1, "operation_ready": 1}, session=session)
+        result = None
+        if not marker or (marker.get("operation_ready") is not False and marker.get("operation_epoch")):
+            result = await db.operation_receipts.find_one({
+                **identity, "actor_id": actor_id, "reference": reference,
+                "epoch": (marker or {}).get("operation_epoch"),
+            }, {"kind": 1, "confirmed_at": 1}, session=session)
+        if result:
+            return {"kind": result["kind"], "at": result["confirmed_at"]}
+    elif row["kind"] == "sale":
+        result = await db.orders.find_one({
+            "client_ref": reference, "waiter_id": actor_id, "status": "pago",
+            "stock_completion": "complete", "request_fingerprint": {"$type": "string"},
+        }, {"paid_at": 1}, session=session)
+        if result:
+            return {"kind": "sale", "at": result["paid_at"]}
+    raise HTTPException(409, "Nenhum recibo compatível foi confirmado. Preserve a solicitação para revisão.")
 
 
 @router.put("/reviews/{identifier}")
 async def resolve_review(identifier: str, body: Resolution, admin: dict = Depends(require_recent_admin)):
     identity = scope(await sync_context(admin))
-    result = await db.smart_sync_reviews.update_one(
-        {**identity, "_id": identifier, "status": "open"},
-        {"$set": {"status": body.decision}, "$push": {"events": event(body.decision, admin["id"])}})
-    if not result.modified_count:
-        raise HTTPException(409, "Conciliação indisponível ou já analisada.")
-    return {"status": body.decision}
+    query = {**identity, "_id": identifier, "status": "open"}
+
+    async def apply(session):
+        options = {"session": session} if session is not None else {}
+        audit = event(body.decision, admin["id"])
+        fields = {"status": body.decision}
+        if body.decision == "confirmed":
+            row = await db.smart_sync_reviews.find_one(query, **options)
+            if not row:
+                raise HTTPException(409, "Conciliação indisponível ou já analisada.")
+            # The transaction links the review to a known confirmation. It never
+            # issues a replacement charge or alters the original payment.
+            fields["verified_receipt"] = await verify_review_receipt(row, identity, session)
+        result = await db.smart_sync_reviews.update_one(
+            query, {"$set": fields, "$push": {"events": audit}}, **options)
+        if not result.modified_count:
+            raise HTTPException(409, "Conciliação indisponível ou já analisada.")
+        return {"status": body.decision}
+
+    if body.decision == "confirmed":
+        return await with_order_transaction(apply, required=True)
+    return await apply(None)
 
 
 @router.get("/dashboard")

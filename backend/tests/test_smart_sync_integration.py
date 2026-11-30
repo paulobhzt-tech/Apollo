@@ -79,6 +79,23 @@ async def test_device_enforcement_receipt_isolation_and_review(monkeypatch):
         assert view["reviews"][0]["status"] == "reviewed"
         assert "proof_hash" not in str(view) and proof not in str(view)
 
+        reference = "test-receipt-reconciliation"
+        operation_review = (await clerk.post(f"{route}/reviews", json={
+            "reference": reference, "kind": "operation", "reason": "unknown",
+        })).json()
+        resolve = f"{route}/reviews/{operation_review['id']}"
+        assert (await supervisor.put(resolve, json={"decision": "confirmed"})).status_code == 409
+        assert (await foreign.put(resolve, json={"decision": "confirmed"})).status_code == 409
+        await db.operation_receipts.insert_one({
+            "server_id": body["sync_context"]["server_id"], "establishment_id": tenant,
+            "actor_id": worker, "reference": reference, "kind": "cash_movement", "confirmed_at": stamp, "epoch": None,
+        })
+        assert (await supervisor.put(resolve, json={"decision": "confirmed"})).json() == {"status": "confirmed"}
+        assert (await supervisor.put(resolve, json={"decision": "confirmed"})).status_code == 409
+        logged = await db.smart_sync_reviews.find_one({"_id": operation_review["id"]})
+        assert logged["verified_receipt"]["kind"] == "cash_movement"
+        assert logged["events"][-1]["actor_id"] == admin
+
         admin_device = await enrolment.post(f"{route}/device", json={"name": "Admin fictício", "kind": "pwa"})
         admin_id = admin_device.json()["id"]
         assert (await supervisor.put(f"{route}/devices/{admin_id}", json={"status": "authorized"})).status_code == 200
@@ -93,5 +110,6 @@ async def test_device_enforcement_receipt_isolation_and_review(monkeypatch):
     await db.smart_sync_devices.delete_many({"establishment_id": tenant})
     await db.smart_sync_policy.delete_many({"establishment_id": tenant})
     await db.smart_sync_reviews.delete_many({"establishment_id": tenant})
+    await db.operation_receipts.delete_many({"establishment_id": tenant})
     await db.orders.delete_one({"id": "smart-paid-order"})
     await db.employees.delete_many({"id": {"$in": [admin, worker, outsider]}})

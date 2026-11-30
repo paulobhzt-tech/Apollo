@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { brl, errMsg, uid } from "@/lib/format";
-import { cacheMenu, cachedMenu, confirmDirectSale, enqueue, newClientRef, requiresPaymentReview, useOffline } from "@/lib/offline";
+import { cacheMenu, cachedMenu, confirmDirectSale, discardUncommittedDirectSale, enqueue, newClientRef, requiresPaymentReview, useOffline } from "@/lib/offline";
 import { useMe } from "@/lib/auth";
 import { useOperatorDraft } from "@/lib/operator-draft";
 import { queryClient } from "@/lib/queryClient";
@@ -59,8 +59,8 @@ export default function Pdv() {
 
   const sale = useMutation({
     mutationFn: async (p: QuickSaleIn) => {
-      if (p.sync_context && !me?.work_access && !requiresPaymentReview(p)) {
-        enqueue({ payload: p, total: subtotal, queued_at: new Date().toISOString(),
+      if (p.sync_context) {
+        enqueue({ payload: p, total: subtotal, review_only: !!me?.work_access, queued_at: new Date().toISOString(),
           next_retry_at: new Date(Date.now() + 60000).toISOString() }, true);
       }
       return apiPost<SaleResult>("/pdv/sale", p);
@@ -79,7 +79,7 @@ export default function Pdv() {
     onError: (e, p) => {
       if (!(e instanceof ApiError)) {
         try {
-          enqueue({ payload: p, total: subtotal, queued_at: new Date().toISOString() }, true);
+          enqueue({ payload: p, total: subtotal, review_only: !!me?.work_access, queued_at: new Date().toISOString() }, true);
           toast.warning(requiresPaymentReview(p)
             ? "Resposta indisponível. Confira o recebimento e a referência na fila antes de lançar outro pagamento."
             : "Sem conexão: venda salva no modo contingência e será sincronizada");
@@ -87,7 +87,16 @@ export default function Pdv() {
         } catch {
           toast.error("Falha ao salvar a venda offline. NÃO finalize novamente sem conferir a venda; mantenha o carrinho aberto.");
         }
-      } else toast.error(errMsg(e));
+      } else {
+        if (e.status === 400) {
+          try {
+            discardUncommittedDirectSale(p);
+          } catch {
+            toast.warning("Confira a referência na fila local.");
+          }
+        }
+        toast.error(errMsg(e));
+      }
     },
   });
 
