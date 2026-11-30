@@ -1,0 +1,808 @@
+{
+  "commit": "a051ee41f49d1f330c9a03f1728c8290bede59b0",
+  "scope": "Three short rounds in isolated Codex Cloud, not the original endurance test",
+  "rounds": [
+    {
+      "round": 1,
+      "http": [
+        {
+          "sessions": 10,
+          "duration_seconds": 30,
+          "requests": 2400,
+          "throughput_rps": 79.70718836891743,
+          "p50_seconds": 0.022145819999991545,
+          "p99_seconds": 0.09387448699999368,
+          "p95_seconds": 0.04843587500005242,
+          "max_seconds": 0.14005986699999085,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        },
+        {
+          "sessions": 30,
+          "duration_seconds": 30,
+          "requests": 4980,
+          "throughput_rps": 165.0064439926808,
+          "p50_seconds": 0.07926216900000327,
+          "p99_seconds": 0.2073100869999962,
+          "p95_seconds": 0.16437938100000338,
+          "max_seconds": 0.24710258800007523,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        },
+        {
+          "sessions": 50,
+          "duration_seconds": 30,
+          "requests": 5871,
+          "throughput_rps": 194.9407676038766,
+          "p50_seconds": 0.15669279700000516,
+          "p99_seconds": 0.3443003149999413,
+          "p95_seconds": 0.26741055100001176,
+          "max_seconds": 0.46405990000005204,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        }
+      ],
+      "sales": {
+        "financial_p95_seconds": 1.1493326840000009,
+        "financial_p50_seconds": 0.9120884810000689,
+        "financial_p99_seconds": 1.154125927999985,
+        "replays": 25,
+        "financial_http_errors": 0,
+        "concurrent_requests": 50,
+        "unique_sales": 25,
+        "stock_before": 100.0,
+        "stock_after": 75.0,
+        "cash_expected": 125,
+        "cash_difference": 0.0
+      },
+      "cash": {
+        "requests": 50,
+        "distinct_cash_receipts": 25,
+        "cash_differences": [
+          0,
+          0
+        ],
+        "p50_ms": 638,
+        "p95_ms": 793,
+        "p99_ms": 799
+      },
+      "server_5xx": 0,
+      "logged_requests": 13513
+    },
+    {
+      "round": 2,
+      "http": [
+        {
+          "sessions": 10,
+          "duration_seconds": 30,
+          "requests": 2412,
+          "throughput_rps": 80.07397610778405,
+          "p50_seconds": 0.02232794000008198,
+          "p99_seconds": 0.10034573900009036,
+          "p95_seconds": 0.04742809800006853,
+          "max_seconds": 0.12359017799997218,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        },
+        {
+          "sessions": 30,
+          "duration_seconds": 30,
+          "requests": 4966,
+          "throughput_rps": 164.3360687656611,
+          "p50_seconds": 0.08069609799997579,
+          "p99_seconds": 0.23597929599998224,
+          "p95_seconds": 0.16628366299994468,
+          "max_seconds": 0.2697411929999589,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        },
+        {
+          "sessions": 50,
+          "duration_seconds": 30,
+          "requests": 5846,
+          "throughput_rps": 193.4087719737968,
+          "p50_seconds": 0.1564674339999783,
+          "p99_seconds": 0.3216296709999824,
+          "p95_seconds": 0.2728769260000945,
+          "max_seconds": 0.40250089000005573,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        }
+      ],
+      "sales": {
+        "financial_p95_seconds": 1.1766423110000233,
+        "financial_p50_seconds": 0.8255298169999605,
+        "financial_p99_seconds": 1.199639478999984,
+        "replays": 25,
+        "financial_http_errors": 0,
+        "concurrent_requests": 50,
+        "unique_sales": 25,
+        "stock_before": 100.0,
+        "stock_after": 75.0,
+        "cash_expected": 125,
+        "cash_difference": 0.0
+      },
+      "cash": {
+        "requests": 50,
+        "distinct_cash_receipts": 25,
+        "cash_differences": [
+          0,
+          0
+        ],
+        "p50_ms": 745,
+        "p95_ms": 917,
+        "p99_ms": 919
+      },
+      "server_5xx": 0,
+      "logged_requests": 13486
+    },
+    {
+      "round": 3,
+      "http": [
+        {
+          "sessions": 10,
+          "duration_seconds": 30,
+          "requests": 2348,
+          "throughput_rps": 78.00734342001206,
+          "p50_seconds": 0.024703944999941996,
+          "p99_seconds": 0.09277342999996563,
+          "p95_seconds": 0.053701563999993596,
+          "max_seconds": 0.16357486399999743,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        },
+        {
+          "sessions": 30,
+          "duration_seconds": 30,
+          "requests": 4862,
+          "throughput_rps": 161.38790158618403,
+          "p50_seconds": 0.08186220499999308,
+          "p99_seconds": 0.22170641899992916,
+          "p95_seconds": 0.17600526100000025,
+          "max_seconds": 0.2982773479999423,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        },
+        {
+          "sessions": 50,
+          "duration_seconds": 30,
+          "requests": 5658,
+          "throughput_rps": 187.6407074299217,
+          "p50_seconds": 0.16519477700001062,
+          "p99_seconds": 0.3604907250000906,
+          "p95_seconds": 0.28703342399990106,
+          "max_seconds": 0.40943377799999325,
+          "errors": [],
+          "error_rate": 0.0,
+          "disconnects": 0
+        }
+      ],
+      "sales": {
+        "financial_p95_seconds": 1.486922687999936,
+        "financial_p50_seconds": 1.3139809989999094,
+        "financial_p99_seconds": 1.5353052780000098,
+        "replays": 25,
+        "financial_http_errors": 0,
+        "concurrent_requests": 50,
+        "unique_sales": 25,
+        "stock_before": 100.0,
+        "stock_after": 75.0,
+        "cash_expected": 125,
+        "cash_difference": 0.0
+      },
+      "cash": {
+        "requests": 50,
+        "distinct_cash_receipts": 25,
+        "cash_differences": [
+          0,
+          0
+        ],
+        "p50_ms": 721,
+        "p95_ms": 881,
+        "p99_ms": 883
+      },
+      "server_5xx": 0,
+      "logged_requests": 13130
+    }
+  ],
+  "resources": [
+    {
+      "utc": "2026-11-30T17:11:49Z",
+      "disk_available_kib": 2051748,
+      "host_memory_available_kib": 9311976,
+      "mongo_cpu_pct": 105.08,
+      "mongo_memory": "1.099GiB",
+      "mongo_block_io": "1.08MB / 5.36GB",
+      "mongo_db_kib": 307920,
+      "mongo": {
+        "connections": 8,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 0
+      }
+    },
+    {
+      "utc": "2026-11-30T17:12:01Z",
+      "disk_available_kib": 2049344,
+      "host_memory_available_kib": 9180032,
+      "mongo_cpu_pct": 37.76,
+      "mongo_memory": "1.19GiB",
+      "mongo_block_io": "1.09MB / 5.37GB",
+      "mongo_db_kib": 308952,
+      "mongo": {
+        "connections": 9,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 2
+      },
+      "backend": {
+        "cpu_pct": 59.5,
+        "rss_kib": 96892,
+        "uptime_s": 3
+      }
+    },
+    {
+      "utc": "2026-11-30T17:12:13Z",
+      "disk_available_kib": 2045168,
+      "host_memory_available_kib": 9164588,
+      "mongo_cpu_pct": 79.0,
+      "mongo_memory": "1.17GiB",
+      "mongo_block_io": "1.09MB / 5.38GB",
+      "mongo_db_kib": 313280,
+      "mongo": {
+        "connections": 5,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 3
+      },
+      "backend": {
+        "cpu_pct": 58.3,
+        "rss_kib": 11068,
+        "uptime_s": 0
+      }
+    },
+    {
+      "utc": "2026-11-30T17:12:26Z",
+      "disk_available_kib": 2044312,
+      "host_memory_available_kib": 9125892,
+      "mongo_cpu_pct": 201.79,
+      "mongo_memory": "1.443GiB",
+      "mongo_block_io": "1.09MB / 5.39GB",
+      "mongo_db_kib": 313356,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 81.9,
+        "rss_kib": 89936,
+        "uptime_s": 13
+      }
+    },
+    {
+      "utc": "2026-11-30T17:12:39Z",
+      "disk_available_kib": 2044348,
+      "host_memory_available_kib": 9066480,
+      "mongo_cpu_pct": 73.53,
+      "mongo_memory": "1.438GiB",
+      "mongo_block_io": "1.09MB / 5.39GB",
+      "mongo_db_kib": 313376,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 75.5,
+        "rss_kib": 99056,
+        "uptime_s": 25
+      }
+    },
+    {
+      "utc": "2026-11-30T17:12:51Z",
+      "disk_available_kib": 2044264,
+      "host_memory_available_kib": 9128424,
+      "mongo_cpu_pct": 57.75,
+      "mongo_memory": "1.439GiB",
+      "mongo_block_io": "1.09MB / 5.39GB",
+      "mongo_db_kib": 313388,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 62.7,
+        "rss_kib": 99160,
+        "uptime_s": 38
+      }
+    },
+    {
+      "utc": "2026-11-30T17:13:04Z",
+      "disk_available_kib": 2044184,
+      "host_memory_available_kib": 9125500,
+      "mongo_cpu_pct": 64.47,
+      "mongo_memory": "1.44GiB",
+      "mongo_block_io": "1.09MB / 5.39GB",
+      "mongo_db_kib": 313396,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 57.7,
+        "rss_kib": 100008,
+        "uptime_s": 51
+      }
+    },
+    {
+      "utc": "2026-11-30T17:13:17Z",
+      "disk_available_kib": 2041644,
+      "host_memory_available_kib": 9063800,
+      "mongo_cpu_pct": 151.34,
+      "mongo_memory": "1.449GiB",
+      "mongo_block_io": "1.09MB / 5.39GB",
+      "mongo_db_kib": 315764,
+      "mongo": {
+        "connections": 24,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 61.4,
+        "rss_kib": 100024,
+        "uptime_s": 63
+      }
+    },
+    {
+      "utc": "2026-11-30T17:13:30Z",
+      "disk_available_kib": 2041496,
+      "host_memory_available_kib": 9111324,
+      "mongo_cpu_pct": 140.35,
+      "mongo_memory": "1.448GiB",
+      "mongo_block_io": "1.09MB / 5.39GB",
+      "mongo_db_kib": 315776,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 63.4,
+        "rss_kib": 97856,
+        "uptime_s": 76
+      }
+    },
+    {
+      "utc": "2026-11-30T17:13:42Z",
+      "disk_available_kib": 2041312,
+      "host_memory_available_kib": 9056724,
+      "mongo_cpu_pct": 164.49,
+      "mongo_memory": "1.453GiB",
+      "mongo_block_io": "1.09MB / 5.92GB",
+      "mongo_db_kib": 315788,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 66.2,
+        "rss_kib": 98920,
+        "uptime_s": 89
+      }
+    },
+    {
+      "utc": "2026-11-30T17:13:55Z",
+      "disk_available_kib": 2041136,
+      "host_memory_available_kib": 9102144,
+      "mongo_cpu_pct": 174.94,
+      "mongo_memory": "1.451GiB",
+      "mongo_block_io": "1.09MB / 5.92GB",
+      "mongo_db_kib": 315796,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      },
+      "backend": {
+        "cpu_pct": 68.6,
+        "rss_kib": 98920,
+        "uptime_s": 102
+      }
+    },
+    {
+      "utc": "2026-11-30T17:14:08Z",
+      "disk_available_kib": 2040732,
+      "host_memory_available_kib": 9213996,
+      "mongo_cpu_pct": 78.47,
+      "mongo_memory": "1.37GiB",
+      "mongo_block_io": "4.35MB / 5.93GB",
+      "mongo_db_kib": 316292,
+      "mongo": {
+        "connections": 7,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 6
+      }
+    },
+    {
+      "utc": "2026-11-30T17:14:21Z",
+      "disk_available_kib": 2038808,
+      "host_memory_available_kib": 9135732,
+      "mongo_cpu_pct": 118.54,
+      "mongo_memory": "1.438GiB",
+      "mongo_block_io": "4.35MB / 5.93GB",
+      "mongo_db_kib": 317740,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 87.9,
+        "rss_kib": 86568,
+        "uptime_s": 12
+      }
+    },
+    {
+      "utc": "2026-11-30T17:14:33Z",
+      "disk_available_kib": 2038764,
+      "host_memory_available_kib": 9111688,
+      "mongo_cpu_pct": 71.77,
+      "mongo_memory": "1.448GiB",
+      "mongo_block_io": "4.35MB / 5.94GB",
+      "mongo_db_kib": 317756,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 84.2,
+        "rss_kib": 97628,
+        "uptime_s": 24
+      }
+    },
+    {
+      "utc": "2026-11-30T17:14:46Z",
+      "disk_available_kib": 2038676,
+      "host_memory_available_kib": 9101496,
+      "mongo_cpu_pct": 76.3,
+      "mongo_memory": "1.449GiB",
+      "mongo_block_io": "4.35MB / 5.94GB",
+      "mongo_db_kib": 317768,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 69.0,
+        "rss_kib": 97688,
+        "uptime_s": 37
+      }
+    },
+    {
+      "utc": "2026-11-30T17:14:58Z",
+      "disk_available_kib": 2038596,
+      "host_memory_available_kib": 9106828,
+      "mongo_cpu_pct": 85.29,
+      "mongo_memory": "1.451GiB",
+      "mongo_block_io": "4.35MB / 5.94GB",
+      "mongo_db_kib": 317776,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 61.3,
+        "rss_kib": 97724,
+        "uptime_s": 49
+      }
+    },
+    {
+      "utc": "2026-11-30T17:15:10Z",
+      "disk_available_kib": 2038452,
+      "host_memory_available_kib": 9032380,
+      "mongo_cpu_pct": 148.46,
+      "mongo_memory": "1.405GiB",
+      "mongo_block_io": "4.35MB / 5.94GB",
+      "mongo_db_kib": 318732,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 63.0,
+        "rss_kib": 101856,
+        "uptime_s": 62
+      }
+    },
+    {
+      "utc": "2026-11-30T17:15:23Z",
+      "disk_available_kib": 2037356,
+      "host_memory_available_kib": 9072132,
+      "mongo_cpu_pct": 149.63,
+      "mongo_memory": "1.38GiB",
+      "mongo_block_io": "4.35MB / 5.94GB",
+      "mongo_db_kib": 318740,
+      "mongo": {
+        "connections": 24,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 65.3,
+        "rss_kib": 101856,
+        "uptime_s": 74
+      }
+    },
+    {
+      "utc": "2026-11-30T17:15:36Z",
+      "disk_available_kib": 2037196,
+      "host_memory_available_kib": 9087444,
+      "mongo_cpu_pct": 170.14,
+      "mongo_memory": "1.384GiB",
+      "mongo_block_io": "4.35MB / 5.94GB",
+      "mongo_db_kib": 318752,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 67.4,
+        "rss_kib": 102780,
+        "uptime_s": 88
+      }
+    },
+    {
+      "utc": "2026-11-30T17:15:49Z",
+      "disk_available_kib": 2037024,
+      "host_memory_available_kib": 9027200,
+      "mongo_cpu_pct": 152.77,
+      "mongo_memory": "1.387GiB",
+      "mongo_block_io": "4.35MB / 5.94GB",
+      "mongo_db_kib": 318760,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 69.7,
+        "rss_kib": 102860,
+        "uptime_s": 101
+      }
+    },
+    {
+      "utc": "2026-11-30T17:16:02Z",
+      "disk_available_kib": 2036840,
+      "host_memory_available_kib": 9093144,
+      "mongo_cpu_pct": 125.37,
+      "mongo_memory": "1.393GiB",
+      "mongo_block_io": "4.62MB / 5.94GB",
+      "mongo_db_kib": 318788,
+      "mongo": {
+        "connections": 22,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 11
+      },
+      "backend": {
+        "cpu_pct": 70.7,
+        "rss_kib": 112592,
+        "uptime_s": 113
+      }
+    },
+    {
+      "utc": "2026-11-30T17:16:14Z",
+      "disk_available_kib": 2034756,
+      "host_memory_available_kib": 9097732,
+      "mongo_cpu_pct": 112.37,
+      "mongo_memory": "1.359GiB",
+      "mongo_block_io": "5.13MB / 5.95GB",
+      "mongo_db_kib": 320600,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 81.4,
+        "rss_kib": 83560,
+        "uptime_s": 9
+      }
+    },
+    {
+      "utc": "2026-11-30T17:16:27Z",
+      "disk_available_kib": 2034728,
+      "host_memory_available_kib": 9096092,
+      "mongo_cpu_pct": 116.75,
+      "mongo_memory": "1.376GiB",
+      "mongo_block_io": "5.13MB / 5.95GB",
+      "mongo_db_kib": 320616,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 86.9,
+        "rss_kib": 97676,
+        "uptime_s": 21
+      }
+    },
+    {
+      "utc": "2026-11-30T17:16:39Z",
+      "disk_available_kib": 2034640,
+      "host_memory_available_kib": 9096852,
+      "mongo_cpu_pct": 72.38,
+      "mongo_memory": "1.374GiB",
+      "mongo_block_io": "5.13MB / 5.95GB",
+      "mongo_db_kib": 320628,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 69.8,
+        "rss_kib": 97756,
+        "uptime_s": 34
+      }
+    },
+    {
+      "utc": "2026-11-30T17:16:52Z",
+      "disk_available_kib": 2034556,
+      "host_memory_available_kib": 9063564,
+      "mongo_cpu_pct": 73.59,
+      "mongo_memory": "1.374GiB",
+      "mongo_block_io": "5.14MB / 5.95GB",
+      "mongo_db_kib": 320640,
+      "mongo": {
+        "connections": 20,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 61.6,
+        "rss_kib": 97764,
+        "uptime_s": 46
+      }
+    },
+    {
+      "utc": "2026-11-30T17:17:04Z",
+      "disk_available_kib": 2034424,
+      "host_memory_available_kib": 9086800,
+      "mongo_cpu_pct": 139.67,
+      "mongo_memory": "1.283GiB",
+      "mongo_block_io": "5.14MB / 5.95GB",
+      "mongo_db_kib": 320648,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 62.5,
+        "rss_kib": 101964,
+        "uptime_s": 59
+      }
+    },
+    {
+      "utc": "2026-11-30T17:17:17Z",
+      "disk_available_kib": 2033464,
+      "host_memory_available_kib": 9081980,
+      "mongo_cpu_pct": 146.08,
+      "mongo_memory": "1.284GiB",
+      "mongo_block_io": "5.16MB / 5.96GB",
+      "mongo_db_kib": 321464,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 64.8,
+        "rss_kib": 101964,
+        "uptime_s": 72
+      }
+    },
+    {
+      "utc": "2026-11-30T17:17:30Z",
+      "disk_available_kib": 2033288,
+      "host_memory_available_kib": 9096888,
+      "mongo_cpu_pct": 175.65,
+      "mongo_memory": "1.281GiB",
+      "mongo_block_io": "5.16MB / 5.96GB",
+      "mongo_db_kib": 321500,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 67.3,
+        "rss_kib": 102788,
+        "uptime_s": 85
+      }
+    },
+    {
+      "utc": "2026-11-30T17:17:43Z",
+      "disk_available_kib": 2033112,
+      "host_memory_available_kib": 9006952,
+      "mongo_cpu_pct": 150.94,
+      "mongo_memory": "1.283GiB",
+      "mongo_block_io": "5.16MB / 5.96GB",
+      "mongo_db_kib": 321512,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 69.8,
+        "rss_kib": 102896,
+        "uptime_s": 98
+      }
+    },
+    {
+      "utc": "2026-11-30T17:17:57Z",
+      "disk_available_kib": 2032940,
+      "host_memory_available_kib": 9032940,
+      "mongo_cpu_pct": 159.37,
+      "mongo_memory": "1.274GiB",
+      "mongo_block_io": "5.16MB / 5.96GB",
+      "mongo_db_kib": 321520,
+      "mongo": {
+        "connections": 25,
+        "queuedReads": 0,
+        "queuedWrites": 0,
+        "writeConflicts": 15
+      },
+      "backend": {
+        "cpu_pct": 71.4,
+        "rss_kib": 111368,
+        "uptime_s": 111
+      }
+    }
+  ]
+}
