@@ -100,7 +100,7 @@ function SyncStatus() {
           apiReady && tables.isSuccess ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground",
         )}>
         <RefreshCw className={cn("size-4", sending && "motion-safe:animate-spin")} aria-hidden="true" />
-        SYNC <span className="sr-only">· {state}</span>
+        <span className="whitespace-normal text-left">Sync · {state}</span>
         {pending > 0 && <span aria-label={`${pending} registros pendentes`}>{pending}</span>}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -135,7 +135,7 @@ function SyncStatus() {
             status: smart.contact.data?.device_status !== "unregistered" ? smart.contact.data?.device_status ?? smart.device.data.device.status : smart.device.data.device.status,
           }} refresh={() => void smart.device.refetch()} />}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" disabled={running || offline || blocked || !context || problem === "auth"}
+            <Button type="button" disabled={sending || offline || blocked || !context || problem === "auth"}
               onClick={() => void synchronize()}>Sincronizar agora</Button>
             <Link className="text-sm text-primary underline" to="/mesas-offline" onClick={() => setOpen(false)}>Mesas offline</Link>
           </div>

@@ -23,6 +23,7 @@ jobs:
       APOLLO_CASH_MODE: operator
       APOLLO_LOAD_PORT: '18001'
       APOLLO_LOAD_DURABILITY_SECONDS: '3600'
+      APOLLO_LOAD_MAX_SESSIONS: ${{ github.ref_name == 'feat/p64-16-consolidacao-homologacao-definitiva' && '100' || '50' }}
       APOLLO_DEMO_MODE: 'true'
       COOKIE_SECURE: 'true'
       CORS_ORIGINS: https://127.0.0.1:18001
