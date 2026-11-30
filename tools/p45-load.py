@@ -2,24 +2,27 @@
 Only the fixed fictitious CI database and loopback TLS server are allowed.
 """
 import concurrent.futures as futures
-import json, os, ssl, time
+import json, os, re, ssl, time
 from pathlib import Path
 import httpx
 import pyotp
 from pymongo import MongoClient
 
-assert os.environ["DB_NAME"] == "apollo_p40_browser_fictitious"
+database_name = os.environ["DB_NAME"]
+assert database_name == "apollo_p40_browser_fictitious" or re.fullmatch(
+    r"apollo_p40_browser_load_p6414_[a-z0-9]+", database_name
+)
 assert os.environ["MONGO_URL"].startswith("mongodb://127.0.0.1:")
 port = int(os.environ.get("APOLLO_LOAD_PORT", "8001"))
 base = f"https://127.0.0.1:{port}"
-db=MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+db=MongoClient(os.environ["MONGO_URL"])[database_name]
 template=db.employees.find_one({"id":"p40admin"})
 assert template and template["username"]=="p40admin"
 for i in range(50):
-    user={k:v for k,v in template.items() if k!="_id"}
+    user={k:v for k,v in template.items() if k not in {"_id", "mfa"}}
     user.update(id=f"p43load{i}",username=f"p43load{i}",name=f"Fictitious load {i}")
     db.employees.insert_one(user)
-tls=ssl.create_default_context(cafile="/tmp/apollo-p41-tls/apollo-local-ca.crt")
+tls=ssl.create_default_context(cafile=os.environ.get("APOLLO_TEST_CA_PATH", "/tmp/apollo-p41-tls/apollo-local-ca.crt"))
 def connect(i):
     client=httpx.Client(base_url=base,verify=tls,headers={"Origin":base},timeout=30)
     r=client.post("/api/auth/login",json={"username":f"p43load{i}","password":"P40-Fictitious-Password!"})
@@ -45,6 +48,7 @@ try:
     if durability_seconds:
         assert durability_seconds >= 3600
         phases.append((50, durability_seconds))
+    thresholds_failed = []
     for session_count, duration in phases:
         heartbeat_samples = []
         started = time.monotonic()
@@ -81,7 +85,8 @@ try:
             read["heartbeat_p95_seconds"] = heartbeat_samples[int(.95 * (len(heartbeat_samples) - 1))]
         Path(f"evidence/{label}.json").write_text(json.dumps(read,indent=2))
         print(json.dumps(read),flush=True)
-        assert not errors and read["p95_seconds"]<=1,read
+        if errors or read["p95_seconds"] > 1:
+            thresholds_failed.append(label)
     stock=db.ingredients.find_one({"id":"p40ing"})["stock"]
     def sale(i):
         payload={"client_ref":f"p43-financial-{i//2}","items":[{"product_id":"p40product","qty":1}],
@@ -112,6 +117,7 @@ try:
             "cash_expected":125,"cash_difference":closed["difference"],"order_ids":orders}
     Path("evidence/p43-financial-load.json").write_text(json.dumps(result,indent=2))
     print(json.dumps(result),flush=True)
+    assert not thresholds_failed, f"Fases acima do limite ou com erros: {thresholds_failed}"
 finally:
     if clients:
         r=clients[0].get("/api/cash/current")
