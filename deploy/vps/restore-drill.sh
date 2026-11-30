@@ -31,6 +31,7 @@ if [[ "${APOLLO_VERIFY_SYNC_RECOVERY:-0}" == 1 ]]; then
     const installation = db.settings.findOne({_id:"sync_identity"});
     if (!installation || installation.server_id !== "fictitious-cloud-server") quit(2);
     if (db.orders.countDocuments({id:"fictitious-cloud-order", status:"pago"}) !== 1) quit(3);
+    if (db.orders.countDocuments({id:"after-snapshot"}) !== 0) quit(6);
     if (db.operation_receipts.countDocuments({reference:"cloud-fixture-reference", server_id:installation.server_id}) !== 1) quit(4);
     if (db.offline_table_receipts.countDocuments({_id:"fictitious-offline-receipt"}) !== 1) quit(5);
     print("SYNC_RECOVERY_PASS");

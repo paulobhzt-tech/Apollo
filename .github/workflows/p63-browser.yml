@@ -95,6 +95,9 @@ jobs:
           specs=(p63-visual.spec.ts p63-quantity-footer.spec.ts p63-selected-items.spec.ts)
           if [[ "$P47_BROWSER" == chromium ]]; then
             specs+=(p64-display-payment.spec.ts p64-admin-mfa.spec.ts p64-access-recovery.spec.ts p64-smart-sync.spec.ts)
+            if [[ "$GITHUB_REF_NAME" == feat/p64-13-smart-sync-homologacao-integral ]]; then
+              specs+=(p64-operation-receipts.spec.ts)
+            fi
             if [[ "$GITHUB_REF_NAME" == feat/p64-9-reconstrucao-integral-interface-consumer || ( "$GITHUB_REF_NAME" == feat/p64-10-finalizacao-visual-operacional || "$GITHUB_REF_NAME" == feat/p64-11-finalizacao-homologacao-operacional || ( "$GITHUB_REF_NAME" == feat/p64-12-interface-interativa-mesas-cardapio || "$GITHUB_REF_NAME" == feat/p64-13-smart-sync-homologacao-integral ) ) ]]; then
               specs+=(operator-session.spec.ts)
             fi

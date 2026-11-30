@@ -112,12 +112,23 @@ print(json.dumps({"rto_seconds": restored["duration_seconds"], "rpo_seconds": in
                   "sha256": restored["sha256"]}))
 PYTHON
 cp "$APOLLO_RESTORE_STATUS_DIR/restore.json" "$fixture/verified-restore.json"
-printf 'corruption' >> "$fixture/remote/backups/$name"
+flip_byte() {
+  python3 - "$fixture/remote/backups/$name" <<'PYTHON'
+import sys
+with open(sys.argv[1], "r+b") as archive:
+    archive.seek(-1, 2)
+    byte = archive.read(1)
+    archive.seek(-1, 2)
+    archive.write(bytes([byte[0] ^ 1]))
+PYTHON
+}
+flip_byte
 if bash "$scripts/restore-cloud-drill.sh" "$name"; then
   echo 'Restauração aceitou arquivo corrompido' >&2
   exit 1
 fi
 cmp "$fixture/verified-restore.json" "$APOLLO_RESTORE_STATUS_DIR/restore.json"
+flip_byte
 # Retain the latest two verified-format pairs, even if both are outside the age window.
 directory="$fixture/remote/backups"
 names=(apollo-20000101T000000Z-aaaa1111.archive.gz.age apollo-20000102T000000Z-bbbb2222.archive.gz.age
