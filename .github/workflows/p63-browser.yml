@@ -149,6 +149,52 @@ jobs:
           curl --retry 15 --retry-connrefused --retry-delay 1 --cacert /tmp/apollo-p41-tls/apollo-local-ca.crt -fsS "$CORS_ORIGINS/api/" >/dev/null
           python tools/p45-load.py | tee evidence/p646-load.log
           python tools/p45-two-cashiers.py | tee evidence/p646-cashiers.log
+      - name: Ensaiar seis perfis com reinício do backend
+        if: github.ref_name == 'feat/p64-13-smart-sync-homologacao-integral' && matrix.browser == 'chromium'
+        run: |
+          set -euo pipefail
+          export DB_NAME=apollo_p40_browser_p6413_restaurant_ci
+          export APOLLO_DISPOSABLE_TESTS=1
+          export APOLLO_TEST_CA_PATH=/tmp/apollo-p41-tls/apollo-local-ca.crt
+          export APOLLO_LOAD_PORT=18001
+          export CORS_ORIGINS="https://127.0.0.1:$APOLLO_LOAD_PORT"
+          export APOLLO_LAB_RESTART_SIGNAL_DIRECTORY
+          APOLLO_LAB_RESTART_SIGNAL_DIRECTORY="$(mktemp -d)"
+          python backend/p40_seed_ci.py
+          server_pid=
+          scenario_pid=
+          cleanup() {
+            if [[ -n "$scenario_pid" ]]; then kill "$scenario_pid" 2>/dev/null || true; fi
+            if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || true; fi
+            rm -rf -- "$APOLLO_LAB_RESTART_SIGNAL_DIRECTORY"
+          }
+          trap cleanup EXIT
+          start_backend() {
+            (
+              cd backend
+              exec python -m uvicorn server:app --host 127.0.0.1 --port "$APOLLO_LOAD_PORT" \
+                --ssl-keyfile /tmp/apollo-p41-tls/server.key --ssl-certfile /tmp/apollo-p41-tls/server.crt
+            ) >> evidence/p6413-restaurant-backend.log 2>&1 &
+            server_pid=$!
+            curl --retry 15 --retry-connrefused --retry-delay 1 --cacert "$APOLLO_TEST_CA_PATH" \
+              -fsS "$CORS_ORIGINS/api/" >/dev/null
+          }
+          start_backend
+          python tools/p6413-restaurant-lab.py > evidence/p6413-restaurant.json &
+          scenario_pid=$!
+          for attempt in {1..60}; do
+            if [[ -f "$APOLLO_LAB_RESTART_SIGNAL_DIRECTORY/restart" ]]; then break; fi
+            kill -0 "$scenario_pid"
+            sleep 1
+          done
+          test -f "$APOLLO_LAB_RESTART_SIGNAL_DIRECTORY/restart"
+          kill "$server_pid"
+          wait "$server_pid" || true
+          start_backend
+          touch "$APOLLO_LAB_RESTART_SIGNAL_DIRECTORY/ready"
+          wait "$scenario_pid"
+          scenario_pid=
+          cat evidence/p6413-restaurant.json
       - name: Compare with the previous interface
         if: ((github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || github.ref_name == 'feat/p64-13-smart-sync-homologacao-integral')))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao') && matrix.browser == 'chromium'
         run: |

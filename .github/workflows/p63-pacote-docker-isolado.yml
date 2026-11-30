@@ -85,6 +85,25 @@ jobs:
           ls -lh pacote/
           cat pacote/source-commit.txt pacote/docker-image-id.txt
 
+      - name: Empacotar referência recuperável e manual P64.13
+        if: github.ref_name == 'feat/p64-13-smart-sync-homologacao-integral'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git update-ref refs/heads/apollo-p6413-recovery "$GITHUB_SHA"
+          git bundle create pacote/Apollo-P6413.bundle refs/heads/apollo-p6413-recovery
+          git bundle verify pacote/Apollo-P6413.bundle
+          git clone --quiet --branch apollo-p6413-recovery pacote/Apollo-P6413.bundle "$RUNNER_TEMP/p6413-clone"
+          test "$(git -C "$RUNNER_TEMP/p6413-clone" rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p pacote/manual/deploy/vps pacote/manual/docs
+          cp deploy/vps/{compose.p6413-lab.yaml,verify-public-build.py,switch-verified-release.py,backup-cloud.sh,backup-cloud-state.py,prune-cloud-backups.py,restore-cloud-drill.sh,restore-drill.sh,apollo-cloud-backup.service,apollo-cloud-backup.timer,apollo-cloud-backup.path} pacote/manual/deploy/vps/
+          cp docs/{P64.12-homologacao,P64.13-homologacao}.md pacote/manual/docs/
+          (
+            cd pacote
+            find manual -type f -print0 | sort -z | xargs -0 sha256sum > SHA256-MANUAL.txt
+            sha256sum Apollo-P6413.bundle > SHA256-GIT-BUNDLE.txt
+          )
+
       - name: Disponibilizar pacote apenas como artefato de CI
         uses: actions/upload-artifact@v4
         with:
