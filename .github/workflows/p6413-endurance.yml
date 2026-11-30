@@ -1,0 +1,85 @@
+name: P64.13 Estabilidade Smart Sync
+
+on:
+  push:
+    branches: [feat/p64-13-smart-sync-homologacao-integral]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p6413-endurance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  endurance:
+    if: github.ref_name == 'feat/p64-13-smart-sync-homologacao-integral'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    env:
+      MONGO_URL: mongodb://127.0.0.1:27017/?replicaSet=p6413
+      DB_NAME: apollo_p40_browser_fictitious
+      APOLLO_CASH_MODE: operator
+      APOLLO_LOAD_PORT: '18001'
+      APOLLO_LOAD_DURABILITY_SECONDS: '3600'
+      APOLLO_DEMO_MODE: 'true'
+      COOKIE_SECURE: 'true'
+      CORS_ORIGINS: https://127.0.0.1:18001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Preparar réplica e aplicação de laboratório
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install -r backend/requirements.txt --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/
+          docker run -d --name mongo-p6413 -p 127.0.0.1:27017:27017 mongo:7 --replSet p6413 --bind_ip_all
+          for i in {1..30}; do
+            if docker exec mongo-p6413 mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -qx 1; then break; fi
+            sleep 1
+          done
+          docker exec mongo-p6413 mongosh --quiet --eval 'rs.initiate({_id:"p6413",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in {1..30}; do
+            if docker exec mongo-p6413 mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Medir carga, estabilidade e integridade financeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          echo "::add-mask::$key"
+          export APOLLO_MFA_KEY="$key"
+          python local-server/gerar-certificado.py /tmp/apollo-p41-tls 127.0.0.1
+          python backend/p40_seed_ci.py
+          mkdir -p evidence
+          (
+            cd backend
+            exec python -m uvicorn server:app --host 127.0.0.1 --port "$APOLLO_LOAD_PORT"               --ssl-keyfile /tmp/apollo-p41-tls/server.key --ssl-certfile /tmp/apollo-p41-tls/server.crt
+          ) > evidence/backend.log 2>&1 &
+          app=$!
+          monitor=
+          trap 'kill "$app" ${monitor:+"$monitor"} 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --cacert /tmp/apollo-p41-tls/apollo-local-ca.crt -fsS "$CORS_ORIGINS/api/health/ready"
+          (
+            while kill -0 "$app" 2>/dev/null; do
+              date -u +%FT%TZ
+              ps -p "$app" -o pid,pcpu,rss,etime
+              docker stats --no-stream --format '{{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}' mongo-p6413
+              docker exec mongo-p6413 du -sk /data/db
+              sleep 60
+            done
+          ) > evidence/resources.log 2>&1 &
+          monitor=$!
+          python tools/p45-load.py | tee evidence/endurance.log
+          python tools/p45-two-cashiers.py | tee evidence/reconciliation.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Apollo-P6413-Estabilidade-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn

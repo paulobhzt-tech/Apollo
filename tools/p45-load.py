@@ -105,7 +105,9 @@ try:
     assert summary["expected_cash"]==125,summary
     closed=post(clients[0],"/cash/close",{"expected_session_id":cash["id"],"counted_amount":125,"note":"P43 financial reconciliation"})
     assert closed["difference"]==0,closed
-    result={"financial_p95_seconds":sorted(sale_latencies)[int(.95*(len(sale_latencies)-1))],
+    financial_p95 = sorted(sale_latencies)[int(.95*(len(sale_latencies)-1))]
+    assert financial_p95 <= 2, financial_p95
+    result={"financial_p95_seconds":financial_p95,
             "financial_http_errors":0,"concurrent_requests":50,"unique_sales":25,"stock_before":stock,"stock_after":after,
             "cash_expected":125,"cash_difference":closed["difference"],"order_ids":orders}
     Path("evidence/p43-financial-load.json").write_text(json.dumps(result,indent=2))
