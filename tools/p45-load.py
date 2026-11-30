@@ -13,12 +13,15 @@ assert database_name == "apollo_p40_browser_fictitious" or re.fullmatch(
     r"apollo_p40_browser_load_p6414_[a-z0-9]+", database_name
 )
 assert os.environ["MONGO_URL"].startswith("mongodb://127.0.0.1:")
+read_sessions = int(os.environ.get("APOLLO_LOAD_MAX_SESSIONS", "50"))
+if read_sessions not in (50, 100):
+    raise SystemExit("APOLLO_LOAD_MAX_SESSIONS deve ser 50 ou 100 em laboratório.")
 port = int(os.environ.get("APOLLO_LOAD_PORT", "8001"))
 base = f"https://127.0.0.1:{port}"
 db=MongoClient(os.environ["MONGO_URL"])[database_name]
 template=db.employees.find_one({"id":"p40admin"})
 assert template and template["username"]=="p40admin"
-for i in range(50):
+for i in range(read_sessions):
     user={k:v for k,v in template.items() if k not in {"_id", "mfa"}}
     user.update(id=f"p43load{i}",username=f"p43load{i}",name=f"Fictitious load {i}")
     db.employees.insert_one(user)
@@ -41,10 +44,12 @@ clients=[]
 sale_latencies=[]
 try:
     with futures.ThreadPoolExecutor(max_workers=10) as pool:
-        clients=list(pool.map(connect,range(50)))
+        clients=list(pool.map(connect,range(read_sessions)))
     cash=post(clients[0],"/cash/open",{"opening_amount":0,"note":"P43 50-session fictitious load"})
     durability_seconds = int(os.environ.get("APOLLO_LOAD_DURABILITY_SECONDS", "0"))
     phases = [(count, 30) for count in (10, 30, 50)]
+    if read_sessions == 100:
+        phases.append((100, 30))
     if durability_seconds:
         assert durability_seconds >= 3600
         phases.append((50, durability_seconds))
@@ -67,17 +72,21 @@ try:
                         r=clients[i].get("/api/tables" if len(durations)%2 else "/api/products")
                     r.raise_for_status()
                 except Exception as exc:
-                    failures.append(str(exc))
+                    failures.append((type(exc).__name__, str(exc)))
                 durations.append(time.monotonic()-start)
                 time.sleep(.1)
             return durations,failures
         with futures.ThreadPoolExecutor(max_workers=session_count) as pool:
             results=list(pool.map(reader,range(session_count)))
         durations=sorted(x for times,_ in results for x in times)
-        errors=[x for _,errors in results for x in errors]
+        failures = [failure for _, errors in results for failure in errors]
+        disconnects = {"ConnectError", "ReadError", "WriteError", "RemoteProtocolError"}
+        errors = [message for _, message in failures]
         read={"sessions":session_count,"duration_seconds":duration,"requests":len(durations),
               "throughput_rps":len(durations)/(time.monotonic()-started), "p50_seconds":durations[int(.50*(len(durations)-1))], "p99_seconds":durations[int(.99*(len(durations)-1))],
-              "p95_seconds":durations[int(.95*(len(durations)-1))],"max_seconds":max(durations),"errors":errors}
+              "p95_seconds":durations[int(.95*(len(durations)-1))],"max_seconds":max(durations),"errors":errors,
+              "error_rate":len(errors)/len(durations),
+              "disconnects":sum(kind in disconnects for kind, _ in failures)}
         label = f"p6413-durability-{session_count}" if duration > 30 else f"p44-sustained-{session_count}"
         if heartbeat_samples:
             heartbeat_samples.sort()
@@ -110,13 +119,17 @@ try:
     assert summary["expected_cash"]==125,summary
     closed=post(clients[0],"/cash/close",{"expected_session_id":cash["id"],"counted_amount":125,"note":"P43 financial reconciliation"})
     assert closed["difference"]==0,closed
-    financial_p95 = sorted(sale_latencies)[int(.95*(len(sale_latencies)-1))]
-    assert financial_p95 <= 2, financial_p95
+    sale_latencies.sort()
+    financial_p95 = sale_latencies[int(.95*(len(sale_latencies)-1))]
     result={"financial_p95_seconds":financial_p95,
+            "financial_p50_seconds":sale_latencies[int(.50*(len(sale_latencies)-1))],
+            "financial_p99_seconds":sale_latencies[int(.99*(len(sale_latencies)-1))],
+            "replays":len(orders)-len(set(orders)),
             "financial_http_errors":0,"concurrent_requests":50,"unique_sales":25,"stock_before":stock,"stock_after":after,
             "cash_expected":125,"cash_difference":closed["difference"],"order_ids":orders}
     Path("evidence/p43-financial-load.json").write_text(json.dumps(result,indent=2))
     print(json.dumps(result),flush=True)
+    assert financial_p95 <= 2, financial_p95
     assert not thresholds_failed, f"Fases acima do limite ou com erros: {thresholds_failed}"
 finally:
     if clients:
