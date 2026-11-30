@@ -195,6 +195,7 @@ jobs:
           wait "$scenario_pid"
           scenario_pid=
           cat evidence/p6413-restaurant.json
+          python tools/p6413-cash-pairs.py | tee evidence/p6413-cash-pairs.json
       - name: Compare with the previous interface
         if: ((github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || github.ref_name == 'feat/p64-13-smart-sync-homologacao-integral')))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao') && matrix.browser == 'chromium'
         run: |

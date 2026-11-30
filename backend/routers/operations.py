@@ -530,11 +530,21 @@ async def cash_history(user: dict = Depends(require("caixa")), start: str = "", 
     return await db.cash_sessions.find(query, {"_id": 0}).sort("closed_at", -1).to_list(60)
 
 
+async def run_cash_operation(request, user, kind, target, payload, apply, *, legacy=None):
+    # Each shift is one Mongo document. Queue the local writes instead of
+    # repeatedly restarting transactions that contend on the same shift.
+    if request is None or "Idempotency-Key" not in request.headers:
+        return await run_operation(request, user, kind, target, payload, apply, legacy=legacy)
+    register = user["id"] if independent_cash() else "apollo:cash:shared"
+    async with counter_sale_gate(register):
+        return await run_operation(request, user, kind, target, payload, apply, legacy=legacy)
+
+
 @router.post("/cash/open", response_model=CashSession)
 async def cash_open(body: CashOpenIn, user: dict = Depends(require("caixa")), request: Request = None):
     if independent_cash():
         await prepare_cash_mode()
-    return await run_operation(request, user, "cash_open", None, body.model_dump(mode="json"),
+    return await run_cash_operation(request, user, "cash_open", None, body.model_dump(mode="json"),
         lambda session: apply_cash_open(body, user, session=session),
         legacy=lambda: apply_cash_open(body, user))
 
@@ -553,7 +563,7 @@ async def apply_cash_open(body: CashOpenIn, user: dict, *, session=None):
 
 @router.post("/cash/movement", response_model=CashSession)
 async def cash_move(body: CashMoveIn, user: dict = Depends(require("caixa")), request: Request = None):
-    return await run_operation(request, user, "cash_movement", body.expected_session_id, body.model_dump(mode="json", exclude={"client_ref"}),
+    return await run_cash_operation(request, user, "cash_movement", body.expected_session_id, body.model_dump(mode="json", exclude={"client_ref"}),
         lambda session: apply_cash_move(body, user, session=session),
         legacy=None if independent_cash() else lambda: apply_cash_move(body, user))
 
@@ -596,7 +606,7 @@ async def apply_cash_move(body: CashMoveIn, user: dict, *, session=None):
 
 @router.post("/cash/close", response_model=CashSession)
 async def cash_close(body: CashCloseIn, user: dict = Depends(require("caixa")), request: Request = None):
-    return await run_operation(request, user, "cash_close", body.expected_session_id, body.model_dump(mode="json"),
+    return await run_cash_operation(request, user, "cash_close", body.expected_session_id, body.model_dump(mode="json"),
         lambda session: apply_cash_close(body, user, session=session),
         legacy=None if independent_cash() else lambda: apply_cash_close(body, user))
 
