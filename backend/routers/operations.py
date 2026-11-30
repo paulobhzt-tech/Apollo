@@ -19,7 +19,7 @@ from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.db import db
 from lib.operation_receipts import operation_device, run_operation, with_device_transaction
 from lib.operation_receipts import with_order_transaction as order_transaction
-from lib.orders import (MARKET_FEES, build_items, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
+from lib.orders import (MARKET_FEES, allocate_item_refund, build_items, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
                         fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, refresh_totals)
 from models.schemas import (CancelIn, CashCloseIn, CashMovement, CashMoveIn, CashOpenIn, CashSession,
                             DeliveryStatusIn, EmitInvoiceIn, Invoice, KitchenTicket, Order, OrderItem,
@@ -279,24 +279,32 @@ async def apply_refund_item(id: str, item_id: str, body: CancelIn, user: dict, a
     discount = min(o.get("discount", 0), new_sub)
     total = round(new_sub - discount + service + (o.get("delivery_fee", 0) if live else 0), 2)
     amount = round(o["total"] - total, 2)
-    pays = sorted(o.get("payments", []), key=lambda p: -p["amount"])
-    main = pays[0] if pays else {"method": "dinheiro"}
-    refund = {"item_name": f"{item['qty']}x {item['name']}", "amount": amount, "method": main["method"],
-              "brand": main.get("brand"), "reason": body.reason, "by_name": who, "at": now()}
+    allocations = allocate_item_refund(o, amount)
+    event = audit_event("item_refunded", user, reason=body.reason, authorized_by=auth,
+                        values={"item_id": item_id, "qty": item["qty"], "from": o["status"],
+                                "amount": amount, "refund_by_method": json.dumps(allocations, sort_keys=True)})
+    item_name = f"{item['qty']}x {item['name']}"
+    refunds = []
+    for key, value in allocations.items():
+        method, _, brand = key.partition(":")
+        refunds.append({"item_name": item_name, "amount": value, "method": method, "brand": brand or None,
+                        "reason": body.reason, "by_name": who, "at": now()})
     upd = {**set_item, "subtotal": new_sub, "service_fee": service, "discount": discount, "total": total,
            "cmv": round(sum(i["qty"] * i.get("unit_cost", 0) for i in live), 2)}
     if not live:
         upd.update(status="cancelado", cancellation_kind="last_item", cancel_reason=body.reason, cancelled_by=who, cancelled_at=now())
     result = await db.orders.update_one(criteria,
-        {"$set": upd, "$push": {"refunds": refund, "audit_events": event}, "$inc": {"refunded_total": amount}}, **options)
+        {"$set": upd, "$push": {"refunds": {"$each": refunds}, "audit_events": event},
+         "$inc": {"refunded_total": amount}}, **options)
     if not result.modified_count:
         raise HTTPException(409, "O pedido mudou. Atualize antes de estornar o item.")
-    await record_refund_adjustment(o, refund_cash_id, {pay_key(main): amount}, "item:" + item_id, user, body.reason, session=session)
+    if allocations:
+        await record_refund_adjustment(o, refund_cash_id, allocations, "item:" + item_id, user, body.reason, session=session)
     await move_stock([OrderItem(**item)], user["name"], f"Estorno #{o['number']}: {body.reason}", sign=1, historical_order_id=o.get("parent_order_id") or id, **options)
     if not live and o.get("invoice_id"):
         await db.invoices.update_one({"id": o["invoice_id"]}, {"$set": {"status": "cancelada"}}, **options)
-    if main["method"] == "fiado":
-        await fiado_reverse(o, amount, who, f"Estorno de {refund['item_name']} (#{o['number']})", **options)
+    if "fiado" in allocations:
+        await fiado_reverse(o, allocations["fiado"], who, f"Estorno de {item_name} (#{o['number']})", **options)
     return await db.orders.find_one({"id": id}, {"_id": 0}, **options)
 
 

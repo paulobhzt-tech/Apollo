@@ -13,7 +13,8 @@ from datetime import datetime, timezone
 
 VALUE_FIELDS = {"amount", "total", "discount", "service_fee", "change", "difference", "counted_amount",
                 "order_number", "purchase_id", "opening_amount", "expected_cash", "from", "to", "item_id", "qty", "method", "brand",
-                "card_transactions", "registered_customer_id", "item_count", "before_qty", "after_qty", "before_total", "after_total"}
+                "card_transactions", "refund_by_method", "registered_customer_id", "item_count", "before_qty", "after_qty",
+                "before_total", "after_total"}
 
 
 def _canonical(event):

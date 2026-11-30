@@ -458,6 +458,27 @@ def method_totals(orders: list[dict], with_brand: bool = False) -> dict[str, flo
     return {k: round(v, 2) for k, v in out.items()}
 
 
+def allocate_item_refund(order: dict, amount: float) -> dict[str, float]:
+    """Allocate a refund over the remaining net receipts by method and brand."""
+    remaining = round(amount * 100)
+    if remaining < 0:
+        raise HTTPException(409, "O estorno aumentaria o valor do pedido. Solicite conferência.")
+    balances = method_totals([order], with_brand=True)
+    if remaining and any(value < 0 for value in balances.values()):
+        raise HTTPException(409, "O pedido tem estornos divergentes. Solicite conferência.")
+    allocations = {}
+    for method, balance in sorted(balances.items(), key=lambda entry: -entry[1]):
+        if not remaining:
+            break
+        cents = min(remaining, round(balance * 100))
+        if cents > 0:
+            allocations[method] = cents / 100
+            remaining -= cents
+    if remaining:
+        raise HTTPException(409, "Estorno superior ao saldo recebido. Solicite conferência.")
+    return allocations
+
+
 async def fiado_reverse(order: dict, amount: float, by_name: str, note: str, *, session=None) -> None:
     """Give back store credit when a fiado sale (or part of it) is refunded."""
     if not order.get("fiado_customer_id") or amount <= 0:

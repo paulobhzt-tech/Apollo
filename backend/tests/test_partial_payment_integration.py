@@ -8,8 +8,9 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 from fastapi import HTTPException
 
 from lib.db import db
-from lib.orders import method_totals
-from models.schemas import Order, OrderItem, PayIn, Payment, Table
+from lib.orders import allocate_item_refund, method_totals
+from models.schemas import CancelIn, Order, OrderItem, PayIn, Payment, Table
+from routers.operations import refund_item
 from routers.tables import PartialBillIn, PartialPaymentIn, pay_partial_bill, preview_partial_bill
 
 
@@ -33,6 +34,62 @@ async def test_fractional_split_preserves_the_rounded_bill():
         {"portion": {"qty": 0.6, "unit_price": 0.01}}, {"portion": 0.3},
     )
     assert (selected, remaining) == (0.01, 0.0)
+
+
+async def test_refund_allocation_excludes_change_and_previous_refunds():
+    order = {
+        "payments": [{"method": "dinheiro", "amount": 20},
+                     {"method": "credito", "brand": "visa", "amount": 9.99}],
+        "change": 10,
+        "refunds": [{"method": "dinheiro", "amount": 9.98}],
+    }
+    assert allocate_item_refund(order, 10.01) == {"credito:visa": 9.99, "dinheiro": 0.02}
+    with pytest.raises(HTTPException) as error:
+        allocate_item_refund(order, 10.02)
+    assert error.value.status_code == 409
+
+
+async def test_mixed_item_refund_restores_stock_and_only_the_fiado_refunded(monkeypatch):
+    monkeypatch.setenv("APOLLO_CASH_MODE", "shared")
+    actor = {"id": "refund-admin", "name": "Gerente fictício", "role": "admin"}
+    ingredient_id = uuid.uuid4().hex
+    recipe = [{"ingredient_id": ingredient_id, "qty": 0.25}]
+    order = Order(number=778, channel="mesa", source="mesa", status="pago", subtotal=10, total=10,
+                  items=[OrderItem(product_id="refund-product", name="Combo", qty=1, unit_price=8, stock_recipe=recipe),
+                         OrderItem(product_id="refund-product", name="Extra", qty=1, unit_price=2, stock_recipe=recipe)],
+                  payments=[Payment(method="dinheiro", amount=12), Payment(method="fiado", amount=3)],
+                  change=5, fiado_customer_id=uuid.uuid4().hex).model_dump()
+    await db.orders.insert_one(order)
+    customer_id = order["fiado_customer_id"]
+    try:
+        await db.ingredients.insert_one({"id": ingredient_id, "name": "Insumo fictício", "stock": 1})
+        await db.fiado_customers.insert_one({"id": customer_id, "name": "Cliente fictício", "balance": 3})
+        body = CancelIn(reason="Devolução fictícia")
+        first = await refund_item(order["id"], order["items"][0]["id"], body, actor)
+        assert first["total"] == 2
+        assert first["refunded_total"] == 8
+        assert {(r["method"], r["amount"]) for r in first["refunds"]} == {("dinheiro", 7), ("fiado", 1)}
+        assert method_totals([first]) == {"dinheiro": 0, "fiado": 2}
+        assert (await db.fiado_customers.find_one({"id": customer_id}))["balance"] == 2
+        assert (await db.ingredients.find_one({"id": ingredient_id}))["stock"] == 1.25
+        with pytest.raises(HTTPException) as repeated:
+            await refund_item(order["id"], order["items"][0]["id"], body, actor)
+        assert repeated.value.status_code == 404
+        final = await refund_item(order["id"], order["items"][1]["id"], body, actor)
+        assert final["status"] == "cancelado"
+        assert final["refunded_total"] == 10
+        assert method_totals([final]) == {"dinheiro": 0, "fiado": 0}
+        assert (await db.fiado_customers.find_one({"id": customer_id}))["balance"] == 0
+        assert (await db.ingredients.find_one({"id": ingredient_id}))["stock"] == 1.5
+        assert await db.stock_moves.count_documents({"ingredient_id": ingredient_id, "type": "estorno"}) == 2
+        moves = await db.customer_moves.find({"customer_id": customer_id}).to_list(3)
+        assert [(move["type"], move["amount"]) for move in moves] == [("estorno", 1), ("estorno", 2)]
+    finally:
+        await db.orders.delete_one({"id": order["id"]})
+        await db.fiado_customers.delete_one({"id": customer_id})
+        await db.customer_moves.delete_many({"customer_id": customer_id})
+        await db.stock_moves.delete_many({"ingredient_id": ingredient_id})
+        await db.ingredients.delete_one({"id": ingredient_id})
 
 
 async def test_partial_payment_replay_and_cash_reconciliation(scenario):
