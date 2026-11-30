@@ -2,7 +2,7 @@ name: P64.13 Estabilidade Smart Sync
 
 on:
   push:
-    branches: [feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional]
+    branches: [feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   endurance:
-    if: contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional"]'), github.ref_name)
+    if: contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva"]'), github.ref_name)
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     env:
@@ -48,7 +48,7 @@ jobs:
           done
           exit 1
       - name: Repetir três rodadas de carga em bancos separados
-        if: github.ref_name == 'feat/p64-14-consolidacao-operacional-definitiva' || github.ref_name == 'feat/p64-15-finalizacao-homologacao-operacional'
+        if: github.ref_name == 'feat/p64-14-consolidacao-operacional-definitiva' || github.ref_name == 'feat/p64-15-finalizacao-homologacao-operacional' || github.ref_name == 'feat/p64-16-consolidacao-homologacao-definitiva'
         env:
           APOLLO_LOAD_PORT: '18657'
         run: bash tools/p6414-repeat-load.sh evidence/rodadas
