@@ -20,11 +20,18 @@ async function main() {
       nativeDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "apollo-nsis-"));
       await fs.cp(windows, nativeDirectory, { recursive: true });
       await fs.mkdir(path.join(nativeDirectory, "Bin"), { recursive: true });
-      await fs.copyFile(path.join(windows, "makensis.exe"), path.join(nativeDirectory, "Bin", "makensis.exe"));
+      // The console frontend locates the actual compiler beside its executable.
+      for (const executable of ["makensis.exe", "makensisw.exe"]) {
+        await fs.copyFile(path.join(windows, executable), path.join(nativeDirectory, "Bin", executable));
+      }
       await fs.copyFile(path.join(bundle, "elevate.exe"), path.join(nativeDirectory, "elevate.exe"));
       process.env.ELECTRON_BUILDER_NSIS_DIR = nativeDirectory;
     }
-    await build({ targets: Platform.WINDOWS.createTarget(["nsis"], Arch.x64), publish: "never" });
+    const artifacts = await build({ targets: Platform.WINDOWS.createTarget(["nsis"], Arch.x64), publish: "never" });
+    const installer = artifacts.find(file => path.basename(file) === "Apollo-PDV-Setup.exe");
+    if (!installer || !(await fs.stat(installer)).size) {
+      throw new Error("O empacotador não gerou Apollo-PDV-Setup.exe.");
+    }
   } finally {
     if (nativeDirectory) await fs.rm(nativeDirectory, { recursive: true, force: true });
   }
