@@ -45,7 +45,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
         expect(summary!.x).toBeGreaterThan(methods!.x + methods!.width);
         expect(Math.abs(summary!.y - methods!.y)).toBeLessThan(25);
       }
-      if ((width === 800 && level === 175) || (width === 1366 && level === 100)) {
+      if ((width === 800 && level === 175) || (width === 1366 && [90, 100].includes(level))) {
         await popup.screenshot({ path: info.outputPath(`pagamento-${width}-${level}.png`) });
       }
       await popup.getByRole("button", { name: "Cancelar", exact: true }).click();
