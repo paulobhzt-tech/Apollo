@@ -40,15 +40,27 @@ try:
     with futures.ThreadPoolExecutor(max_workers=10) as pool:
         clients=list(pool.map(connect,range(50)))
     cash=post(clients[0],"/cash/open",{"opening_amount":0,"note":"P43 50-session fictitious load"})
-    for session_count in (10,30,50):
-        deadline=time.monotonic()+30
+    durability_seconds = int(os.environ.get("APOLLO_LOAD_DURABILITY_SECONDS", "0"))
+    phases = [(count, 30) for count in (10, 30, 50)]
+    if durability_seconds:
+        assert durability_seconds >= 3600
+        phases.append((50, durability_seconds))
+    for session_count, duration in phases:
+        heartbeat_samples = []
+        started = time.monotonic()
+        deadline = started + duration
         def reader(i):
             durations=[]
             failures=[]
             while time.monotonic()<deadline:
                 start=time.monotonic()
                 try:
-                    r=clients[i].get("/api/tables" if len(durations)%2 else "/api/products")
+                    heartbeat = bool(durability_seconds and duration == durability_seconds and len(durations) % 300 == 0)
+                    if heartbeat:
+                        r = clients[i].post("/api/smart-sync/heartbeat", json={})
+                        heartbeat_samples.append(time.monotonic() - start)
+                    else:
+                        r=clients[i].get("/api/tables" if len(durations)%2 else "/api/products")
                     r.raise_for_status()
                 except Exception as exc:
                     failures.append(str(exc))
@@ -59,12 +71,17 @@ try:
             results=list(pool.map(reader,range(session_count)))
         durations=sorted(x for times,_ in results for x in times)
         errors=[x for _,errors in results for x in errors]
-        read={"sessions":session_count,"duration_seconds":30,"requests":len(durations),
-              "throughput_rps":len(durations)/30, "p50_seconds":durations[int(.50*(len(durations)-1))], "p99_seconds":durations[int(.99*(len(durations)-1))],
+        read={"sessions":session_count,"duration_seconds":duration,"requests":len(durations),
+              "throughput_rps":len(durations)/(time.monotonic()-started), "p50_seconds":durations[int(.50*(len(durations)-1))], "p99_seconds":durations[int(.99*(len(durations)-1))],
               "p95_seconds":durations[int(.95*(len(durations)-1))],"max_seconds":max(durations),"errors":errors}
-        Path(f"evidence/p44-sustained-{session_count}.json").write_text(json.dumps(read,indent=2))
+        label = f"p6413-durability-{session_count}" if duration > 30 else f"p44-sustained-{session_count}"
+        if heartbeat_samples:
+            heartbeat_samples.sort()
+            read["heartbeat_samples"] = len(heartbeat_samples)
+            read["heartbeat_p95_seconds"] = heartbeat_samples[int(.95 * (len(heartbeat_samples) - 1))]
+        Path(f"evidence/{label}.json").write_text(json.dumps(read,indent=2))
         print(json.dumps(read),flush=True)
-        assert not errors and read["p95_seconds"]<=2,read
+        assert not errors and read["p95_seconds"]<=1,read
     stock=db.ingredients.find_one({"id":"p40ing"})["stock"]
     def sale(i):
         payload={"client_ref":f"p43-financial-{i//2}","items":[{"product_id":"p40product","qty":1}],

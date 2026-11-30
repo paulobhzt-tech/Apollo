@@ -26,7 +26,7 @@ report() { python3 "$script_dir/backup-cloud-state.py" "$APOLLO_BACKUP_STATE/sta
 cleanup() {
   local result=$?
   rm -rf -- "$work"
-  if (( result != 0 )); then
+  if (( result != 0 )) && [[ "${verified:-0}" == 0 ]]; then
     report failed || true
     echo 'Falha no backup externo do Apollo' >&2
   fi
@@ -53,4 +53,13 @@ received="$(rclone cat --low-level-retries 5 "$destination" | sha256sum)"
 rclone copyto --immutable --retries 3 --low-level-retries 5 "$archive.sha256" "$destination.sha256"
 size="$(wc -c < "$archive")"
 report verified "$name" "$size" "$expected"
+verified=1
 echo "Backup externo verificado: $name, $size bytes, SHA-256 $expected"
+
+# Retention runs only after a new, verified pair is present.
+if [[ "${APOLLO_BACKUP_PRUNE:-0}" == 1 ]]; then
+  if ! python3 "$script_dir/prune-cloud-backups.py"; then
+    echo 'A cópia está verificada, mas a retenção do destino requer revisão.' >&2
+    exit 2
+  fi
+fi

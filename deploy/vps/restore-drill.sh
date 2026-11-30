@@ -26,4 +26,14 @@ done
 docker exec -i "$container" mongorestore --archive --gzip --nsInclude="$database.*" --nsFrom="$database.*" --nsTo='apollo_restore_drill.*' --stopOnError < "$archive"
 count="$(docker exec "$container" mongosh --quiet apollo_restore_drill --eval 'db.getCollectionNames().length')"
 [[ "$count" =~ ^[0-9]+$ ]] && [[ "$count" -gt 0 ]] || { echo "Restauracao sem colecoes" >&2; exit 1; }
+if [[ "${APOLLO_VERIFY_SYNC_RECOVERY:-0}" == 1 ]]; then
+  docker exec "$container" mongosh --quiet apollo_restore_drill --eval '
+    const installation = db.settings.findOne({_id:"sync_identity"});
+    if (!installation || installation.server_id !== "fictitious-cloud-server") quit(2);
+    if (db.orders.countDocuments({id:"fictitious-cloud-order", status:"pago"}) !== 1) quit(3);
+    if (db.operation_receipts.countDocuments({reference:"cloud-fixture-reference", server_id:installation.server_id}) !== 1) quit(4);
+    if (db.offline_table_receipts.countDocuments({_id:"fictitious-offline-receipt"}) !== 1) quit(5);
+    print("SYNC_RECOVERY_PASS");
+  ' | grep -qx SYNC_RECOVERY_PASS
+fi
 echo "RESTORE_DRILL_PASS: $count colecoes restauradas em Mongo isolado; producao intocada"

@@ -70,7 +70,17 @@ for _ in $(seq 1 30); do
 done
 mongo_shell "$APOLLO_BACKUP_DATABASE" \
   --eval 'if (!db.sales.insertOne({_id:"fixture", valueInCents:1200}).acknowledged) quit(1)'
+baseline="$(date +%s)"
+mongo_shell "$APOLLO_BACKUP_DATABASE" --eval '
+  db.settings.insertOne({_id:"sync_identity",server_id:"fictitious-cloud-server"});
+  db.orders.insertOne({id:"fictitious-cloud-order",status:"pago",total:12});
+  db.operation_receipts.insertOne({reference:"cloud-fixture-reference",server_id:"fictitious-cloud-server"});
+  db.offline_table_receipts.insertOne({_id:"fictitious-offline-receipt",order_id:"fictitious-cloud-order"});
+'
 bash "$scripts/backup-cloud.sh"
+# A later write is intentionally beyond this snapshot, to measure the achieved RPO.
+mongo_shell "$APOLLO_BACKUP_DATABASE" --eval 'db.orders.insertOne({id:"after-snapshot"})'
+loss="$(date +%s)"
 python3 - "$APOLLO_BACKUP_STATE/status/status.json" <<'PYTHON'
 import json
 import sys
@@ -87,9 +97,20 @@ manifests=("$fixture/remote/backups/"*.sha256)
 [[ "${#manifests[@]}" -eq 1 ]]
 manifest="${manifests[0]}"
 name="$(basename "${manifest%.sha256}")"
+export APOLLO_VERIFY_SYNC_RECOVERY=1
 export APOLLO_RESTORE_STATUS_DIR="$APOLLO_BACKUP_STATE/status"
 bash "$scripts/restore-cloud-drill.sh" "$name"
 test -s "$APOLLO_RESTORE_STATUS_DIR/restore.json"
+python3 - "$APOLLO_RESTORE_STATUS_DIR/restore.json" "$((loss - baseline))" <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[1]) as source:
+    restored = json.load(source)
+assert restored["duration_seconds"] <= 900, restored
+print(json.dumps({"rto_seconds": restored["duration_seconds"], "rpo_seconds": int(sys.argv[2]),
+                  "sha256": restored["sha256"]}))
+PYTHON
 cp "$APOLLO_RESTORE_STATUS_DIR/restore.json" "$fixture/verified-restore.json"
 printf 'corruption' >> "$fixture/remote/backups/$name"
 if bash "$scripts/restore-cloud-drill.sh" "$name"; then
@@ -97,4 +118,16 @@ if bash "$scripts/restore-cloud-drill.sh" "$name"; then
   exit 1
 fi
 cmp "$fixture/verified-restore.json" "$APOLLO_RESTORE_STATUS_DIR/restore.json"
+# Retain the latest two verified-format pairs, even if both are outside the age window.
+directory="$fixture/remote/backups"
+names=(apollo-20000101T000000Z-aaaa1111.archive.gz.age apollo-20000102T000000Z-bbbb2222.archive.gz.age
+       apollo-20000103T000000Z-cccc3333.archive.gz.age)
+for expired in "${names[@]}"; do
+  touch "$directory/$expired" "$directory/$expired.sha256"
+done
+touch "$directory/unrelated"
+APOLLO_BACKUP_KEEP_DAYS=1 APOLLO_BACKUP_KEEP_MINIMUM=2 python3 "$scripts/prune-cloud-backups.py"
+[[ ! -e "$directory/${names[0]}" && ! -e "$directory/${names[0]}.sha256" ]]
+[[ ! -e "$directory/${names[1]}" && ! -e "$directory/${names[1]}.sha256" ]]
+[[ -e "$directory/${names[2]}" && -e "$directory/${names[2]}.sha256" && -e "$directory/unrelated" ]]
 echo 'BACKUP_SFTP_DRILL_PASS'

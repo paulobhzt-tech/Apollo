@@ -12,7 +12,7 @@ on:
           - test
           - production
   push:
-    branches: ["fix/windows-production-server", "feat/apollo-3.0.1-caixa-offline-auditoria", "feat/p64-4-finalizacao-liberacao-operacional", "feat/p64-6-finalizacao-interface-homologacao-operacional","feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio"]
+    branches: ["fix/windows-production-server", "feat/apollo-3.0.1-caixa-offline-auditoria", "feat/p64-4-finalizacao-liberacao-operacional", "feat/p64-6-finalizacao-interface-homologacao-operacional","feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio", "feat/p64-13-smart-sync-homologacao-integral"]
     tags: ["v*"]
 
 jobs:
