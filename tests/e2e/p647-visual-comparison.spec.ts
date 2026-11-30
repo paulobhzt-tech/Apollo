@@ -77,6 +77,20 @@ test("captures the same populated screens in each version", async ({ page }, inf
       expect(await options.evaluate((element) => element.scrollHeight <= element.clientHeight + 2)).toBe(true);
       await capture("mais-opcoes");
     }
+    if (side === "p6414") {
+      await page.evaluate(() => {
+        window.open = (url) => {
+          document.documentElement.dataset.sharedOrder = String(url);
+          return null;
+        };
+      });
+      await page.getByRole("menuitem", { name: "Compartilhar resumo no WhatsApp" }).click();
+      const shared = new URL((await page.locator("html").getAttribute("data-shared-order"))!);
+      expect(shared.origin).toBe("https://wa.me");
+      expect(shared.searchParams.get("text")).toContain("2 × Espetinho P40");
+      expect(shared.searchParams.get("text")).not.toContain("Cliente fictício");
+      await page.getByRole("button", { name: "Mais opções" }).click();
+    }
     await page.getByRole("menuitem", { name: "Dividir por cliente ou itens" }).click();
   } else {
     await page.getByRole("button", { name: "Dividir por cliente ou itens" }).click();

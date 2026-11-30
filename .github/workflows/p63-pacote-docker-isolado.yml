@@ -100,6 +100,9 @@ jobs:
           mkdir -p pacote/manual/deploy/vps pacote/manual/docs
           cp deploy/vps/{compose.p6413-lab.yaml,switch-compose-p6413.sh,verify-public-build.py,switch-verified-release.py,backup-cloud.sh,backup-cloud-state.py,prune-cloud-backups.py,mark-restored-sync.js,restore-cloud-drill.sh,restore-drill.sh,apollo-cloud-backup.service,apollo-cloud-backup.timer,apollo-cloud-backup.path} pacote/manual/deploy/vps/
           cp docs/{P64.12-homologacao,P64.13-homologacao}.md pacote/manual/docs/
+          if [[ -f docs/P64.14-homologacao.md ]]; then
+            cp docs/P64.14-homologacao.md pacote/manual/docs/
+          fi
           (
             cd pacote
             find manual -type f -print0 | sort -z | xargs -0 sha256sum > SHA256-MANUAL.txt
