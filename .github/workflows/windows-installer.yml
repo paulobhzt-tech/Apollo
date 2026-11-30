@@ -40,9 +40,17 @@ jobs:
         run: |
           $channel = if ($env:EVENT_NAME -eq "workflow_dispatch") { $env:REQUESTED_CHANNEL } else { "production" }
           if ($env:BUILD_REF -in @("feat/apollo-3.0.1-caixa-offline-auditoria", "feat/p64-4-finalizacao-liberacao-operacional", "feat/p64-6-finalizacao-interface-homologacao-operacional", "feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio")) { $channel = "test" }
+          if ($env:BUILD_REF -eq "feat/p64-13-smart-sync-homologacao-integral") {
+            $channel = "test"
+          }
           if ($channel -eq "test") {
+            $target = if ($env:BUILD_REF -eq "feat/p64-13-smart-sync-homologacao-integral") {
+              "https://127.0.0.1:8443"
+            } else {
+              "https://homologacao.apollo-pdv.com"
+            }
             "PDV_BUILD_CHANNEL=test" >> $env:GITHUB_ENV
-            "PDV_HOMOLOGATION_URL=https://homologacao.apollo-pdv.com" >> $env:GITHUB_ENV
+            "PDV_HOMOLOGATION_URL=$target" >> $env:GITHUB_ENV
           } elseif ($channel -eq "production") {
             if ($env:PUBLISHED_URL -notmatch '^https://') { throw "Configure PDV_SERVER_URL como HTTPS nas variaveis Actions" }
             $uri = $null
