@@ -757,6 +757,22 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                     <DropdownMenuLabel>Pedido e conferência</DropdownMenuLabel>
                     <DropdownMenuItem disabled={!items.some((item) => !item.cancelled)} onClick={() => setPreBill("view")}>Consultar conta</DropdownMenuItem>
                     <DropdownMenuItem disabled={!items.some((item) => !item.cancelled)} onClick={() => setPreBill("print")}>Imprimir conferência</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!o || !hasItems || offline || busy} onClick={() => {
+                      if (!o) return;
+                      const lines = new Map<string, number>();
+                      for (const item of items) {
+                        if (!item.cancelled) lines.set(item.name, (lines.get(item.name) ?? 0) + item.qty);
+                      }
+                      const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
+                      const summary = [
+                        `${kindLabel(table.kind)} ${table.number} · Pedido #${o.number}`,
+                        ...Array.from(lines, ([name, qty]) => `${quantity.format(qty)} × ${name}`),
+                        `Total do pedido: ${brl(o.total)}`,
+                      ].join("\n");
+                      const url = new URL("https://wa.me/");
+                      url.searchParams.set("text", summary);
+                      window.open(url.toString(), "_blank", "noopener,noreferrer");
+                    }}>Compartilhar resumo no WhatsApp</DropdownMenuItem>
                     {pending.length > 0 && <DropdownMenuItem disabled={busy || pendingConfirmation} onClick={() => setReviewOpen(true)}>Revisar lançamento</DropdownMenuItem>}
                     {me?.role === "admin" && o && <DropdownMenuItem disabled={busy || editingCustomers}
                       onClick={() => navigate(`/auditoria?registro=${encodeURIComponent(o.id)}`)}>Consultar auditoria do atendimento</DropdownMenuItem>}
@@ -881,8 +897,8 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                             <p className="wrap-anywhere text-foreground">{g.name}</p>
                             <p className="text-xs text-muted-foreground">{[...new Set(g.lines.map((line) => progressLabel(line.id)))].join(" · ")}</p>
                             {g.lines.length > 0 && g.lines.every((line) => spoolerItems.has(line.id)) && <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{g.lines.every((line) => confirmedPrints.has(line.id)) ? "Impressão confirmada pelo operador" : "Aceito pelo spooler"}</p>}
-                            {showDetails && g.options.length > 0 && <p className="truncate text-xs text-primary">{g.options.join(" · ")}</p>}
-                            {showDetails && g.notes.length > 0 && <p className="truncate text-xs text-amber-300">{g.notes.join(" · ")}</p>}
+                            {showDetails && g.options.length > 0 && <p className="wrap-anywhere text-xs text-primary">{g.options.join(" · ")}</p>}
+                            {showDetails && g.notes.length > 0 && <p className="wrap-anywhere text-xs text-amber-300">{g.notes.join(" · ")}</p>}
                             <p className="text-xs text-zinc-400">Cliente: {g.customer_name || "Mesa inteira"}{g.ordered_by ? ` · Lançado por: ${g.ordered_by}` : ""}{showItemTimes && g.lines.some((line) => line.ordered_at) ? ` · Horário: ${g.lines.filter((line) => line.ordered_at).map((line) => fmtTime(line.ordered_at!)).join(", ")}` : ""}</p>
                           </div>
                           <span className="font-mono text-xs text-zinc-500">{brl(g.unit_price)}</span>
