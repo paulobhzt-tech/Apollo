@@ -39,12 +39,20 @@ esac
 count="$(docker exec "$container" mongosh --quiet "$target" --eval 'db.getCollectionNames().length')"
 [[ "$count" =~ ^[0-9]+$ ]] && [[ "$count" -gt 0 ]] || { echo "Restauracao sem colecoes" >&2; exit 1; }
 if [[ "${APOLLO_VERIFY_SYNC_RECOVERY:-0}" == 1 ]]; then
+  script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+  docker exec -i -e APOLLO_RECOVERY_EXPECTED_SERVER=fictitious-cloud-server \
+    -e "APOLLO_RECOVERY_ARCHIVE_SHA256=${APOLLO_RECOVERY_ARCHIVE_SHA256:?Informe o digest verificado}" \
+    "$container" mongosh --quiet "$target" --file /dev/stdin < "$script_dir/mark-restored-sync.js" |
+    grep -qx SYNC_RECOVERY_EPOCH_READY
   docker exec "$container" mongosh --quiet "$target" --eval '
     const installation = db.settings.findOne({_id:"sync_identity"});
     if (!installation || installation.server_id !== "fictitious-cloud-server") quit(2);
     if (db.orders.countDocuments({id:"fictitious-cloud-order", status:"pago"}) !== 1) quit(3);
     if (db.orders.countDocuments({id:"after-snapshot"}) !== 0) quit(6);
-    if (db.operation_receipts.countDocuments({reference:"cloud-fixture-reference", server_id:installation.server_id}) !== 1) quit(4);
+    const marker = db.settings.findOne({_id:"smart_sync_last_restore"});
+    if (!marker || !marker.operation_ready || !marker.operation_epoch) quit(7);
+    if (db.operation_receipts.countDocuments({reference:"cloud-fixture-reference", server_id:installation.server_id,
+                                             epoch:marker.operation_epoch}) !== 1) quit(4);
     if (db.offline_table_receipts.countDocuments({_id:"fictitious-offline-receipt"}) !== 1) quit(5);
     print("SYNC_RECOVERY_PASS");
   ' | grep -qx SYNC_RECOVERY_PASS

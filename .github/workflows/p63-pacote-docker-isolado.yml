@@ -96,7 +96,7 @@ jobs:
           git clone --quiet --branch apollo-p6413-recovery pacote/Apollo-P6413.bundle "$RUNNER_TEMP/p6413-clone"
           test "$(git -C "$RUNNER_TEMP/p6413-clone" rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p pacote/manual/deploy/vps pacote/manual/docs
-          cp deploy/vps/{compose.p6413-lab.yaml,switch-compose-p6413.sh,verify-public-build.py,switch-verified-release.py,backup-cloud.sh,backup-cloud-state.py,prune-cloud-backups.py,restore-cloud-drill.sh,restore-drill.sh,apollo-cloud-backup.service,apollo-cloud-backup.timer,apollo-cloud-backup.path} pacote/manual/deploy/vps/
+          cp deploy/vps/{compose.p6413-lab.yaml,switch-compose-p6413.sh,verify-public-build.py,switch-verified-release.py,backup-cloud.sh,backup-cloud-state.py,prune-cloud-backups.py,mark-restored-sync.js,restore-cloud-drill.sh,restore-drill.sh,apollo-cloud-backup.service,apollo-cloud-backup.timer,apollo-cloud-backup.path} pacote/manual/deploy/vps/
           cp docs/{P64.12-homologacao,P64.13-homologacao}.md pacote/manual/docs/
           (
             cd pacote

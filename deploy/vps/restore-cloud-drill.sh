@@ -25,7 +25,7 @@ archive="${name%.age}"
 cd "$work"
 age --decrypt --identity "$APOLLO_BACKUP_IDENTITY" --output "$archive" "$name"
 sha256sum "$archive" > "$archive.sha256"
-bash "$script_dir/restore-drill.sh" "$work/$archive"
+APOLLO_RECOVERY_ARCHIVE_SHA256="${actual%% *}" bash "$script_dir/restore-drill.sh" "$work/$archive"
 duration=$((SECONDS - started))
 printf 'RESTORE_CLOUD_VERIFIED: %s em %s s\n' "$name" "$duration"
 if [[ -n "${APOLLO_RESTORE_STATUS_DIR:-}" ]]; then
