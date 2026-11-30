@@ -245,7 +245,7 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
     for (const [index, s] of snapshot.entries()) {
       if (!sameContext(activeContext, context)) { remaining.push(...snapshot.slice(index)); break; }
       if (!sameContext(s.payload.sync_context, context)) throw new Error("Registro de outra identidade encontrado. Fila preservada para revisão.");
-      if (!force && ((s.attempts ?? 0) >= 8 || (s.next_retry_at && new Date(s.next_retry_at).getTime() > Date.now()))) {
+      if (!force && s.next_retry_at && new Date(s.next_retry_at).getTime() > Date.now()) {
         remaining.push(...snapshot.slice(index));
         break;
       }
@@ -415,7 +415,7 @@ export async function syncTableSubmissions(expectedContext?: QueueContext) {
       if (!submission.autoSync) continue;
       const saved = await readTableSubmission(key);
       if (!saved?.autoSync || saved.ref !== submission.ref || !canSend()) continue;
-      if (!expectedContext && ((saved.attempts ?? 0) >= 8 || (saved.retryAt && saved.retryAt > Date.now()))) continue;
+      if (!expectedContext && saved.retryAt && saved.retryAt > Date.now()) continue;
       if (!sendingTableSubmissions) {
         sendingTableSubmissions = true;
         notifySyncState();

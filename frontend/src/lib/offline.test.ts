@@ -285,3 +285,24 @@ it("resumes pending sales when the operator disables manual offline mode", async
   expect(post).toHaveBeenCalledTimes(1);
   expect(JSON.parse(storage.get(QUEUE_KEY)!)).toEqual([]);
 });
+
+it("checks the original receipt when a pending sale returns after a long outage", async () => {
+  const offline = await import("./offline");
+  offline.enqueue({
+    payload: { client_ref: "outage-sale" } as never,
+    total: 10,
+    queued_at: "now",
+    attempts: 18,
+    confirmation_unknown: true,
+    next_retry_at: new Date(Date.now() + 300_000).toISOString(),
+  });
+  post.mockResolvedValue({ state: "confirmed" });
+
+  expect(await offline.syncQueue()).toEqual({ synced: 0, failed: 0 });
+  expect(post).not.toHaveBeenCalled();
+  vi.setSystemTime(Date.now() + 300_001);
+
+  expect(await offline.syncQueue()).toEqual({ synced: 1, failed: 0 });
+  expect(post.mock.calls.map(([path]) => path)).toEqual(["/smart-sync/receipts/sale"]);
+  expect(JSON.parse(storage.get(QUEUE_KEY)!)).toEqual([]);
+});
