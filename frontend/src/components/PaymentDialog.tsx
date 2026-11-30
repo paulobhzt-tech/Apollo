@@ -184,7 +184,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
                 aria-pressed={method === m}
                 data-testid={`payment-method-${m}`}
                 className={cn(
-                  "flex min-h-9 min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs font-medium wrap-anywhere transition-colors duration-150 active:scale-95",
+                  "flex min-h-9 min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs font-medium wrap-anywhere transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95",
                   method === m ? "border-primary bg-primary/15 text-primary" : "border-border bg-panel text-foreground hover:bg-muted",
                 )}
               >
@@ -197,17 +197,17 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           <h3 className="text-base font-semibold">Lançar {payLabel(method)}</h3>
           {isCard && (
             <div className="space-y-1.5" data-testid="card-brand-picker">
-              <p className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">Bandeira do cartão</p>
+              <p className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground">Bandeira do cartão</p>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-2">
                 {availableBrands.map((b) => (
                   <button key={b} type="button" onClick={() => setBrand(b)} aria-pressed={brand === b} disabled={pending} data-testid={`card-brand-${b}`}
-                    className={cn("flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-sm font-semibold transition-colors duration-150 active:scale-95",
-                      brand === b ? "border-primary bg-primary/15 text-white" : "border-white/8 bg-panel text-zinc-300 hover:border-white/20")}>
+                    className={cn("flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95",
+                      brand === b ? "border-primary bg-primary/15 text-primary" : "border-border bg-panel text-foreground hover:bg-muted")}>
                     <span className="h-3 w-5 rounded-sm" style={{ background: BRAND_COLOR[b] }} />{BRAND_LABEL[b]}
                   </button>
                 ))}
               </div>
-              {!brand && <p className="text-xs text-amber-300">Selecione a bandeira para adicionar o pagamento.</p>}
+              {!brand && <p className="text-xs text-amber-700 dark:text-amber-300">Selecione a bandeira para adicionar o pagamento.</p>}
               <div className="grid gap-2 sm:grid-cols-2">
                 {([
                   ["acquirer", "Operadora", 80], ["pos_terminal", "Terminal POS", 80], ["authorization_code", "Nº de autorização", 40], ["nsu", "NSU", 40],
@@ -235,7 +235,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           )}
           {method === "fiado" && (
             <div className="space-y-1.5" data-testid="fiado-customer-picker">
-              <p className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">Cliente da conta fiado</p>
+              <p className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground">Cliente da conta fiado</p>
               <Select value={fiadoId} disabled={hasFiadoPayment || pending}
                 onValueChange={(v: string) => { if (!hasFiadoPayment && !pending) setFiadoId(v); }}>
                 <SelectTrigger className="w-full" data-testid="fiado-customer-select">
@@ -251,7 +251,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
               </p>}
               {exceedsCredit && <p role="alert" className="text-xs text-destructive">O valor ultrapassa o limite disponível do cliente.</p>}
               {customers.isError && <p role="alert" className="text-xs text-destructive">Não foi possível consultar os clientes.</p>}
-              {customers.data?.length === 0 && <p className="text-xs text-amber-300">Cadastre clientes em “Conta Fiado”.</p>}
+              {customers.data?.length === 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Cadastre clientes em “Conta Fiado”.</p>}
             </div>
           )}
           <div className="space-y-2">
@@ -292,16 +292,16 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
             <div className="space-y-3 rounded-lg border border-sky-400/25 p-3">
               <h4 className="font-medium">PIX manual</h4>
               {pixKeys.length ? <label className="block text-sm">Chave utilizada
-                <select className="mt-1 block w-full rounded border border-white/15 bg-background p-2" value={pixKey?.label ?? ""}
+                <select className="mt-1 block w-full rounded border border-border bg-background p-2" value={pixKey?.label ?? ""}
                   onChange={(event) => { setSelectedPix(event.target.value); setConfirmedPixAmount(null); }}>
                   {pixKeys.map(({ key, label }) => <option key={label} value={label}>{label} · {key}</option>)}
                 </select>
-              </label> : <p className="text-xs text-zinc-400">Cadastre as chaves em Configurações → Empresa & PIX.</p>}
+              </label> : <p className="text-xs text-muted-foreground">Cadastre as chaves em Configurações → Empresa & PIX.</p>}
               <label className="flex items-start gap-2 text-sm">
                 <Checkbox checked={pixReceived} disabled={roundedValue <= 0} onCheckedChange={(checked) => setConfirmedPixAmount(checked ? roundedValue : null)} />
                 Confirmei {brl(roundedValue)} no extrato do estabelecimento
               </label>
-              {duplicatePix && <p role="alert" className="text-sm text-red-300">Esta referência PIX já foi lançada.</p>}
+              {duplicatePix && <p role="alert" className="text-sm text-destructive">Esta referência PIX já foi lançada.</p>}
             </div>
           )}
           {method === "pix" && <label className="block text-sm">ID da transação PIX
@@ -347,12 +347,12 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
                   {p.details?.pos_terminal && <small className="block text-muted-foreground">POS {p.details.pos_terminal}</small>}
                   {p.details?.authorization_code && <small className="block text-muted-foreground">Aut. {p.details.authorization_code}</small>}
                   {p.details?.nsu && <small className="block text-muted-foreground">NSU {p.details.nsu}</small>}
-                  {p.details?.reference && <small className="block text-zinc-400">Ref. {p.details.reference}</small>}
+                  {p.details?.reference && <small className="block text-muted-foreground">Ref. {p.details.reference}</small>}
                 </span>
                 <span className="flex items-center gap-2 font-mono">
                   {brl(p.amount)}
                   <button type="button" onClick={() => setPayments((ps) => ps.filter((_, j) => j !== i))} disabled={pending} aria-label="Remover pagamento" data-testid={`payment-remove-${i}`}>
-                    <Trash2 className="size-3.5 text-zinc-500 hover:text-red-400" />
+                    <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
                   </button>
                 </span>
               </div>
@@ -360,11 +360,11 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="payment-discount" className="text-xs text-zinc-400">Desconto (R$)</Label>
+              <Label htmlFor="payment-discount" className="text-xs text-muted-foreground">Desconto (R$)</Label>
               <Input id="payment-discount" inputMode="decimal" value={discount} onChange={(e) => setDiscount(formatCurrencyTyping(e.target.value))} className="mt-1 font-mono" data-testid="payment-discount-input" />
             </div>
             <div>
-              <Label htmlFor="payment-split" className="text-xs text-zinc-400">Dividir por pessoas</Label>
+              <Label htmlFor="payment-split" className="text-xs text-muted-foreground">Dividir por pessoas</Label>
               <Input id="payment-split" inputMode="numeric" value={splitN} onChange={(e) => setSplitN(e.target.value)} className="mt-1 font-mono" data-testid="payment-split-input" />
             </div>
           </div>
@@ -378,7 +378,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
               if (percentageDiscount) setDiscount(percentageDiscount.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
             }}>Aplicar desconto</Button>
           </div>
-          {!validDiscount && <p role="alert" className="text-sm text-red-300">Informe um desconto entre zero e o subtotal.</p>}
+          {!validDiscount && <p role="alert" className="text-sm text-destructive">Informe um desconto entre zero e o subtotal.</p>}
           {disc > 0 && <label className="block text-sm">Justificativa do desconto
             <Input className="mt-1" maxLength={300} value={discountReason} onChange={(event) => setDiscountReason(event.target.value)} />
           </label>}
@@ -392,14 +392,14 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
             </div>
           </div>}
           {defaultService > 0 && (
-            <label className="flex items-center gap-2 text-sm text-zinc-300">
+            <label className="flex items-center gap-2 text-sm text-foreground">
               <Checkbox checked={service} onCheckedChange={(v) => setService(!!v)} data-testid="payment-service-checkbox" />
               Taxa de serviço {defaultService}%
             </label>
           )}
-          {!cashChangeOk && <p className="text-xs text-red-400">Troco só pode ser dado em dinheiro.</p>}
+          {!cashChangeOk && <p className="text-xs text-destructive">Troco só pode ser dado em dinheiro.</p>}
           {(!partialMode || emit) && <div className="space-y-2 rounded border border-border p-2">
-            {!partialMode && <label className="flex items-center gap-2 text-sm text-zinc-300">
+            {!partialMode && <label className="flex items-center gap-2 text-sm text-foreground">
               <Checkbox checked={emit} onCheckedChange={(v) => setEmit(!!v)} data-testid="payment-emit-invoice-checkbox" />
               Emitir nota fiscal (simulada)
             </label>}
