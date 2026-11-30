@@ -1,7 +1,7 @@
 import { AccessRecoveryLogin } from "@/components/AccessRecovery";
 import { AdminMfaLogin, type MfaMode } from "@/components/AdminMfa";
 import { withRequestTimeout } from "@/lib/request-timeout";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronDown, Delete, Flame, ShieldCheck } from "lucide-react";
@@ -30,6 +30,7 @@ export default function Login() {
   const [selected, setSelected] = useState<Profile | null>(null);
   const [rememberOperator, setRememberOperator] = useState(() => Boolean(localStorage.getItem("apollo-login-username")));
   const [confirmRemember, setConfirmRemember] = useState(false);
+  const rememberInput = useRef<HTMLInputElement>(null);
   const [showOperators, setShowOperators] = useState(false);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState("");
@@ -112,9 +113,16 @@ export default function Login() {
     setHelp(null);
   }
 
+  function resolveRemember(accepted: boolean) {
+    setRememberOperator(accepted);
+    setConfirmRemember(false);
+    rememberInput.current?.focus();
+  }
+
   const close = () => {
     if (login.isPending || mfa) return;
     setOpen(false);
+    setConfirmRemember(false);
     setPassword("");
     setPin("");
     closeHelp();
@@ -192,17 +200,25 @@ export default function Login() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <label className="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" checked={rememberOperator} onChange={(event) => {
+                  <input ref={rememberInput} type="checkbox" checked={rememberOperator} aria-controls={confirmRemember ? "remember-confirmation" : undefined} onChange={(event) => {
                     if (event.target.checked) setConfirmRemember(true);
                     else {
                       setRememberOperator(false);
+                      setConfirmRemember(false);
                       localStorage.removeItem("apollo-login-username");
                     }
                   }} /> Memorizar usuário
                 </label>
                 <button type="button" onClick={() => setHelp("forgot")} className="text-primary hover:underline" data-testid="forgot-password-link">Esqueci minha senha ou PIN</button>
               </div>
-              <button type="submit" disabled={!username.trim() || !password || login.isPending} className="w-full rounded bg-primary px-3 py-2 font-semibold text-white disabled:opacity-40">{login.isPending ? "Entrando…" : "Entrar"}</button>
+              {confirmRemember && <div id="remember-confirmation" role="group" aria-label="Confirmar memorização do usuário" className="rounded-lg border border-border bg-elevated p-3 text-sm">
+                <p>Se este terminal é compartilhado, deseja lembrar apenas o nome do usuário neste dispositivo?</p>
+                <div className="mt-2 flex justify-end gap-2">
+                  <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => resolveRemember(false)}>Não</button>
+                  <button type="button" className="rounded-lg bg-primary px-3 py-2 text-white" onClick={() => resolveRemember(true)}>Sim</button>
+                </div>
+              </div>}
+              <button type="submit" disabled={!username.trim() || !password || login.isPending || confirmRemember} className="w-full rounded bg-primary px-3 py-2 font-semibold text-white disabled:opacity-40">{login.isPending ? "Entrando…" : "Entrar"}</button>
             </form> : <><p className="text-[11px] font-medium uppercase tracking-[0.15em] text-zinc-500">
               {selected ? `Olá, ${selected.name}` : "Acesso por PIN"}
             </p>
@@ -223,7 +239,7 @@ export default function Login() {
             {error && <p role="alert" className="rounded-lg border border-destructive/40 p-2 text-foreground">{error}</p>}
             <div className="flex flex-wrap justify-between gap-3 text-sm">
               <button type="button" onClick={() => setHelp("register")} className="text-primary hover:underline" data-testid="register-user-link">Cadastrar usuário</button>
-              <button type="button" onClick={() => { setError(""); setPassword(""); setPin(""); setRegisterAfterLogin(false); setMode(mode === "pin" ? "password" : "pin"); }} className="text-muted-foreground hover:underline">{mode === "pin" ? "Entrar com usuário e senha" : "Entrar com PIN"}</button>
+              <button type="button" onClick={() => { setError(""); setPassword(""); setPin(""); setRegisterAfterLogin(false); setConfirmRemember(false); setMode(mode === "pin" ? "password" : "pin"); }} className="text-muted-foreground hover:underline">{mode === "pin" ? "Entrar com usuário e senha" : "Entrar com PIN"}</button>
             </div>
             {help && <div role="dialog" aria-label={help === "register" ? "Cadastrar usuário" : "Recuperar acesso"} className="mt-4 rounded-xl border border-border bg-elevated p-4 text-sm text-muted-foreground">
               <p className="font-semibold text-foreground">{help === "register" ? "Cadastro de usuários" : "Esqueceu a senha?"}</p>
@@ -251,16 +267,6 @@ export default function Login() {
             <Link to="/mesas-offline" className="underline">Mesas e comandas offline</Link>
             {version && <span>Versão {version}</span>}
           </footer>
-          <Dialog open={confirmRemember} onOpenChange={setConfirmRemember} disablePointerDismissal>
-            <DialogContent>
-              <DialogTitle>Memorizar usuário</DialogTitle>
-              <p>Se este terminal é compartilhado, deseja lembrar apenas o nome do usuário neste dispositivo?</p>
-              <div className="flex justify-end gap-3">
-                <button type="button" className="rounded-lg border px-3 py-2" onClick={() => setConfirmRemember(false)}>Não</button>
-                <button type="button" className="rounded-lg bg-primary px-3 py-2 text-white" onClick={() => { setRememberOperator(true); setConfirmRemember(false); }}>Sim</button>
-              </div>
-            </DialogContent>
-          </Dialog>
         </DialogContent>
       </Dialog>
       <Toaster richColors />
