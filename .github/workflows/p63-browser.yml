@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        browser: [chromium, firefox, webkit, android]
     env:
       MONGO_URL: mongodb://127.0.0.1:27017/?replicaSet=p63
       DB_NAME: apollo_p40_browser_p63
@@ -42,7 +42,9 @@ jobs:
           npm --prefix frontend run build
           npm --prefix tests ci --no-audit --no-fund
           cd tests
-          npx playwright install --with-deps "$P47_BROWSER"
+          browser="$P47_BROWSER"
+          if [[ "$browser" == android ]]; then browser=chromium; fi
+          npx playwright install --with-deps "$browser"
       - name: Gerar chave MFA exclusiva do banco fictício
         run: |
           key="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
@@ -228,10 +230,15 @@ jobs:
             before=p6411
             after=p6412
           fi
-          if [[ ( "$GITHUB_REF_NAME" == feat/p64-13-smart-sync-homologacao-integral || "$GITHUB_REF_NAME" == feat/p64-12-smart-sync-consolidacao || "$GITHUB_REF_NAME" == feat/p64-14-consolidacao-operacional-definitiva ) ]]; then
+          if [[ ( "$GITHUB_REF_NAME" == feat/p64-13-smart-sync-homologacao-integral || "$GITHUB_REF_NAME" == feat/p64-12-smart-sync-consolidacao ) ]]; then
             baseline=6e791e53b82ae6c9c50936dd893e131513960610
             before=p6412
             after=p6413
+          fi
+          if [[ "$GITHUB_REF_NAME" == feat/p64-14-consolidacao-operacional-definitiva ]]; then
+            baseline=8923f6a902c50b89c50497748990687bf1723f1f
+            before=p6412sync
+            after=p6414
           fi
           git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
           previous="$RUNNER_TEMP/apollo-p646"

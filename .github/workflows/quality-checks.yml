@@ -73,7 +73,7 @@ jobs:
       - name: Instalar dependencias com Yarn (gerenciador do projeto)
         run: npm ci --legacy-peer-deps --no-audit --no-fund
       - name: Executar testes de filas offline e reconciliacao (Vitest)
-        run: npx vitest run src/lib/offline.test.ts src/lib/queue-context.test.ts src/lib/legacy-reconciliation.test.ts
+        run: npx vitest run
       - name: Verificar tipos TypeScript
         run: npm run typecheck
       - name: Compilar interface

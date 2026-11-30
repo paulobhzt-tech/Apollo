@@ -7,7 +7,7 @@ const use = engine === 'webkit'
     : engine === 'chromium'
       ? {...devices['Desktop Chrome'], browserName:'chromium' as const}
       : engine === 'android'
-    ? {...devices['Pixel 5'], browserName:'chromium' as const, channel:'chrome'}
+    ? {...devices['Pixel 5'], browserName:'chromium' as const}
     : {...devices['Desktop Chrome'], browserName:'chromium' as const, channel:engine};
 const tlsSpki = process.env.APOLLO_TEST_TLS_SPKI;
 const launchOptions = {

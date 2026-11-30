@@ -25,6 +25,38 @@ jobs:
           }
           Add-Type -Path desktop/scripts/ApolloAgentReceipt.cs -ReferencedAssemblies System.Drawing
           if (-not [ApolloAgentReceipt].GetMethod('Submit')) { throw 'Método de impressão indisponível.' }
+      - name: Medir paginação sem enviar ao spooler
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -Path desktop/scripts/ApolloAgentReceipt.cs -ReferencedAssemblies System.Drawing
+          $bmp = New-Object Drawing.Bitmap(800, 1200)
+          $graphics = [Drawing.Graphics]::FromImage($bmp)
+          $font = New-Object Drawing.Font('Courier New', 9)
+          New-Item -ItemType Directory -Path evidence | Out-Null
+          try {
+            $results = foreach ($width in 58, 80) {
+              $previousPages = 0
+              foreach ($quantity in 1, 5, 10, 20, 50, 100) {
+                [string[]]$lines = @(1..$quantity | ForEach-Object { "Item $_ - Espetinho ficticio com observacao" })
+                $pages = [ApolloAgentReceipt]::Layout($graphics, $font, $lines, $width)
+                if (($pages.Text -join '') -cne ($lines -join "`n")) { throw 'Texto truncado durante a paginação.' }
+                if ($pages.Count -lt $previousPages -or ($quantity -eq 100 -and $pages.Count -lt 2)) { throw 'Quantidade de páginas inesperada.' }
+                $expectedWidth = [int][Math]::Round($width * 100 / 25.4)
+                foreach ($page in $pages) {
+                  if ($page.Width -ne $expectedWidth -or $page.Height -lt 394 -or $page.Height -gt 1140) { throw 'Dimensões fora do perfil.' }
+                }
+                $previousPages = $pages.Count
+                @{ width_mm = $width; items = $quantity; pages = $pages.Count; heights = @($pages.Height) }
+              }
+            }
+            $results | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 evidence/paginacao.json
+            Get-Content evidence/paginacao.json
+          } finally {
+            $font.Dispose()
+            $graphics.Dispose()
+            $bmp.Dispose()
+          }
       - name: Exercitar registro e remoção do autoinício em perfil fictício
         if: contains(fromJSON('["feat/p64-4-liberacao-final-apollo","feat/p64-4-finalizacao-liberacao-operacional","feat/p64-5-interface-consumer-operacional","feat/p64-6-finalizacao-interface-homologacao-operacional","feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio", "feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva"]'), github.ref_name)
         shell: powershell
@@ -54,5 +86,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Apollo-Print-Agent-${{ github.sha }}
-          path: package/
+          path: |
+            package/
+            evidence/
           if-no-files-found: error
