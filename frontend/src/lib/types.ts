@@ -61,6 +61,7 @@ export interface Product {
   category_id: string;
   price: number;
   code: string;
+  barcode?: string;
   image: string;
   sale_unit?: "un" | "kg" | "L";
   stock_ingredient_id?: string | null;

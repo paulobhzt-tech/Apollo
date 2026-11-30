@@ -43,7 +43,7 @@ export default function Produtos() {
   });
   const [sel, setSel] = useState<string[]>([]);
   const all = products.data ?? [];
-  const visible = all.filter(p => (!activeOnly || p.active) && [p.name, p.code, p.description, catName(p.category_id)].some(v => v.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))).sort((a, b) => sortBy === "name" ? a.name.localeCompare(b.name, "pt-BR") : sortBy === "code" ? a.code.localeCompare(b.code, "pt-BR", { numeric: true }) : a[sortBy] - b[sortBy]);
+  const visible = all.filter(p => (!activeOnly || p.active) && [p.name, p.code, p.barcode ?? "", p.description, catName(p.category_id)].some(v => v.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))).sort((a, b) => sortBy === "name" ? a.name.localeCompare(b.name, "pt-BR") : sortBy === "code" ? a.code.localeCompare(b.code, "pt-BR", { numeric: true }) : a[sortBy] - b[sortBy]);
   const exportProducts = () => {
     const quote = (v: string | number) => '"' + String(v).replaceAll('"', '""') + '"';
     const rows = [["Código", "Categoria", "Produto", "Custo", "Venda", "Ativo"], ...visible.map(p => [p.code, catName(p.category_id), p.name, p.cost.toFixed(2), p.price.toFixed(2), p.active ? "Sim" : "Não"])];
@@ -211,7 +211,7 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
   const [f, setF] = useState<ProductIn>(() => {
     if (!source) return { ...EMPTY, category_id: cats[0]?.id ?? "" };
     const { id: _id, cost: _cost, margin_pct: _margin, ...product } = source;
-    return copySource ? { ...product, name: `${source.name} (cópia)`, code: "", active: false, stock_ingredient_id: null } : product;
+    return copySource ? { ...product, name: `${source.name} (cópia)`, code: "", barcode: "", active: false, stock_ingredient_id: null } : product;
   });
   const categoryId = f.category_id || (!source ? cats[0]?.id ?? "" : "");
   const channels = f.channels ?? CHANNELS.map(({ id }) => id);
@@ -316,6 +316,7 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
                 <p className={cn("font-mono text-lg", price - cost >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300")} data-testid="product-profit">{brl(price - cost)} <span className="text-xs text-zinc-400">({margin.toFixed(1)}%)</span></p>
               </div>
               <div><Label htmlFor="product-code" className="text-xs text-zinc-400">Código / PLU</Label><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} className="mt-1 font-mono" id="product-code" data-testid="product-code-input" /></div>
+              <div><Label htmlFor="product-barcode" className="text-xs text-zinc-400">Código de barras</Label><Input value={f.barcode ?? ""} onChange={(e) => setF({ ...f, barcode: e.target.value })} className="mt-1 font-mono" id="product-barcode" maxLength={128} autoComplete="off" /></div>
               <div>
                 <Label htmlFor="product-station" className="text-xs text-zinc-400">Ambiente de produção (onde é preparado e impresso)</Label>
                 <Select value={f.station || "__cat"} onValueChange={(v: string) => setF({ ...f, station: v === "__cat" ? "" : v })}>

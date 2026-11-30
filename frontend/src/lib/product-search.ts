@@ -5,10 +5,10 @@ export function searchProducts(products: Product[], category: string, query: str
   const q = normalize(query);
   const active = products.filter((product) => product.active);
   if (q) {
-    const exact = active.filter((product) => normalize(product.code || "") === q);
+    const exact = active.filter((product) => normalize(product.code ?? "") === q || normalize(product.barcode ?? "") === q);
     if (exact.length) return exact;
   }
   const favoriteIds = favorites ? new Set(favorites) : null;
   return active.filter((product) => (!favoriteIds || favoriteIds.has(product.id)) && (category === "all" || product.category_id === category) &&
-    (!q || [product.name, product.description ?? "", product.code ?? ""].some((text) => normalize(text).includes(q))));
+    (!q || [product.name, product.description ?? "", product.code ?? "", product.barcode ?? ""].some((text) => normalize(text).includes(q))));
 }

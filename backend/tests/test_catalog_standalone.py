@@ -141,3 +141,24 @@ async def test_recipe_validates_units_without_invalidating_legacy_products():
         await db.products.delete_many(fields)
         await db.ingredients.delete_many({"id": {"$in": [whole["id"], weight["id"]]}})
         await db.categories.delete_one({"id": category["id"]})
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_product_barcode_is_preserved_on_legacy_update_and_can_be_cleared():
+    if not db.name.startswith("apollo_restore_test_"):
+        pytest.skip("Requer um MongoDB descartável")
+    category = await catalog.create_category(CategoryIn(name=f"Barras {uuid4().hex}", station=""), {})
+    fields = {"name": "Produto fictício", "category_id": category["id"], "price": 10, "code": "PLU01"}
+    product = None
+    try:
+        product = await catalog.create_product(ProductIn(**fields, barcode=" 001234567890 "), {})
+        assert product["barcode"] == "001234567890"
+        assert product["code"] == "PLU01"
+        renamed = await catalog.update_product(product["id"], ProductIn(**{**fields, "name": "Renomeado"}), {})
+        assert renamed["barcode"] == "001234567890"
+        cleared = await catalog.update_product(product["id"], ProductIn(**fields, barcode=""), {})
+        assert cleared["barcode"] == ""
+    finally:
+        if product is not None:
+            await db.products.delete_one({"id": product["id"]})
+        await db.categories.delete_one({"id": category["id"]})

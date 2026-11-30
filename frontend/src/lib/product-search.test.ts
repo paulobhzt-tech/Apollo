@@ -22,3 +22,14 @@ it("favorites narrow browsing but never block a scanned exact code", () => {
   expect(searchProducts(products, "drink", "p01", ["2"]).map(p => p.id)).toEqual(["1"]);
   expect(searchProducts(products, "all", "", [])).toEqual([]);
 });
+
+it("matches a dedicated barcode with leading zeros across category and favorites filters", () => {
+  const catalog = [{ ...products[0], barcode: "001234567890" }, products[1]];
+  expect(searchProducts(catalog, "drink", " 001234567890 ", ["2"]).map(p => p.id)).toEqual(["1"]);
+  expect(searchProducts(catalog, "food", "1234567890").map(p => p.id)).toEqual(["1"]);
+});
+
+it("returns all exact matches when a barcode collides with another product's PLU", () => {
+  const catalog = [{ ...products[0], barcode: "C01" }, products[1]];
+  expect(searchProducts(catalog, "all", "C01").map(p => p.id)).toEqual(["1", "2"]);
+});

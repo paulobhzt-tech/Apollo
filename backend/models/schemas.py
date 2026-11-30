@@ -164,6 +164,7 @@ class Product(BaseModel):
     category_id: str
     price: float
     code: str = ""
+    barcode: str = ""
     image: str = ""
     sale_unit: SaleUnit = "un"
     stock_ingredient_id: Optional[str] = None
@@ -184,6 +185,7 @@ class ProductIn(BaseModel):
     category_id: str
     price: float = Field(ge=0, allow_inf_nan=False)
     code: str = ""
+    barcode: str = Field(default="", max_length=128)
     image: str = ""
     sale_unit: SaleUnit = "un"
     stock_ingredient_id: Optional[str] = None

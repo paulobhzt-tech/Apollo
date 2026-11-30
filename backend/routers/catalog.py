@@ -83,6 +83,7 @@ async def list_products(user: dict = Depends(current_user)):
 async def _validate_product(body: ProductIn, previous_recipe: list[dict] | None = None) -> None:
     body.name = body.name.strip()
     body.code = body.code.strip()
+    body.barcode = body.barcode.strip()
     if not body.name:
         raise HTTPException(400, "Informe o nome do produto")
     body.channels = list(dict.fromkeys(body.channels))
@@ -138,7 +139,7 @@ async def create_product(body: ProductIn, _: dict = Depends(require())):
 
 @router.put("/products/{id}", response_model=Product)
 async def update_product(id: str, body: ProductIn, _: dict = Depends(require())):
-    omitted = {"sale_unit", "channels", "stock_ingredient_id"} - body.model_fields_set
+    omitted = {"sale_unit", "channels", "stock_ingredient_id", "barcode"} - body.model_fields_set
     link_fields = {"sale_unit", "stock_ingredient_id"}
     missing_link_fields = link_fields & omitted
     query = {"id": id}

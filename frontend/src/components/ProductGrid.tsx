@@ -40,11 +40,15 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
         <Input
           ref={searchInputRef}
-          placeholder="Buscar produto ou código (ex: PZ01)"
+          placeholder="Buscar por nome, PLU ou código de barras"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && list.length === 1) { onAdd(list[0]); setQ(""); }
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && q.trim() && list.length === 1) {
+              e.preventDefault();
+              onAdd(list[0]);
+              setQ("");
+            }
           }}
           className="h-9 pl-9"
           aria-label="Buscar produto por nome, código ou descrição"

@@ -102,13 +102,13 @@ export default function Pdv() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "F3" && !payOpen && !optFor && !sale.isPending) { e.preventDefault(); searchInputRef.current?.focus(); searchInputRef.current?.select(); }
-      if (e.key === "F2" && cart.length && !payOpen && !sale.isPending) { e.preventDefault(); setPayOpen(true); }
-      if (e.key === "F4" && !payOpen && !sale.isPending && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); if (window.confirm("Limpar todos os itens da venda atual?")) setCart([]); }
+      if (e.key === "F3" && !payOpen && !optFor && !invoice && !sale.isPending) { e.preventDefault(); searchInputRef.current?.focus(); searchInputRef.current?.select(); }
+      if (e.key === "F2" && cart.length && !payOpen && !optFor && !invoice && !sale.isPending) { e.preventDefault(); setPayOpen(true); }
+      if (e.key === "F4" && !payOpen && !optFor && !invoice && !sale.isPending && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); if (window.confirm("Limpar todos os itens da venda atual?")) setCart([]); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cart.length, payOpen, optFor, sale.isPending]);
+  }, [cart.length, payOpen, optFor, invoice, sale.isPending]);
 
   const confirm = (pay: PayIn) => {
     if (!cart.length || sale.isPending) return;
@@ -143,7 +143,7 @@ export default function Pdv() {
       } />
       <div className="@container border border-border bg-panel">
         <div className="grid min-w-0 @min-[55rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <section className="min-w-0 p-3" aria-label="Catálogo de balcão">
+          <section className="min-w-0 p-3 @min-[55rem]:max-h-[max(18rem,66dvh)] @min-[55rem]:overflow-y-auto @min-[55rem]:overscroll-contain" aria-label="Catálogo de balcão">
             <h2 className="mb-2 text-base font-semibold text-foreground">Catálogo de balcão</h2>
             <ProductGrid products={prodList} categories={categories.data ?? []} onAdd={add} searchInputRef={searchInputRef} compact />
           </section>
