@@ -19,11 +19,9 @@ async function main() {
       // reparses NSIS switches containing quotes, including OutFile.
       nativeDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "apollo-nsis-"));
       await fs.cp(windows, nativeDirectory, { recursive: true });
-      await fs.mkdir(path.join(nativeDirectory, "Bin"), { recursive: true });
-      // The console frontend locates the actual compiler beside its executable.
-      for (const executable of ["makensis.exe", "makensisw.exe"]) {
-        await fs.copyFile(path.join(windows, executable), path.join(nativeDirectory, "Bin", executable));
-      }
+      // Bin already contains the real compiler. The executable at the root is
+      // a launcher that expects Bin beside it, so keep the layout supplied by NSIS.
+      await fs.access(path.join(nativeDirectory, "Bin", "makensis.exe"));
       await fs.copyFile(path.join(bundle, "elevate.exe"), path.join(nativeDirectory, "elevate.exe"));
       process.env.ELECTRON_BUILDER_NSIS_DIR = nativeDirectory;
     }
