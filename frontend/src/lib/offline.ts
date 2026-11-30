@@ -301,7 +301,11 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
     if (kv.get(KEY) !== nextQueue) throw new Error("Falha ao salvar fila de vendas");
     kv.set(LOG_KEY, JSON.stringify({ at: new Date().toISOString(), synced, failed, pending: remaining.length + newlyQueued.length }));
     emit();
-    if (synced) void queryClient.invalidateQueries();
+    if (synced) {
+      // A receipt refreshes operational data. Rebinding the active session here
+      // clears the queue context while the operator is reading the result.
+      void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== "me" });
+    }
   } finally {
     syncing = false;
   }
