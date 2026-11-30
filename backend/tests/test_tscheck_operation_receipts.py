@@ -56,3 +56,61 @@ async def test_receipt_survives_a_later_cash_shift_and_rejects_changed_payload()
         assert database.operation_receipts.count_documents({"actor_id": identifier, "reference": ref}) == 1
         assert (await post("/cash/close", uuid4().hex,
                            {"counted_amount": 0, "expected_session_id": next_cash.json()["id"]})).is_success
+
+
+@pytest.mark.asyncio
+async def test_admitted_operation_is_ordered_with_revocation_and_rolls_back_on_failure():
+    assert os.environ["DB_NAME"].startswith("apollo_p40_browser_full_")
+    from fastapi import HTTPException, Request
+    from lib.db import db
+    from lib.operation_receipts import run_operation
+    from lib.smart_devices import scope
+    from lib.sync_identity import sync_context
+
+    user = {"id": uuid4().hex}
+    identity = scope(await sync_context(user))
+    terminal = uuid4().hex
+    key = uuid4().hex
+    await db.smart_sync_devices.insert_one({"id": terminal, **identity, "proof_hash": uuid4().hex,
+                                           "status": "authorized"})
+
+    def request(reference):
+        result = Request({"type": "http", "headers": [(b"idempotency-key", reference.encode())]})
+        result.state.smart_sync_device = terminal
+        result.state.smart_sync_operator = user["id"]
+        return result
+
+    async def interrupted(session):
+        await db.p6413_test_mutations.insert_one({"_id": "interrupted-" + key}, session=session)
+        raise RuntimeError("interrupção fictícia antes do commit")
+
+    crash_reference = uuid4().hex
+    with pytest.raises(RuntimeError, match="antes do commit"):
+        await run_operation(request(crash_reference), user, "test", key, {}, interrupted)
+    assert not await db.p6413_test_mutations.find_one({"_id": "interrupted-" + key})
+    assert not await db.operation_receipts.find_one({"actor_id": user["id"], "reference": crash_reference})
+
+    writing = asyncio.Event()
+    release = asyncio.Event()
+
+    async def apply(session):
+        await db.p6413_test_mutations.insert_one({"_id": key}, session=session)
+        writing.set()
+        await asyncio.wait_for(release.wait(), timeout=5)
+        return {"ok": True}
+
+    reference = uuid4().hex
+    transaction = asyncio.create_task(run_operation(request(reference), user, "test", key, {}, apply))
+    try:
+        await asyncio.wait_for(writing.wait(), timeout=5)
+        revoked = db.smart_sync_devices.update_one({"id": terminal}, {"$set": {"status": "revoked"}})
+    finally:
+        release.set()
+    committed, revoked_result = await asyncio.gather(transaction, revoked)
+    assert committed == {"ok": True}
+    assert revoked_result.modified_count == 1
+    assert await db.operation_receipts.count_documents({"actor_id": user["id"]}) == 1
+    with pytest.raises(HTTPException) as error:
+        await run_operation(request(uuid4().hex), user, "test", key, {}, apply)
+    assert error.value.status_code == 403
+    assert await db.p6413_test_mutations.count_documents({"_id": key}) == 1
