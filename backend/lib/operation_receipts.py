@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import os
 import re
 from datetime import datetime, timezone
 
@@ -49,6 +50,8 @@ async def receipt_key(user, reference):
 async def run_operation(request: Request | None, user, kind, target, body, apply, *, legacy=None):
     reference = request.headers.get("Idempotency-Key") if request is not None else None
     if reference is None:
+        if request is not None and os.environ.get("APOLLO_REQUIRE_OPERATION_KEYS") == "1":
+            raise HTTPException(428, "Envie a referência persistente da operação. Atualize o Apollo.")
         return await (legacy() if legacy else with_order_transaction(apply))
     key, identity = await receipt_key(user, reference)
     try:

@@ -581,20 +581,20 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
   });
   const release = useMutation({
     ...onlineMutation,
-    mutationFn: () => onlineOperation(() => apiPost<Table>(`/tables/${table!.id}/release`)),
+    mutationFn: () => onlineOperation(() => apiPost<Table>(`/tables/${table!.id}/release`, { expected_order_id: table!.order_id })),
     onSuccess: () => { toast.success(`${tableLabel(table!)} liberada`); invalidateTables(); onClose(); },
     onError: onErr,
   });
   const cancelTable = useMutation({
     ...onlineMutation,
-    mutationFn: (b: { reason: string; manager_pin?: string }) => onlineOperation(() => apiPost<Table>(`/tables/${table!.id}/cancel`, b)),
+    mutationFn: (b: { reason: string; manager_pin?: string }) => onlineOperation(() => apiPost<Table>(`/tables/${table!.id}/cancel`, { ...b, expected_order_id: table!.order_id })),
     onSuccess: () => { toast.success(`${tableLabel(table!)} cancelada e liberada`); invalidateTables(); onClose(); },
     onError: onErr,
   });
   const clearCall = useMutation({ mutationFn: () => apiPost<Table>(`/tables/${table!.id}/clear-call`), onSuccess: invalidateTables });
   const transfer = useMutation({
     ...onlineMutation,
-    mutationFn: (targetId: string) => onlineOperation(() => apiPost<Table>(`/tables/${table.id}/transfer`, { target_table_id: targetId })),
+    mutationFn: (targetId: string) => onlineOperation(() => apiPost<Table>(`/tables/${table.id}/transfer`, { target_table_id: targetId, expected_order_id: table.order_id })),
     onSuccess: (t) => { toast.success(`Atendimento transferido para ${tableLabel(t)}`); setTransferTo(""); invalidateTables(); onClose(); },
     onError: (error) => { onErr(error); invalidateTables(); },
   });

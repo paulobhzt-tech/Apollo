@@ -372,8 +372,10 @@ async def inventory_lots(_: dict = Depends(require("caixa"))):
 
 
 @router.post("/inventory/lots/count")
-async def count_purchase_lot(body: LotCountIn, user: dict = Depends(require("caixa"))):
-    return await with_order_transaction(lambda session: apply_lot_count(body, user, session=session))
+async def count_purchase_lot(body: LotCountIn, user: dict = Depends(require("caixa")), request: Request = None):
+    return await run_operation(request, user, "stock_lot_count", body.purchase_id, body.model_dump(mode="json"),
+        lambda session: apply_lot_count(body, user, session=session),
+        legacy=lambda: with_order_transaction(lambda session: apply_lot_count(body, user, session=session)))
 
 
 async def apply_lot_count(body: LotCountIn, user: dict, *, session=None):
@@ -419,8 +421,10 @@ async def inventory_counts(_: dict = Depends(require("caixa"))):
 
 
 @router.post("/inventory/counts", response_model=InventoryCount)
-async def register_inventory_count(body: InventoryCountIn, user: dict = Depends(require("caixa"))):
-    return await with_order_transaction(lambda session: apply_inventory_count(body, user, session=session))
+async def register_inventory_count(body: InventoryCountIn, user: dict = Depends(require("caixa")), request: Request = None):
+    return await run_operation(request, user, "stock_count", body.ingredient_id, body.model_dump(mode="json"),
+        lambda session: apply_inventory_count(body, user, session=session),
+        legacy=lambda: with_order_transaction(lambda session: apply_inventory_count(body, user, session=session)))
 
 
 async def apply_inventory_count(body: InventoryCountIn, user: dict, *, session=None):
@@ -899,10 +903,11 @@ async def list_moves(_: dict = Depends(require("caixa", "cozinha"))):
 
 @router.post("/stock/moves", response_model=Ingredient)
 async def create_move(body: StockMoveIn, user: dict = Depends(require("caixa", "cozinha")), request: Request = None):
-    if request is None or "Idempotency-Key" not in request.headers:
+    if request is None:
         return await apply_stock_move(body, user)
     return await run_operation(request, user, "stock_move", body.ingredient_id, body.model_dump(mode="json"),
-        lambda session: apply_stock_move(body, user, session=session))
+        lambda session: apply_stock_move(body, user, session=session),
+        legacy=lambda: apply_stock_move(body, user))
 
 
 async def apply_stock_move(body: StockMoveIn, user: dict, *, session=None):

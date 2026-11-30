@@ -183,31 +183,64 @@ async def set_table_status(id: str, body: TableStatusIn, _: dict = Depends(requi
     return await get_table(id)
 
 
+class ExpectedTableOrder(BaseModel):
+    expected_order_id: str | None = Field(default=None, max_length=128)
+
+
+class CancelTableIn(CancelIn, ExpectedTableOrder):
+    pass
+
+
+def check_table_order(table: dict, expected_order_id: str | None):
+    if expected_order_id is not None and table.get("order_id") != expected_order_id:
+        raise HTTPException(409, "A comanda mudou. Consulte a mesa antes de continuar.")
+
+
 @router.post("/tables/{id}/release", response_model=Table)
-async def release_table(id: str, user: dict = Depends(require(*STAFF))):
-    """Liberar: frees a table/comanda that has nothing to charge (empty or every item cancelled)."""
-    t = await get_table(id)
-    if t.get("order_id"):
-        o = await db.orders.find_one({"id": t["order_id"]}, {"_id": 0, "items": 1, "status": 1})
-        if o and o["status"] == "aberto":
-            if any(not i.get("cancelled") for i in o["items"]):
-                raise HTTPException(400, "Há itens na comanda: feche a conta ou cancele a mesa")
-            await db.orders.update_one({"id": t["order_id"]}, {"$set": {"status": "cancelado", "cancel_reason": "Liberada sem consumo",
-                                                                        "cancelled_by": user["name"], "cancelled_at": now()}})
-            await db.kitchen_tickets.update_many({"order_id": t["order_id"]}, {"$set": {"status": "entregue"}})
-    await free_table(id)
-    return await get_table(id)
+async def release_table(id: str, user: dict = Depends(require(*STAFF)),
+                        body: ExpectedTableOrder | None = None, request: Request = None):
+    """Release an order without chargeable items."""
+    expected = body.expected_order_id if body else None
+
+    async def apply(session):
+        options = {"session": session} if session is not None else {}
+        t = await get_table(id, **options)
+        check_table_order(t, expected)
+        if t.get("order_id"):
+            o = await db.orders.find_one({"id": t["order_id"]}, {"_id": 0, "items": 1, "status": 1}, **options)
+            if o and o["status"] == "aberto":
+                if any(not i.get("cancelled") for i in o["items"]):
+                    raise HTTPException(400, "Há itens na comanda: feche a conta ou cancele a mesa")
+                result = await db.orders.update_one(
+                    {"id": t["order_id"], "status": "aberto", "items": o["items"]},
+                    {"$set": {"status": "cancelado", "cancel_reason": "Liberada sem consumo",
+                              "cancelled_by": user["name"], "cancelled_at": now()}}, **options)
+                if not result.modified_count:
+                    raise HTTPException(409, "Comanda alterada durante a liberação.")
+                await db.kitchen_tickets.update_many({"order_id": t["order_id"]}, {"$set": {"status": "entregue"}}, **options)
+        await free_table(id, expected_order_id=t.get("order_id"), **options)
+        return await get_table(id, **options)
+
+    return await run_operation(request, user, "table_release", id, expected, apply)
 
 
 @router.post("/tables/{id}/cancel", response_model=Table)
-async def cancel_table(id: str, body: CancelIn, user: dict = Depends(current_user)):
-    """Cancels the whole open order of a table/comanda (stock returned, tickets closed) and frees it. Needs cancel permission or a manager PIN."""
-    from routers.operations import cancel_order
-    t = await get_table(id)
-    if not t.get("order_id"):
-        raise HTTPException(400, "Mesa sem comanda aberta")
-    await cancel_order(t["order_id"], body, user)
-    return await get_table(id)
+async def cancel_table(id: str, body: CancelTableIn, user: dict = Depends(current_user), request: Request = None):
+    from routers.operations import apply_cancel_order
+    auth = await cancel_authorizer(user, body.manager_pin)
+    expected = getattr(body, "expected_order_id", None)
+
+    async def apply(session):
+        options = {"session": session} if session is not None else {}
+        t = await get_table(id, **options)
+        check_table_order(t, expected)
+        if not t.get("order_id"):
+            raise HTTPException(400, "Mesa sem comanda aberta")
+        await apply_cancel_order(t["order_id"], body, user, auth, session=session)
+        return await get_table(id, **options)
+
+    return await run_operation(request, user, "table_cancel", id,
+        body.model_dump(mode="json", exclude={"manager_pin"}), apply)
 
 
 @router.post("/tables/{id}/clear-call", response_model=Table)
@@ -546,17 +579,22 @@ async def apply_cancel_item(id: str, item_id: str, body: CancelIn, user: dict, a
     return await refresh_totals(order["id"], **options)
 
 
+class TransferTableIn(TransferIn, ExpectedTableOrder):
+    pass
+
+
 @router.post("/tables/{id}/transfer", response_model=Table)
-async def transfer(id: str, body: TransferIn, user: dict = Depends(require(*STAFF)), request: Request = None):
+async def transfer(id: str, body: TransferTableIn, user: dict = Depends(require(*STAFF)), request: Request = None):
     if id == body.target_table_id:
         raise HTTPException(400, "Selecione uma mesa de destino diferente da origem")
     return await run_operation(request, user, "table_transfer", id, body.model_dump(mode="json"),
-        lambda session: apply_transfer(id, body.target_table_id, session=session))
+        lambda session: apply_transfer(id, body.target_table_id, expected_order_id=getattr(body, "expected_order_id", None), session=session))
 
 
-async def apply_transfer(id: str, target_id: str, *, session=None):
+async def apply_transfer(id: str, target_id: str, *, expected_order_id=None, session=None):
     options = {"session": session} if session is not None else {}
     src = await get_table(id, **options)
+    check_table_order(src, expected_order_id)
     dst = await get_table(target_id, **options)
     if not src.get("order_id"):
         raise HTTPException(400, "Mesa de origem sem comanda")
