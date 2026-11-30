@@ -22,10 +22,26 @@ cleanup() {
 trap cleanup EXIT
 suffix=$("$python_cmd" -c 'from uuid import uuid4; print(uuid4().hex[:12])')
 status=0
-run() { "$python_cmd" -m pytest -n 0 -q "$@" || status=1; }
+suite=0
+run() {
+  suite=$((suite + 1))
+  report="$fixtures/pytest-$suite.xml"
+  "$python_cmd" -m pytest -n 0 -q -ra --basetemp="$fixtures/tmp-$suite" --junitxml="$report" "$@" || status=1
+  if ! "$python_cmd" - "$report" <<'PYTEST_REPORT'
+import sys
+from xml.etree import ElementTree
+
+root = ElementTree.parse(sys.argv[1]).getroot()
+skipped = root.findall(".//testcase/skipped")
+if skipped:
+    raise SystemExit(f"Bateria obrigatória com {len(skipped)} teste(s) ignorado(s).")
+PYTEST_REPORT
+  then status=1; fi
+}
 
 # Keep the restore fixture on an untouched database. Start the seeded HTTP
 # server only for tests that exercise it, since startup itself writes indexes.
+unset BACKEND_URL
 export APOLLO_CASH_MODE=shared APOLLO_ALLOW_DISPOSABLE_RESTORE=1
 export DB_NAME="apollo_restore_test_full_$suffix"
 files=()
@@ -52,7 +68,7 @@ export APOLLO_TEST_CA_PATH="$fixtures/apollo-local-ca.crt" SSL_CERT_FILE="$fixtu
 "$python_cmd" -m uvicorn server:app --host 127.0.0.1 --port "$port" \
   --ssl-keyfile "$fixtures/server.key" --ssl-certfile "$fixtures/server.crt" >"$fixtures/server.log" 2>&1 &
 server_pid=$!
-if ! curl --retry 12 --retry-connrefused --retry-delay 1 --cacert "$APOLLO_TEST_CA_PATH" -fsS "$BACKEND_URL/api/"; then
+if ! curl --retry 12 --max-time 5 --retry-connrefused --retry-delay 1 --cacert "$APOLLO_TEST_CA_PATH" -fsS "$BACKEND_URL/api/health/ready"; then
   cat "$fixtures/server.log"
   exit 1
 fi

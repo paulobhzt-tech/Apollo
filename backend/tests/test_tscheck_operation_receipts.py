@@ -58,7 +58,7 @@ async def test_receipt_survives_a_later_cash_shift_and_rejects_changed_payload()
                            {"counted_amount": 0, "expected_session_id": next_cash.json()["id"]})).is_success
 
 
-@pytest.mark.asyncio
+@pytest.mark.asyncio(loop_scope="session")
 async def test_admitted_operation_is_ordered_with_revocation_and_rolls_back_on_failure():
     assert os.environ["DB_NAME"].startswith("apollo_p40_browser_full_")
     from fastapi import HTTPException, Request
