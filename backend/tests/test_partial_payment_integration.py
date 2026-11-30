@@ -162,6 +162,55 @@ async def test_concurrent_partial_payments_cannot_oversell(scenario):
         await db.cash_sessions.delete_one({"id": cash_id})
 
 
+async def test_two_cashiers_settle_separate_shares_after_requoting(scenario, monkeypatch):
+    monkeypatch.setenv("APOLLO_CASH_MODE", "operator")
+    table, order = scenario
+    actors = [{"id": f"{order['id']}-{index}", "name": f"Caixa fictício {index}"}
+              for index in (1, 2)]
+    cash_ids = [f"cash-{actor['id']}" for actor in actors]
+    await db.tables.insert_one(table)
+    await db.orders.insert_one(order)
+    await db.cash_sessions.insert_many([
+        {"id": cash_id, "status": "aberto", "opened_by_id": actor["id"]}
+        for cash_id, actor in zip(cash_ids, actors)
+    ])
+    try:
+        quantities = {order["items"][0]["id"]: 2}
+        selection = PartialBillIn(quantities=quantities)
+        quote = await preview_partial_bill(table["id"], selection, actors[0])
+        bodies = [
+            PartialPaymentIn(
+                quantities=quantities, client_ref=f"partial-{actor['id']}",
+                expected_order_id=quote["order_id"], expected_revision=quote["revision"],
+                payment=PayIn(payments=[Payment(method="dinheiro", amount=20)], emit_invoice=False),
+            )
+            for actor in actors
+        ]
+        results = await asyncio.gather(*(
+            pay_partial_bill(table["id"], body, actor) for body, actor in zip(bodies, actors)
+        ), return_exceptions=True)
+        conflicts = [index for index, result in enumerate(results) if isinstance(result, HTTPException)]
+        assert len(conflicts) == 1, results
+        loser = conflicts[0]
+        assert results[loser].status_code == 409
+        assert results[1 - loser]["order"]["cash_session_id"] == cash_ids[1 - loser]
+        fresh_quote = await preview_partial_bill(table["id"], selection, actors[loser])
+        fresh = bodies[loser].model_copy(update={"expected_revision": fresh_quote["revision"]})
+        second = await pay_partial_bill(table["id"], fresh, actors[loser])
+        assert second["order"]["cash_session_id"] == cash_ids[loser]
+        replay = await pay_partial_bill(table["id"], fresh, actors[loser])
+        assert replay["order"]["id"] == second["order"]["id"]
+        receipts = await db.orders.find({"parent_order_id": order["id"]}).to_list(3)
+        assert len(receipts) == 2
+        assert method_totals(receipts)["dinheiro"] == 40
+        remaining = await db.orders.find_one({"id": order["id"]})
+        assert remaining["total"] == 10
+    finally:
+        await db.orders.delete_many({"$or": [{"id": order["id"]}, {"parent_order_id": order["id"]}]})
+        await db.tables.delete_one({"id": table["id"]})
+        await db.cash_sessions.delete_many({"id": {"$in": cash_ids}})
+
+
 async def test_concurrent_purchases_and_transaction_rollback(monkeypatch):
     from models.schemas import PurchaseIn
     from routers import catalog
