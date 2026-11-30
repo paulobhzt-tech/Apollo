@@ -395,9 +395,11 @@ function resumePendingOperations() {
 
 window.addEventListener("online", () => { emit(); resumePendingOperations(); });
 window.addEventListener("offline", emit);
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") resumePendingOperations();
-});
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") resumePendingOperations();
+  });
+}
 setInterval(resumePendingOperations, 60_000);
 export async function syncTableSubmissions(expectedContext?: QueueContext) {
   const context = activeContext;

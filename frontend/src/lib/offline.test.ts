@@ -14,7 +14,6 @@ beforeEach(async () => {
   vi.resetModules(); storage.clear(); post.mockReset(); get.mockReset(); get.mockResolvedValue(CONTEXT);
   vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
   vi.stubGlobal("navigator", { onLine: true });
-  vi.stubGlobal("document", { addEventListener: vi.fn(), visibilityState: "visible" });
   vi.useFakeTimers();
   const offline = await import("./offline");
   offline.setQueueContext(CONTEXT);
@@ -245,7 +244,6 @@ it.each(["/tables/1/transfer", "/tables/1/cancel", "/tables/1/pay", "/tables/1/p
     expect(onlineMutation).toEqual({ networkMode: "always", retry: false });
     await expect(onlineOperation(send)).rejects.toMatchObject({ body: { detail: expect.stringContaining("Nenhuma solicitação foi enviada") } });
     vi.stubGlobal("navigator", { onLine: true });
-  vi.stubGlobal("document", { addEventListener: vi.fn(), visibilityState: "visible" });
     await vi.advanceTimersByTimeAsync(60000);
     expect(post).not.toHaveBeenCalled();
     await onlineOperation(send);
