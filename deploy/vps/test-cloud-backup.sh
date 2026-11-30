@@ -134,9 +134,10 @@ directory="$fixture/remote/backups"
 names=(apollo-20000101T000000Z-aaaa1111.archive.gz.age apollo-20000102T000000Z-bbbb2222.archive.gz.age
        apollo-20000103T000000Z-cccc3333.archive.gz.age)
 for expired in "${names[@]}"; do
-  touch "$directory/$expired" "$directory/$expired.sha256"
+  rclone copyto "$fixture/verified-restore.json" "$APOLLO_BACKUP_REMOTE/$expired"
+  rclone copyto "$fixture/verified-restore.json" "$APOLLO_BACKUP_REMOTE/$expired.sha256"
 done
-touch "$directory/unrelated"
+rclone copyto "$fixture/verified-restore.json" "$APOLLO_BACKUP_REMOTE/unrelated"
 APOLLO_BACKUP_KEEP_DAYS=1 APOLLO_BACKUP_KEEP_MINIMUM=2 python3 "$scripts/prune-cloud-backups.py"
 [[ ! -e "$directory/${names[0]}" && ! -e "$directory/${names[0]}.sha256" ]]
 [[ ! -e "$directory/${names[1]}" && ! -e "$directory/${names[1]}.sha256" ]]

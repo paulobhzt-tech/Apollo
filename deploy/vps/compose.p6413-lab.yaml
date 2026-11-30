@@ -1,0 +1,44 @@
+# Use only a new, explicitly named experimental Compose project.
+services:
+  mongo:
+    image: mongo:7.0
+    command: ["mongod", "--replSet", "apollo", "--bind_ip_all", "--keyFile", "/run/apollo/mongo-key"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${APOLLO_MONGO_USER:?Configure o usuário exclusivo do laboratório}
+      MONGO_INITDB_ROOT_PASSWORD: ${APOLLO_MONGO_PASSWORD:?Configure a senha exclusiva do laboratório}
+    volumes:
+      - mongo_data:/data/db
+      - ${APOLLO_MONGO_KEY_FILE:?Informe a chave local do replica set}:/run/apollo/mongo-key:ro
+    networks: [private]
+    security_opt: [no-new-privileges:true]
+
+  apollo:
+    image: ${APOLLO_IMAGE:?Informe a imagem experimental vinculada ao SHA}
+    depends_on:
+      - mongo
+    environment:
+      DB_NAME: apollo_p6413_lab
+      MONGO_URL: ${APOLLO_MONGO_URL:?Informe a URI autenticada da réplica dedicada}
+      APP_URL: ${APOLLO_HTTPS_ORIGIN:?Informe a origem HTTPS de homologação}
+      COOKIE_SECURE: "true"
+      APOLLO_CASH_MODE: operator
+      APOLLO_REQUIRE_OPERATION_KEYS: "1"
+      APOLLO_MFA_KEY: ${APOLLO_MFA_KEY:?Informe uma chave MFA de laboratório}
+      CORS_ORIGINS: ${APOLLO_HTTPS_ORIGIN}
+      WEBHOOK_CRON_SECRET: ${APOLLO_WEBHOOK_CRON_SECRET:?Informe o segredo de laboratório}
+    ports:
+      - "127.0.0.1:${APOLLO_LOOPBACK_PORT:?Escolha uma porta livre}:10000"
+    networks: [private]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:10000/api/health/ready', timeout=3).close()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+networks:
+  private:
+    internal: true
+
+volumes:
+  mongo_data:
