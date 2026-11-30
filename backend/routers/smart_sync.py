@@ -10,6 +10,7 @@ from pymongo.errors import DuplicateKeyError
 
 from lib.auth import current_user, require, require_recent_admin, session_identity
 from lib.db import db
+from lib.operation_receipts import operation_state
 from lib.smart_devices import COOKIE, device_key, scope
 from lib.sync_identity import sync_context
 from routers.access_recovery import digest, throttle
@@ -144,7 +145,7 @@ async def change_policy(body: Policy, request: Request, admin: dict = Depends(re
 
 class ReviewIn(BaseModel):
     reference: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
-    kind: Literal["sale", "table_items", "offline_table"]
+    kind: Literal["sale", "table_items", "offline_table", "operation"]
     reason: Literal["refused", "unknown", "conflict", "access", "restored"]
 
 
@@ -196,8 +197,55 @@ async def dashboard(response: Response, admin: dict = Depends(require())):
     if not admin.get("tenant_id"):
         print_agents = await db.print_agents.find({}, {"_id": 0, "id": 1, "name": 1, "station": 1, "active": 1,
                                                      "last_seen": 1, "last_outcome": 1, "last_outcome_at": 1}).limit(100).to_list(100)
-    restored = await db.settings.find_one({"_id": "smart_sync_last_restore"}, {"at": 1})
+    restored = await db.settings.find_one({"_id": "smart_sync_last_restore"}, {"at": 1, "operation_epoch": 1})
+    receipt_query = {**identity, "epoch": (restored or {}).get("operation_epoch")}
+    receipts = await db.operation_receipts.find(receipt_query, {"_id": 0, "reference": 1, "kind": 1,
+        "confirmed_at": 1, "actor_id": 1}).sort("confirmed_at", -1).limit(30).to_list(30)
+    alerts = []
+    for device in devices:
+        observation = device.get("observation") or {}
+        if device["status"] == "authorized" and device["connection"] in {"unstable", "offline"}:
+            alerts.append({"kind": "contact", "source": device["name"], "at": device.get("last_seen_at")})
+        if observation.get("pending", 0) >= policy.backlog_threshold:
+            alerts.append({"kind": "backlog", "source": device["name"], "at": device.get("last_seen_at")})
+    for agent in print_agents:
+        if agent.get("active") and agent.get("last_outcome") == "indeterminate":
+            alerts.append({"kind": "print", "source": agent["name"], "at": agent.get("last_outcome_at")})
+    backup = None
+    if not admin.get("tenant_id"):
+        from routers.serverbackup import cloud_backup_status
+        cloud = cloud_backup_status(admin)
+        backup = {"status": cloud["status"], "latest": cloud["latest"], "last_restore": cloud["last_restore"]}
+        if cloud["status"] in {"failed", "overdue", "unavailable"}:
+            alerts.append({"kind": "backup", "source": "Backup externo",
+                           "at": cloud["history"][0].at if cloud["history"] else None})
     response.headers["Cache-Control"] = "no-store"
     return {"at": stamp, "database": "reachable", "policy": policy, "devices": devices, "reviews": reviews,
             "total_devices": await db.smart_sync_devices.count_documents(identity),
-            "print_agents": print_agents, "last_restore": (restored or {}).get("at")}
+            "print_agents": print_agents, "last_restore": (restored or {}).get("at"),
+            "receipts": receipts, "alerts": alerts, "backup": backup}
+
+class OperationLookup(BaseModel):
+    reference: str = Field(min_length=16, max_length=128)
+
+
+@router.get("/operations/epoch")
+async def receipt_epoch(response: Response, user: dict = Depends(current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    marker = await db.settings.find_one({"_id": "smart_sync_last_restore"}, {"operation_epoch": 1, "operation_ready": 1})
+    if marker and marker.get("operation_ready") is False:
+        raise HTTPException(503, "Restauração em andamento.")
+    if marker and not marker.get("operation_epoch"):
+        # Upgrade markers written by P64.12 without reauthorizing old references.
+        marker = await db.settings.find_one_and_update(
+            {"_id": "smart_sync_last_restore", "operation_epoch": None},
+            {"$set": {"operation_epoch": uuid.uuid4().hex}}, return_document=True)
+        if not marker:
+            marker = await db.settings.find_one({"_id": "smart_sync_last_restore"})
+    return {"epoch": marker.get("operation_epoch") if marker else None, **await sync_context(user)}
+
+
+@router.post("/operations/lookup")
+async def lookup_operation(body: OperationLookup, response: Response, user: dict = Depends(current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    return await operation_state(user, body.reference)

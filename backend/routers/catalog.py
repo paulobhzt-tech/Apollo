@@ -4,13 +4,14 @@ from uuid import NAMESPACE_URL, uuid5
 
 from bson import ObjectId
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Request, APIRouter, Depends, HTTPException, Query
 from pymongo.errors import DuplicateKeyError
 
 from lib.audit import audit_event
 from lib.inventory_recovery import counter_stock_evidence, recovery_token
 from lib.auth import current_user, require
 from lib.db import db
+from lib.operation_receipts import run_operation
 from lib.orders import ingredient_map, local_today, now, product_cost
 from models.schemas import (BulkDeleteIn, Category, CategoryIn, Ingredient, IngredientIn, IngredientUpdateIn, OkOut, Product, ProductIn, Supplier, SupplierIn,
                             StockMove, StockMoveIn, ProductionBatch, ProductionBatchIn, Purchase, PurchaseIn, InventoryCount, InventoryCountIn, LotCountIn)
@@ -897,8 +898,16 @@ async def list_moves(_: dict = Depends(require("caixa", "cozinha"))):
 
 
 @router.post("/stock/moves", response_model=Ingredient)
-async def create_move(body: StockMoveIn, user: dict = Depends(require("caixa", "cozinha"))):
-    ing = await db.ingredients.find_one({"id": body.ingredient_id}, {"_id": 0})
+async def create_move(body: StockMoveIn, user: dict = Depends(require("caixa", "cozinha")), request: Request = None):
+    if request is None or "Idempotency-Key" not in request.headers:
+        return await apply_stock_move(body, user)
+    return await run_operation(request, user, "stock_move", body.ingredient_id, body.model_dump(mode="json"),
+        lambda session: apply_stock_move(body, user, session=session))
+
+
+async def apply_stock_move(body: StockMoveIn, user: dict, *, session=None):
+    options = {"session": session} if session is not None else {}
+    ing = await db.ingredients.find_one({"id": body.ingredient_id}, {"_id": 0}, **options)
     if not ing:
         raise HTTPException(404, "Insumo não encontrado")
     if ing.get("unit") == "un" and not body.qty.is_integer():
@@ -911,7 +920,7 @@ async def create_move(body: StockMoveIn, user: dict = Depends(require("caixa", "
         # Conditional atomic decrement prevents recording losses greater than the stock.
         result = await db.ingredients.update_one(
             {"id": ing["id"], "stock": {"$gte": body.qty}},
-            {"$inc": {"stock": -round(body.qty, 4)}, "$set": {"updated_at": now()}},
+            {"$inc": {"stock": -round(body.qty, 4)}, "$set": {"updated_at": now()}}, **options,
         )
         if not result.modified_count:
             raise HTTPException(409, "Estoque insuficiente para registrar a perda")
@@ -933,7 +942,7 @@ async def create_move(body: StockMoveIn, user: dict = Depends(require("caixa", "
             stock_filter["$or"] = [{"stock": {"$gte": round(body.qty, 4)}}, {"block_negative_stock": False}]
         result = await db.ingredients.update_one(
             stock_filter,
-            {"$inc": {"stock": round(delta, 4)}, "$set": {"updated_at": now()}},
+            {"$inc": {"stock": round(delta, 4)}, "$set": {"updated_at": now()}}, **options,
         )
         if not result.matched_count:
             raise HTTPException(409, "Estoque alterado ou insuficiente. Atualize e tente novamente.")
@@ -942,5 +951,5 @@ async def create_move(body: StockMoveIn, user: dict = Depends(require("caixa", "
         note=body.note, by_name=user["name"],
         reason=body.reason or "" if body.type == "perda" else "",
         cost_total=round(abs(delta) * ing.get("cost_per_unit", 0), 2) if body.type == "perda" else 0,
-    ).model_dump())
-    return await db.ingredients.find_one({"id": ing["id"]}, {"_id": 0})
+    ).model_dump(), **options)
+    return await db.ingredients.find_one({"id": ing["id"]}, {"_id": 0}, **options)

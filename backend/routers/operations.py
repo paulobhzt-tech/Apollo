@@ -1,4 +1,3 @@
-import asyncio
 import hashlib
 import json
 import os
@@ -7,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import Request, APIRouter, Depends, HTTPException, Query
-from pymongo.errors import DuplicateKeyError, PyMongoError
+from pymongo.errors import DuplicateKeyError
 
 from lib.demo_guard import delivery_simulation_enabled
 from lib.counter_sale_gate import counter_sale_gate
@@ -18,6 +17,7 @@ from lib.auth import cancel_authorizer, current_user, require
 from lib.sync_identity import validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.db import db
+from lib.operation_receipts import run_operation, with_order_transaction as order_transaction
 from lib.orders import (MARKET_FEES, build_items, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
                         fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, refresh_totals)
 from models.schemas import (CancelIn, CashCloseIn, CashMovement, CashMoveIn, CashOpenIn, CashSession,
@@ -98,20 +98,7 @@ async def counter_sale_replay(existing: dict, body: QuickSaleIn, user: dict):
 
 
 async def with_order_transaction(operation):
-    topology = await db.command("hello")
-    if topology.get("setName") or topology.get("msg") == "isdbgrid":
-        # Motor can surface a transient commit failure from the transaction
-        # context manager before its own commit retry handler runs.
-        for attempt in range(3):
-            try:
-                async with await db.client.start_session() as session:
-                    return await session.with_transaction(operation)
-            except PyMongoError as error:
-                if (attempt == 2 or error.has_error_label("UnknownTransactionCommitResult")
-                        or not error.has_error_label("TransientTransactionError")):
-                    raise
-                await asyncio.sleep(0.01 * (2 ** attempt))
-    return await operation(None)
+    return await order_transaction(operation, database=db)
 
 
 async def record_counter_sale(body: QuickSaleIn, user: dict, *, session=None):
@@ -161,9 +148,11 @@ async def list_orders(status: Optional[str] = None, channel: Optional[str] = Non
 
 
 @router.post("/orders/{id}/cancel", response_model=Order)
-async def cancel_order(id: str, body: CancelIn, user: dict = Depends(current_user)):
+async def cancel_order(id: str, body: CancelIn, user: dict = Depends(current_user), request: Request = None):
     auth = await cancel_authorizer(user, body.manager_pin)
-    order = await with_order_transaction(lambda session: apply_cancel_order(id, body, user, auth, session=session))
+    order = await run_operation(request, user, "order_cancel", id,
+        body.model_dump(mode="json", exclude={"manager_pin"}), lambda session: apply_cancel_order(id, body, user, auth, session=session),
+        legacy=lambda: with_order_transaction(lambda session: apply_cancel_order(id, body, user, auth, session=session)))
     return order_for_operator(order, user)
 
 
@@ -232,10 +221,12 @@ async def apply_cancel_order(id: str, body: CancelIn, user: dict, auth: str, *, 
 
 
 @router.post("/orders/{id}/items/{item_id}/refund", response_model=Order)
-async def refund_item(id: str, item_id: str, body: CancelIn, user: dict = Depends(current_user)):
+async def refund_item(id: str, item_id: str, body: CancelIn, user: dict = Depends(current_user), request: Request = None):
     """Cancel one item. Open orders: just removed. Paid orders: partial refund (estorno) recorded on the order."""
     auth = await cancel_authorizer(user, body.manager_pin)
-    order = await with_order_transaction(lambda session: apply_refund_item(id, item_id, body, user, auth, session=session))
+    order = await run_operation(request, user, "item_refund", [id, item_id],
+        body.model_dump(mode="json", exclude={"manager_pin"}), lambda session: apply_refund_item(id, item_id, body, user, auth, session=session),
+        legacy=lambda: with_order_transaction(lambda session: apply_refund_item(id, item_id, body, user, auth, session=session)))
     return order_for_operator(order, user)
 
 
@@ -534,25 +525,31 @@ async def cash_history(user: dict = Depends(require("caixa")), start: str = "", 
 
 
 @router.post("/cash/open", response_model=CashSession)
-async def cash_open(body: CashOpenIn, user: dict = Depends(require("caixa"))):
+async def cash_open(body: CashOpenIn, user: dict = Depends(require("caixa")), request: Request = None):
     if independent_cash():
         await prepare_cash_mode()
-    if await current_cash(**cash_scope(user)):
+    return await run_operation(request, user, "cash_open", None, body.model_dump(mode="json"),
+        lambda session: apply_cash_open(body, user, session=session),
+        legacy=lambda: apply_cash_open(body, user))
+
+
+async def apply_cash_open(body: CashOpenIn, user: dict, *, session=None):
+    if await current_cash(**cash_scope(user), session=session):
         raise HTTPException(400, "Já existe um caixa aberto")
     s = CashSession(opened_by_id=user["id"] if independent_cash() else None, opened_by_name=user["name"], opening_amount=body.opening_amount, opening_note=body.note.strip(),
                     audit_events=[audit_event("cash_opened", user, reason=body.note.strip(), values={"opening_amount": body.opening_amount})]).model_dump()
     try:
-        await db.cash_sessions.insert_one(dict(s))
+        await db.cash_sessions.insert_one(dict(s), session=session)
     except DuplicateKeyError:
         raise HTTPException(409, "Já existe um caixa aberto") from None
     return s
 
 
 @router.post("/cash/movement", response_model=CashSession)
-async def cash_move(body: CashMoveIn, user: dict = Depends(require("caixa"))):
-    if independent_cash():
-        return await with_order_transaction(lambda session: apply_cash_move(body, user, session=session))
-    return await apply_cash_move(body, user)
+async def cash_move(body: CashMoveIn, user: dict = Depends(require("caixa")), request: Request = None):
+    return await run_operation(request, user, "cash_movement", body.expected_session_id, body.model_dump(mode="json", exclude={"client_ref"}),
+        lambda session: apply_cash_move(body, user, session=session),
+        legacy=None if independent_cash() else lambda: apply_cash_move(body, user))
 
 
 async def apply_cash_move(body: CashMoveIn, user: dict, *, session=None):
@@ -592,10 +589,10 @@ async def apply_cash_move(body: CashMoveIn, user: dict, *, session=None):
 
 
 @router.post("/cash/close", response_model=CashSession)
-async def cash_close(body: CashCloseIn, user: dict = Depends(require("caixa"))):
-    if independent_cash():
-        return await with_order_transaction(lambda session: apply_cash_close(body, user, session=session))
-    return await apply_cash_close(body, user)
+async def cash_close(body: CashCloseIn, user: dict = Depends(require("caixa")), request: Request = None):
+    return await run_operation(request, user, "cash_close", body.expected_session_id, body.model_dump(mode="json"),
+        lambda session: apply_cash_close(body, user, session=session),
+        legacy=None if independent_cash() else lambda: apply_cash_close(body, user))
 
 
 async def apply_cash_close(body: CashCloseIn, user: dict, *, session=None):

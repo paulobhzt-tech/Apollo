@@ -12,7 +12,7 @@ from pymongo.errors import DuplicateKeyError
 from lib.audit import audit_event
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
 from lib.auth import authenticated_identity, cancel_authorizer, current_user, require
-from lib.db import client, db
+from lib.db import db
 from lib.sync_identity import sync_context, validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table, move_stock, new_order, next_seq, now, order_for_operator, validate_methods, validate_payment_details,
@@ -20,7 +20,7 @@ from lib.orders import (build_items, card_payment_audit, create_ticket, current_
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
                             OrderItemIn, SyncContext, TablePayIn, TableStatusIn, TableUpdate, TransferIn, table_label)
 
-from routers.operations import with_order_transaction
+from lib.operation_receipts import run_operation, with_order_transaction
 
 router = APIRouter()
 STAFF = ("caixa", "garcom")
@@ -95,7 +95,7 @@ async def delete_table(id: str, _: dict = Depends(require("caixa"))):
 
 
 @router.post("/tables/{id}/open", response_model=Table)
-async def open_table(id: str, body: OpenTableIn, user: dict = Depends(require(*STAFF))):
+async def open_table(id: str, body: OpenTableIn, user: dict = Depends(require(*STAFF)), request: Request = None):
     async def open_in_session(session):
         options = {"session": session} if session is not None else {}
         t = await get_table(id, **options)
@@ -106,7 +106,7 @@ async def open_table(id: str, body: OpenTableIn, user: dict = Depends(require(*S
         )
         return await get_table(id, **options)
 
-    return await with_order_transaction(open_in_session)
+    return await run_operation(request, user, "table_open", id, body.model_dump(mode="json"), open_in_session)
 
 
 class RegisteredCustomerIn(BaseModel):
@@ -500,9 +500,11 @@ async def sync_offline_table(body: OfflineTableIn, user: dict = Depends(require(
 
 
 @router.post("/tables/{id}/items/{item_id}/cancel", response_model=Order)
-async def cancel_item(id: str, item_id: str, body: CancelIn, user: dict = Depends(current_user)):
+async def cancel_item(id: str, item_id: str, body: CancelIn, user: dict = Depends(current_user), request: Request = None):
     auth = await cancel_authorizer(user, body.manager_pin)
-    order = await with_order_transaction(lambda session: apply_cancel_item(id, item_id, body, user, auth, session=session))
+    order = await run_operation(request, user, "table_cancel_item", [id, item_id],
+        body.model_dump(mode="json", exclude={"manager_pin"}),
+        lambda session: apply_cancel_item(id, item_id, body, user, auth, session=session))
     return order_for_operator(order, user)
 
 
@@ -545,10 +547,11 @@ async def apply_cancel_item(id: str, item_id: str, body: CancelIn, user: dict, a
 
 
 @router.post("/tables/{id}/transfer", response_model=Table)
-async def transfer(id: str, body: TransferIn, _: dict = Depends(require(*STAFF))):
+async def transfer(id: str, body: TransferIn, user: dict = Depends(require(*STAFF)), request: Request = None):
     if id == body.target_table_id:
         raise HTTPException(400, "Selecione uma mesa de destino diferente da origem")
-    return await with_order_transaction(lambda session: apply_transfer(id, body.target_table_id, session=session))
+    return await run_operation(request, user, "table_transfer", id, body.model_dump(mode="json"),
+        lambda session: apply_transfer(id, body.target_table_id, session=session))
 
 
 async def apply_transfer(id: str, target_id: str, *, session=None):
@@ -706,7 +709,7 @@ class MergeTablesIn(BaseModel):
 
 
 @router.post("/tables/{id}/merge", response_model=Table)
-async def merge_tables(id: str, body: MergeTablesIn, _: dict = Depends(require("caixa"))):
+async def merge_tables(id: str, body: MergeTablesIn, user: dict = Depends(require("caixa")), request: Request = None):
     """Join two open bills atomically without creating a sale or moving stock again.
 
     Destination remains open; source order is archived as merged. Requires MongoDB
@@ -714,67 +717,64 @@ async def merge_tables(id: str, body: MergeTablesIn, _: dict = Depends(require("
     """
     if id == body.target_table_id:
         raise HTTPException(400, "Escolha uma mesa diferente")
-    from pymongo.errors import PyMongoError
-    try:
-        async with await client.start_session() as session:
-            async with session.start_transaction():
-                src = await db.tables.find_one({"id": id}, session=session)
-                dst = await db.tables.find_one({"id": body.target_table_id}, session=session)
-                if not src or not dst:
-                    raise HTTPException(404, "Mesa não encontrada")
-                if not src.get("order_id") or not dst.get("order_id"):
-                    raise HTTPException(400, "As duas mesas precisam estar abertas")
-                source = await db.orders.find_one({"id": src["order_id"], "status": "aberto"}, session=session)
-                target = await db.orders.find_one({"id": dst["order_id"], "status": "aberto"}, session=session)
-                if not source or not target:
-                    raise HTTPException(409, "Comanda alterada. Atualize as mesas.")
-                if source.get("payments") or target.get("payments"):
-                    raise HTTPException(400, "Não é possível juntar comandas com pagamentos registrados")
-                source_items = source.get("items", [])
-                target_items = target.get("items", [])
-                if {i["id"] for i in target_items} & {i["id"] for i in source_items}:
-                    raise HTTPException(409, "Itens duplicados entre comandas; revise antes de juntar")
-                all_items = target_items + source_items
-                active = [i for i in all_items if not i.get("cancelled")]
-                subtotal = round(sum(float(i.get("qty", 0)) * float(i.get("unit_price", 0)) for i in active), 2)
-                guests = list(dict.fromkeys((dst.get("customers") or []) + (src.get("customers") or [])))
-                result = await db.orders.update_one(
-                    {"id": target["id"], "status": "aberto"},
-                    {"$set": {"items": all_items, "subtotal": subtotal, "total": subtotal,
-                              "cmv": round(sum(float(i.get("qty", 0)) * float(i.get("unit_cost", 0)) for i in active), 2)}},
-                    session=session)
-                if result.modified_count != 1:
-                    raise HTTPException(409, "Destino alterado durante a junção")
-                archived = await db.orders.update_one(
-                    {"id": source["id"], "status": "aberto"},
-                    {"$set": {"status": "cancelado", "cancel_reason": "Conta reunida em outra mesa", "merged_into_order_id": target["id"],
-                              "merged_at": now(), "items": [], "subtotal": 0, "total": 0, "cmv": 0}},
-                    session=session)
-                if archived.modified_count != 1:
-                    raise HTTPException(409, "Origem alterada durante a junção")
-                await db.kitchen_tickets.update_many(
-                    {"order_id": source["id"]},
-                    {"$set": {"order_id": target["id"], "table_id": dst["id"], "table_number": dst["number"]}},
-                    session=session)
-                updated_dst = await db.tables.update_one(
-                    {"id": dst["id"], "order_id": target["id"]},
-                    {"$set": {"total": subtotal, "customers": guests,
-                              "people": max(1, int(src.get("people") or 1) + int(dst.get("people") or 1))}},
-                    session=session)
-                if updated_dst.modified_count != 1:
-                    raise HTTPException(409, "Mesa de destino alterada durante a junção")
-                updated_src = await db.tables.update_one(
-                    {"id": src["id"], "order_id": source["id"]},
-                    {"$set": {"status": "livre", "order_id": None, "total": 0,
-                              "customer_name": "", "customers": [], "people": 0,
-                              "waiter_id": None, "waiter_name": "", "opened_at": None, "call": ""},
-                     "$unset": {"split_request": ""}},
-                    session=session)
-                if updated_src.modified_count != 1:
-                    raise HTTPException(409, "Mesa de origem alterada durante a junção")
-    except PyMongoError as exc:
-        raise HTTPException(503, "Junção exige MongoDB com transações habilitadas; nenhuma mesa foi alterada") from exc
-    return await get_table(body.target_table_id)
+    async def apply(session):
+        src = await db.tables.find_one({"id": id}, session=session)
+        dst = await db.tables.find_one({"id": body.target_table_id}, session=session)
+        if not src or not dst:
+            raise HTTPException(404, "Mesa não encontrada")
+        if not src.get("order_id") or not dst.get("order_id"):
+            raise HTTPException(400, "As duas mesas precisam estar abertas")
+        source = await db.orders.find_one({"id": src["order_id"], "status": "aberto"}, session=session)
+        target = await db.orders.find_one({"id": dst["order_id"], "status": "aberto"}, session=session)
+        if not source or not target:
+            raise HTTPException(409, "Comanda alterada. Atualize as mesas.")
+        if source.get("payments") or target.get("payments"):
+            raise HTTPException(400, "Não é possível juntar comandas com pagamentos registrados")
+        source_items = source.get("items", [])
+        target_items = target.get("items", [])
+        if {i["id"] for i in target_items} & {i["id"] for i in source_items}:
+            raise HTTPException(409, "Itens duplicados entre comandas; revise antes de juntar")
+        all_items = target_items + source_items
+        active = [i for i in all_items if not i.get("cancelled")]
+        subtotal = round(sum(float(i.get("qty", 0)) * float(i.get("unit_price", 0)) for i in active), 2)
+        guests = list(dict.fromkeys((dst.get("customers") or []) + (src.get("customers") or [])))
+        result = await db.orders.update_one(
+            {"id": target["id"], "status": "aberto"},
+            {"$set": {"items": all_items, "subtotal": subtotal, "total": subtotal,
+                      "cmv": round(sum(float(i.get("qty", 0)) * float(i.get("unit_cost", 0)) for i in active), 2)}},
+            session=session)
+        if result.modified_count != 1:
+            raise HTTPException(409, "Destino alterado durante a junção")
+        archived = await db.orders.update_one(
+            {"id": source["id"], "status": "aberto"},
+            {"$set": {"status": "cancelado", "cancel_reason": "Conta reunida em outra mesa", "merged_into_order_id": target["id"],
+                      "merged_at": now(), "items": [], "subtotal": 0, "total": 0, "cmv": 0}},
+            session=session)
+        if archived.modified_count != 1:
+            raise HTTPException(409, "Origem alterada durante a junção")
+        await db.kitchen_tickets.update_many(
+            {"order_id": source["id"]},
+            {"$set": {"order_id": target["id"], "table_id": dst["id"], "table_number": dst["number"]}},
+            session=session)
+        updated_dst = await db.tables.update_one(
+            {"id": dst["id"], "order_id": target["id"]},
+            {"$set": {"total": subtotal, "customers": guests,
+                      "people": max(1, int(src.get("people") or 1) + int(dst.get("people") or 1))}},
+            session=session)
+        if updated_dst.modified_count != 1:
+            raise HTTPException(409, "Mesa de destino alterada durante a junção")
+        updated_src = await db.tables.update_one(
+            {"id": src["id"], "order_id": source["id"]},
+            {"$set": {"status": "livre", "order_id": None, "total": 0,
+                      "customer_name": "", "customers": [], "people": 0,
+                      "waiter_id": None, "waiter_name": "", "opened_at": None, "call": ""},
+             "$unset": {"split_request": ""}},
+            session=session)
+        if updated_src.modified_count != 1:
+            raise HTTPException(409, "Mesa de origem alterada durante a junção")
+
+    return await run_operation(request, user, "table_merge", id, body.model_dump(mode="json"), apply,
+        legacy=lambda: with_order_transaction(apply, required=True))
 
 
 @router.get("/tables/split-requests/pending")
@@ -859,22 +859,11 @@ class PartialPaymentIn(PartialBillIn):
 
 
 @router.post("/tables/{id}/partial-bill/pay", response_model=SaleResult)
-async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends(require("caixa"))):
+async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends(require("caixa")), request: Request = None):
     """Atomically move selected units to a separate paid order; never deduct stock twice.
 
     Requires MongoDB replica-set transactions. Standalone databases fail closed.
     """
-    if body.payment.emit_invoice:
-        raise HTTPException(400, "Emissão fiscal parcial ainda não habilitada. Use comprovante não fiscal.")
-    if body.payment.fiado_customer_id or any(p.method == "fiado" for p in body.payment.payments):
-        raise HTTPException(400, "Fiado não está habilitado no pagamento parcial")
-    validate_payment_details(body.payment)
-    await validate_methods([p.method for p in body.payment.payments])
-    if any(p.method in ("credito", "debito") and not p.brand for p in body.payment.payments):
-        raise HTTPException(400, "Informe a bandeira do cartão")
-    cash = await current_cash(**cash_scope(user))
-    if not cash:
-        raise HTTPException(400, "Abra o caixa para receber pagamentos")
     request_data = body.model_dump(mode="json", exclude={"client_ref"})
     # Preserve fingerprints of requests sent before the preview fields existed.
     for key in ("expected_order_id", "expected_subtotal", "expected_remaining_subtotal"):
@@ -884,105 +873,112 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
     fingerprint = hashlib.sha256(json.dumps(
         request_data, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
     ).encode()).hexdigest()
-    # Allocate the sequence before the transaction: a skipped number is preferable
-    # to a non-transactional counter update inside a financial transaction.
-    number = await next_seq("order")
-    from pymongo.errors import PyMongoError
-    try:
-        async with await client.start_session() as session:
-            async with session.start_transaction():
-                previous = await db.orders.find_one({"client_ref": body.client_ref}, {"_id": 0}, session=session)
-                if previous:
-                    if independent_cash():
-                        receipt_cash = await db.cash_sessions.find_one({"id": previous.get("cash_session_id")}, session=session)
-                        if not receipt_cash or receipt_cash.get("opened_by_id") != user["id"]:
-                            raise HTTPException(403, "Pagamento parcial registrado em outro caixa.")
-                    parent_id = previous.get("parent_order_id")
-                    origin = previous.get("partial_table_id")
-                    if parent_id and origin is None:
-                        parent = await db.orders.find_one({"id": parent_id}, {"table_id": 1}, session=session)
-                        origin = (parent or {}).get("table_id")
-                    recorded_fingerprint = previous.get("request_fingerprint")
-                    if (not parent_id or origin != id or previous.get("status") != "pago"
-                            or (recorded_fingerprint and recorded_fingerprint != fingerprint)):
-                        raise HTTPException(409, "Referência de pagamento já usada em outra operação")
-                    return {"order": previous, "invoice": None}
-                await claim_cash(cash, session=session)
-                table = await db.tables.find_one({"id": id}, session=session)
-                if not table or not table.get("order_id"):
-                    raise HTTPException(400, "Mesa sem comanda aberta")
-                if body.expected_order_id is not None and table["order_id"] != body.expected_order_id:
-                    raise HTTPException(409, "A comanda mudou. Calcule a divisão novamente.")
-                order = await db.orders.find_one({"id": table["order_id"], "status": "aberto"}, session=session)
-                if not order:
-                    raise HTTPException(409, "Comanda foi alterada ou fechada")
-                chosen = []
-                remaining = []
-                for item in order["items"]:
-                    qty = body.quantities.get(item["id"], 0)
-                    if (qty > (0 if item.get("cancelled") else item["qty"])
-                            or (item.get("sale_unit", "un") == "un" and qty != int(qty))):
-                        raise HTTPException(400, f"Quantidade inválida: {item['name']}")
-                    if qty:
-                        chosen.append({**item, "qty": qty})
-                    if item["qty"] > qty:
-                        remaining.append({**item, "qty": round(item["qty"] - qty, 4)})
-                if not chosen or any(k not in {i["id"] for i in order["items"]} for k in body.quantities):
-                    raise HTTPException(400, "Selecione itens válidos")
-                guest = body.customer_name.strip()
-                if guest:
-                    known = table.get("customers") or []
-                    if guest not in known:
-                        raise HTTPException(400, "Cliente não cadastrado na mesa")
-                    if any(i.get("customer_name") not in ("", guest, None) for i in chosen):
-                        raise HTTPException(400, "Há itens de outro cliente na seleção")
-                available = {item["id"]: item for item in order["items"] if not item.get("cancelled")}
-                subtotal, remaining_sub = partial_bill_totals(available, body.quantities)
-                if body.expected_remaining_subtotal is not None and remaining_sub != body.expected_remaining_subtotal:
-                    raise HTTPException(409, "O saldo da comanda mudou. Calcule a divisão novamente.")
-                if body.expected_subtotal is not None and subtotal != body.expected_subtotal:
-                    raise HTTPException(409, "O subtotal mudou. Calcule a divisão novamente.")
-                if body.payment.discount > subtotal:
-                    raise HTTPException(400, "Desconto maior que o valor dos itens selecionados")
-                service_fee = round(subtotal * body.payment.service_pct / 100, 2)
-                total = round(subtotal - body.payment.discount + service_fee, 2)
-                paid = round(sum(p.amount for p in body.payment.payments), 2)
-                change = round(paid - total, 2)
-                if change < -0.009:
-                    raise HTTPException(400, "Pagamento insuficiente")
-                if change > sum(p.amount for p in body.payment.payments if p.method == "dinheiro") + 0.009:
-                    raise HTTPException(400, "Troco somente em dinheiro")
-                # The separate order has no table_id: it must not release the open table.
-                receipt = Order(number=number, channel="mesa", source="mesa",
-                    table_number=table["number"], table_label=table_label(table),
-                    items=[OrderItem(**i) for i in chosen], status="pago",
-                    customer={"name": guest},
-                    subtotal=subtotal, discount=body.payment.discount, service_fee=service_fee,
-                    total=total, payments=body.payment.payments,
-                    change=max(0, change), paid_at=now(), cash_session_id=cash["id"],
-                    client_ref=body.client_ref, request_fingerprint=fingerprint, waiter_id=order.get("waiter_id"),
-                    waiter_name=order.get("waiter_name", ""),
-                    audit_events=[audit_event("partial_payment_recorded", user, correlation=body.client_ref, reason=body.payment.discount_reason.strip(),
-                        values={"total": total, "discount": body.payment.discount, "service_fee": service_fee,
-                                "change": max(0, change), **card_payment_audit(body.payment)})],
-                    cmv=round(sum(i["qty"] * i.get("unit_cost", 0) for i in chosen), 2)).model_dump()
-                receipt["parent_order_id"] = order["id"]
-                receipt["partial_table_id"] = id
-                await db.orders.insert_one(dict(receipt), session=session)
-                result = await db.orders.update_one({"id": order["id"], "status": "aberto"},
-                    {"$set": {"items": remaining, "subtotal": remaining_sub, "total": remaining_sub}}, session=session)
-                if result.modified_count != 1:
-                    raise HTTPException(409, "Comanda alterada. Refaça a divisão.")
-                await db.tables.update_one({"id": id, "order_id": order["id"]},
-                    {"$set": {"total": remaining_sub}, "$unset": {"split_request": ""}}, session=session)
-                return {"order": receipt, "invoice": None}
-    except PyMongoError as exc:
-        raise HTTPException(503, "Pagamento parcial exige MongoDB com transações habilitadas; nenhuma cobrança foi registrada") from exc
+    async def apply(session):
+        previous = await db.orders.find_one({"client_ref": body.client_ref}, {"_id": 0}, session=session)
+        if previous:
+            if independent_cash():
+                receipt_cash = await db.cash_sessions.find_one({"id": previous.get("cash_session_id")}, session=session)
+                if not receipt_cash or receipt_cash.get("opened_by_id") != user["id"]:
+                    raise HTTPException(403, "Pagamento parcial registrado em outro caixa.")
+            parent_id = previous.get("parent_order_id")
+            origin = previous.get("partial_table_id")
+            if parent_id and origin is None:
+                parent = await db.orders.find_one({"id": parent_id}, {"table_id": 1}, session=session)
+                origin = (parent or {}).get("table_id")
+            recorded_fingerprint = previous.get("request_fingerprint")
+            if (not parent_id or origin != id or previous.get("status") != "pago"
+                    or (recorded_fingerprint and recorded_fingerprint != fingerprint)):
+                raise HTTPException(409, "Referência de pagamento já usada em outra operação")
+            return {"order": previous, "invoice": None}
+        if body.payment.emit_invoice:
+            raise HTTPException(400, "Emissão fiscal parcial ainda não habilitada. Use comprovante não fiscal.")
+        if body.payment.fiado_customer_id or any(p.method == "fiado" for p in body.payment.payments):
+            raise HTTPException(400, "Fiado não está habilitado no pagamento parcial")
+        validate_payment_details(body.payment)
+        await validate_methods([p.method for p in body.payment.payments])
+        if any(p.method in ("credito", "debito") and not p.brand for p in body.payment.payments):
+            raise HTTPException(400, "Informe a bandeira do cartão")
+        cash = await current_cash(**cash_scope(user), session=session)
+        if not cash:
+            raise HTTPException(400, "Abra o caixa para receber pagamentos")
+        number = await next_seq("order", session=session)
+        await claim_cash(cash, session=session)
+        table = await db.tables.find_one({"id": id}, session=session)
+        if not table or not table.get("order_id"):
+            raise HTTPException(400, "Mesa sem comanda aberta")
+        if body.expected_order_id is not None and table["order_id"] != body.expected_order_id:
+            raise HTTPException(409, "A comanda mudou. Calcule a divisão novamente.")
+        order = await db.orders.find_one({"id": table["order_id"], "status": "aberto"}, session=session)
+        if not order:
+            raise HTTPException(409, "Comanda foi alterada ou fechada")
+        chosen = []
+        remaining = []
+        for item in order["items"]:
+            qty = body.quantities.get(item["id"], 0)
+            if (qty > (0 if item.get("cancelled") else item["qty"])
+                    or (item.get("sale_unit", "un") == "un" and qty != int(qty))):
+                raise HTTPException(400, f"Quantidade inválida: {item['name']}")
+            if qty:
+                chosen.append({**item, "qty": qty})
+            if item["qty"] > qty:
+                remaining.append({**item, "qty": round(item["qty"] - qty, 4)})
+        if not chosen or any(k not in {i["id"] for i in order["items"]} for k in body.quantities):
+            raise HTTPException(400, "Selecione itens válidos")
+        guest = body.customer_name.strip()
+        if guest:
+            known = table.get("customers") or []
+            if guest not in known:
+                raise HTTPException(400, "Cliente não cadastrado na mesa")
+            if any(i.get("customer_name") not in ("", guest, None) for i in chosen):
+                raise HTTPException(400, "Há itens de outro cliente na seleção")
+        available = {item["id"]: item for item in order["items"] if not item.get("cancelled")}
+        subtotal, remaining_sub = partial_bill_totals(available, body.quantities)
+        if body.expected_remaining_subtotal is not None and remaining_sub != body.expected_remaining_subtotal:
+            raise HTTPException(409, "O saldo da comanda mudou. Calcule a divisão novamente.")
+        if body.expected_subtotal is not None and subtotal != body.expected_subtotal:
+            raise HTTPException(409, "O subtotal mudou. Calcule a divisão novamente.")
+        if body.payment.discount > subtotal:
+            raise HTTPException(400, "Desconto maior que o valor dos itens selecionados")
+        service_fee = round(subtotal * body.payment.service_pct / 100, 2)
+        total = round(subtotal - body.payment.discount + service_fee, 2)
+        paid = round(sum(p.amount for p in body.payment.payments), 2)
+        change = round(paid - total, 2)
+        if change < -0.009:
+            raise HTTPException(400, "Pagamento insuficiente")
+        if change > sum(p.amount for p in body.payment.payments if p.method == "dinheiro") + 0.009:
+            raise HTTPException(400, "Troco somente em dinheiro")
+        # The separate order has no table_id: it must not release the open table.
+        receipt = Order(number=number, channel="mesa", source="mesa",
+            table_number=table["number"], table_label=table_label(table),
+            items=[OrderItem(**i) for i in chosen], status="pago",
+            customer={"name": guest},
+            subtotal=subtotal, discount=body.payment.discount, service_fee=service_fee,
+            total=total, payments=body.payment.payments,
+            change=max(0, change), paid_at=now(), cash_session_id=cash["id"],
+            client_ref=body.client_ref, request_fingerprint=fingerprint, waiter_id=order.get("waiter_id"),
+            waiter_name=order.get("waiter_name", ""),
+            audit_events=[audit_event("partial_payment_recorded", user, correlation=body.client_ref, reason=body.payment.discount_reason.strip(),
+                values={"total": total, "discount": body.payment.discount, "service_fee": service_fee,
+                        "change": max(0, change), **card_payment_audit(body.payment)})],
+            cmv=round(sum(i["qty"] * i.get("unit_cost", 0) for i in chosen), 2)).model_dump()
+        receipt["parent_order_id"] = order["id"]
+        receipt["partial_table_id"] = id
+        await db.orders.insert_one(dict(receipt), session=session)
+        result = await db.orders.update_one({"id": order["id"], "status": "aberto"},
+            {"$set": {"items": remaining, "subtotal": remaining_sub, "total": remaining_sub}}, session=session)
+        if result.modified_count != 1:
+            raise HTTPException(409, "Comanda alterada. Refaça a divisão.")
+        await db.tables.update_one({"id": id, "order_id": order["id"]},
+            {"$set": {"total": remaining_sub}, "$unset": {"split_request": ""}}, session=session)
+        return {"order": receipt, "invoice": None}
+    operation = lambda: with_order_transaction(apply, required=True)
+    return await run_operation(request, user, "table_partial_payment", id, request_data, apply, legacy=operation)
 
 
 @router.post("/tables/{id}/pay", response_model=SaleResult)
-async def pay_table(id: str, body: TablePayIn, user: dict = Depends(require("caixa"))):
-    return await with_order_transaction(lambda session: apply_pay_table(id, body, user, session=session))
+async def pay_table(id: str, body: TablePayIn, user: dict = Depends(require("caixa")), request: Request = None):
+    return await run_operation(request, user, "table_payment", id, body.model_dump(mode="json"),
+        lambda session: apply_pay_table(id, body, user, session=session))
 
 
 async def apply_pay_table(id: str, body: TablePayIn, user: dict, *, session=None):

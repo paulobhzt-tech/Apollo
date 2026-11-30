@@ -35,6 +35,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     "smart_sync_devices": [_id_idx(), IndexModel([("proof_hash", ASCENDING)], name="device_proof", unique=True),
                            IndexModel([("server_id", ASCENDING), ("establishment_id", ASCENDING), ("created_at", DESCENDING)], name="device_scope")],
     "smart_sync_policy": [IndexModel([("server_id", ASCENDING), ("establishment_id", ASCENDING)], name="policy_scope", unique=True)],
+    "operation_receipts": [IndexModel([("server_id", ASCENDING), ("establishment_id", ASCENDING),
+                                       ("epoch", ASCENDING), ("confirmed_at", DESCENDING)], name="receipt_history")],
     "smart_sync_reviews": [IndexModel([("server_id", ASCENDING), ("establishment_id", ASCENDING), ("at", DESCENDING)], name="review_scope")],
     "operator_terminals": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
     "login_attempts": [IndexModel([("expires_at", ASCENDING)], name="login_attempts_ttl", expireAfterSeconds=0)],

@@ -8,11 +8,12 @@ import re
 import unicodedata
 from datetime import date, timedelta, datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from lib.auth import current_user, require
 from lib.orders import local_today
 from lib.db import db
+from lib.operation_receipts import run_operation
 from models.schemas import (AccountCategory, AccountCategoryIn, Bill, BillAlerts, BillIn, BillPayIn, BillSummary, OkOut,
                             PaymentMethodCfg, PaymentMethodIn)
 
@@ -112,7 +113,7 @@ async def delete_cat(id: str, _: dict = Depends(require())):
 
 
 # ---------- contas a pagar / receber ----------
-async def audit_bill_change(action: str, actor: dict, bill: dict) -> None:
+async def audit_bill_change(action: str, actor: dict, bill: dict, *, session=None) -> None:
     """Keep a minimal, immutable audit event for financial status changes."""
     await db.bill_audit.insert_one({
         "at": datetime.now(timezone.utc),
@@ -121,7 +122,7 @@ async def audit_bill_change(action: str, actor: dict, bill: dict) -> None:
         "bill_id": bill["id"],
         "kind": bill.get("kind", ""),
         "status": bill["status"],
-    })
+    }, session=session)
 
 
 @router.get("/bills/audit")
@@ -233,41 +234,62 @@ async def update_bill(id: str, body: BillIn, _: dict = Depends(require())):
 
 
 @router.post("/bills/{id}/pay", response_model=Bill)
-async def pay_bill(id: str, body: BillPayIn, user: dict = Depends(require("caixa"))):
+async def pay_bill(id: str, body: BillPayIn, user: dict = Depends(require("caixa")), request: Request = None):
+    return await run_operation(request, user, "bill_pay", id, body.model_dump(),
+        lambda session: apply_pay_bill(id, body, user, session=session),
+        legacy=lambda: apply_pay_bill(id, body, user))
+
+
+async def apply_pay_bill(id: str, body: BillPayIn, user: dict, *, session=None):
     """Atomically settle an open bill; a concurrent payment cannot settle it twice."""
+    options = {"session": session} if session is not None else {}
     updated = await db.bills.find_one_and_update(
         {"id": id, "status": "aberto"},
         {"$set": {"status": "pago", **body.model_dump()}},
-        projection={"_id": 0}, return_document=True,
+        projection={"_id": 0}, return_document=True, **options,
     )
     if updated:
-        await audit_bill_change("paid", user, updated)
+        await audit_bill_change("paid", user, updated, **options)
         return updated
-    existing = await db.bills.find_one({"id": id}, {"_id": 0, "status": 1})
+    existing = await db.bills.find_one({"id": id}, {"_id": 0, "status": 1}, **options)
     if not existing:
         raise HTTPException(404, "Conta não encontrada")
     raise HTTPException(409, "Conta já baixada ou cancelada. Atualize a lista.")
 
 
 @router.post("/bills/{id}/reopen", response_model=Bill)
-async def reopen_bill(id: str, user: dict = Depends(require())):
+async def reopen_bill(id: str, user: dict = Depends(require()), request: Request = None):
+    return await run_operation(request, user, "bill_reopen", id, None,
+        lambda session: apply_reopen_bill(id, user, session=session),
+        legacy=lambda: apply_reopen_bill(id, user))
+
+
+async def apply_reopen_bill(id: str, user: dict, *, session=None):
+    options = {"session": session} if session is not None else {}
     updated = await db.bills.find_one_and_update(
         {"id": id, "status": {"$in": ["pago", "cancelado"]}},
         {"$set": {"status": "aberto", "paid_date": None, "paid_amount": 0, "payment_method": ""}},
-        projection={"_id": 0}, return_document=True,
+        projection={"_id": 0}, return_document=True, **options,
     )
     if not updated:
         raise HTTPException(409, "Conta inexistente ou já aberta. Atualize a lista.")
-    await audit_bill_change("reopened", user, updated)
+    await audit_bill_change("reopened", user, updated, **options)
     return updated
 
 
 @router.post("/bills/{id}/cancel", response_model=Bill)
-async def cancel_bill(id: str, user: dict = Depends(require())):
-    b = await db.bills.find_one_and_update({"id": id, "status": "aberto"}, {"$set": {"status": "cancelado"}}, projection={"_id": 0}, return_document=True)
+async def cancel_bill(id: str, user: dict = Depends(require()), request: Request = None):
+    return await run_operation(request, user, "bill_cancel", id, None,
+        lambda session: apply_cancel_bill(id, user, session=session),
+        legacy=lambda: apply_cancel_bill(id, user))
+
+
+async def apply_cancel_bill(id: str, user: dict, *, session=None):
+    options = {"session": session} if session is not None else {}
+    b = await db.bills.find_one_and_update({"id": id, "status": "aberto"}, {"$set": {"status": "cancelado"}}, projection={"_id": 0}, return_document=True, **options)
     if not b:
         raise HTTPException(400, "Só contas em aberto podem ser canceladas")
-    await audit_bill_change("cancelled", user, b)
+    await audit_bill_change("cancelled", user, b, **options)
     return b
 
 

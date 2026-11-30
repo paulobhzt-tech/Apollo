@@ -18,12 +18,15 @@ export class ApiError extends Error {
 
 type JsonBody = unknown;
 
-async function request<T>(method: string, path: string, body?: JsonBody, signal?: AbortSignal): Promise<T> {
+async function request<T>(method: string, path: string, body?: JsonBody, signal?: AbortSignal, reference?: string): Promise<T> {
   // Auth rides the httpOnly session cookie automatically — never add auth headers here.
   const res = await fetch(`${BASE}${path}`, {
     method,
     signal,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(reference ? { "Idempotency-Key": reference } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -40,7 +43,65 @@ async function request<T>(method: string, path: string, body?: JsonBody, signal?
 // The response type is yours to declare: nothing infers across the Python boundary, so a
 // TS interface here mirrors the endpoint's Pydantic model by hand — keep the two in sync.
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
-export const apiPost = <T>(path: string, body?: JsonBody, signal?: AbortSignal) => request<T>("POST", path, body ?? null, signal);
+const receiptedPosts = [
+  /^\/cash\/(open|movement|close)$/,
+  /^\/stock\/moves$/,
+  /^\/tables\/[^/]+\/(open|transfer|merge|pay|partial-bill\/pay|items\/[^/]+\/cancel)$/,
+  /^\/orders\/[^/]+\/(cancel|items\/[^/]+\/refund)$/,
+  /^\/bills\/[^/]+\/(pay|reopen|cancel)$/,
+];
+
+function stableBody(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableBody);
+  if (value === null || typeof value !== "object") return value;
+  const entries = Object.entries(value).filter(([name]) => name !== "manager_pin" && name !== "client_ref");
+  entries.sort(([left], [right]) => left.localeCompare(right));
+  return Object.fromEntries(entries.map(([name, item]) => [name, stableBody(item)]));
+}
+
+async function receiptedPost<T>(path: string, body: JsonBody, signal?: AbortSignal): Promise<T> {
+  const context = await request<{
+    epoch: string | null; server_id: string; establishment_id: string; operator_id: string;
+  }>("GET", "/smart-sync/operations/epoch", undefined, signal);
+  const intent = JSON.stringify([context.server_id, context.establishment_id, context.operator_id, path, stableBody(body)]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(intent));
+  const key = "apollo-operation:" + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const execute = async () => {
+    const pending = localStorage.getItem(key);
+    const reference = pending ?? (context.epoch ? context.epoch + "_" : "") + crypto.randomUUID();
+    if (pending) {
+      const receipt = await request<{ state: "confirmed" | "absent" }>(
+        "POST", "/smart-sync/operations/lookup", { reference }, signal,
+      );
+      if (receipt.state === "absent" && /\/(pay|refund|cancel)$/.test(path)) {
+        await request("POST", "/smart-sync/reviews", {
+          reference, kind: "operation", reason: "unknown",
+        }, signal);
+        throw new ApiError(409, { detail: "Resultado incerto. Solicitação registrada na central de conciliação." });
+      }
+    } else {
+      // Persist before transmission so a reload can recover a lost confirmation.
+      localStorage.setItem(key, reference);
+    }
+    try {
+      const result = await request<T>("POST", path, body, signal, reference);
+      localStorage.removeItem(key);
+      return result;
+    } catch (error) {
+      if (!pending && error instanceof ApiError && error.status >= 400 && error.status < 500
+          && ![408, 429].includes(error.status)) {
+        localStorage.removeItem(key);
+      }
+      throw error;
+    }
+  };
+  return navigator.locks ? navigator.locks.request(key, execute) : execute();
+}
+
+export const apiPost = <T>(path: string, body?: JsonBody, signal?: AbortSignal) =>
+  receiptedPosts.some((pattern) => pattern.test(path))
+    ? receiptedPost<T>(path, body ?? null, signal)
+    : request<T>("POST", path, body ?? null, signal);
 export const apiPut = <T>(path: string, body?: JsonBody) => request<T>("PUT", path, body ?? null);
 export const apiPatch = <T>(path: string, body?: JsonBody) =>
   request<T>("PATCH", path, body ?? null);

@@ -13,6 +13,14 @@ const labels: Record<string, string> = {
   online: "Online", unstable: "Conexão instável", offline: "Offline", unknown: "Desconhecido", blocked: "Bloqueado",
   open: "Aguardando conciliação", reviewed: "Revisada", retain: "Preservada",
 };
+const backupLabels: Record<string, string> = {
+  unconfigured: "Sem destino configurado", waiting: "Aguardando primeira cópia", running: "Em execução",
+  verified: "Cópia verificada", failed: "Falha", overdue: "Atrasado", unavailable: "Consulta indisponível",
+};
+const alertLabels: Record<string, string> = {
+  contact: "Contato atrasado", backlog: "Fila acima do limite",
+  print: "Resultado de impressão indeterminado", backup: "Verificação do backup necessária",
+};
 type Event = { action: string; actor_id: string; at: string };
 type Device = {id: string; name: string; kind: string; status: string; build?: string; version?: string;
   last_operator_id?: string; connection?: string; last_seen_at?: string; last_confirmed_at?: string;
@@ -21,7 +29,10 @@ type Review = {id: string; reference: string; kind: string; reason: string; oper
   status: string; at: string; events: Event[]};
 type Policy = {enforced: boolean; interval_seconds: number; unstable_seconds: number; disconnected_seconds: number; backlog_threshold: number};
 type PrintAgent = {id: string; name: string; station: string; active: boolean; last_seen?: string; last_outcome?: string; last_outcome_at?: string};
-type Dashboard = {last_restore?: string; print_agents: PrintAgent[]; total_devices: number; database: string; policy: Policy; devices: Device[]; reviews: Review[]};
+type Dashboard = {last_restore?: string;
+  receipts: {reference: string; kind: string; actor_id: string; confirmed_at: string}[];
+  alerts: {kind: string; source: string; at?: string}[];
+  backup?: { status: string; latest?: { at: string }; last_restore?: { at: string; duration_seconds: number } }; print_agents: PrintAgent[]; total_devices: number; database: string; policy: Policy; devices: Device[]; reviews: Review[]};
 type Contact = {contact_at: string; confirmed_at?: string; interval_seconds: number; device_status: string};
 
 export function useSmartContact(context: QueueContext | null, open: boolean, offline: boolean, pending: number, review: number, sending: boolean) {
@@ -126,6 +137,25 @@ export function SmartSyncDashboard() {
           </article>)}
         </div>
         {data.last_restore && <p role="status" className="text-sm">Restauração detectada em {fmtDateTime(data.last_restore)}. Recibos ausentes exigem revisão.</p>}
+        {data.backup && <section className="space-y-1">
+          <h3 className="font-medium">Backup externo</h3>
+          <p className="text-sm">{backupLabels[data.backup.status] ?? data.backup.status}
+            {data.backup.latest && ` · Última cópia verificada em ${fmtDateTime(data.backup.latest.at)}`}
+            {data.backup.last_restore && ` · Restauração de teste: ${data.backup.last_restore.duration_seconds} s em ${fmtDateTime(data.backup.last_restore.at)}`}</p>
+        </section>}
+        {data.alerts.length > 0 && <section className="space-y-1">
+          <h3 className="font-medium">Alertas de sincronização</h3>
+          {data.alerts.map(alert => <p key={`${alert.kind}-${alert.source}-${alert.at}`} className="text-sm">
+            {alert.source} · {alertLabels[alert.kind]} · {fmtDateTime(alert.at ?? null)}
+          </p>)}
+        </section>}
+        <section className="space-y-1">
+          <h3 className="font-medium">Recibos transacionais recentes</h3>
+          {data.receipts.length === 0 && <p className="text-sm">Nenhum recibo no período exibido.</p>}
+          {data.receipts.map(receipt => <p key={`${receipt.actor_id}-${receipt.reference}`} className="break-all text-sm">
+            {receipt.kind} · {receipt.reference} · {receipt.actor_id} · {fmtDateTime(receipt.confirmed_at)}
+          </p>)}
+        </section>
         {data.print_agents.length > 0 && <section className="space-y-2">
           <h3 className="font-medium">Apollo Print Bridge</h3>
           {data.print_agents.map(agent => <p key={agent.id} className="break-words text-sm">
