@@ -68,14 +68,26 @@ function clearOperation(key: string) {
   else localStorage.removeItem(key);
 }
 
+function requiresExternalReview(path: string, body: JsonBody): boolean {
+  const input = body as {method?: string; payment_method?: string; payments?: {method: string}[];
+    payment?: { payments?: {method: string}[] }} | null;
+  if (path.endsWith("/receive")) return input?.method !== "dinheiro";
+  if (path.endsWith("/pay")) {
+    if (path.startsWith("/bills/")) return input?.payment_method !== "dinheiro";
+    const payments = input?.payment?.payments ?? input?.payments;
+    return !payments?.length || payments.some(payment => payment.method !== "dinheiro");
+  }
+  return /\/(refund|cancel|reverse)$/.test(path);
+}
+
 async function receiptedPost<T>(path: string, body: JsonBody, signal?: AbortSignal): Promise<T> {
   const context = await request<{
     epoch: string | null; server_id: string; establishment_id: string; operator_id: string;
   }>("GET", "/smart-sync/operations/epoch", undefined, signal);
-  const requiresReview = /\/(pay|receive|refund|cancel|reverse)$/.test(path);
+  const financialTarget = /\/(pay|receive|refund|cancel|reverse)$/.test(path);
   const identity = [context.server_id, context.establishment_id, context.operator_id, path];
   // An unsettled financial action also blocks a changed payment amount for the same target.
-  const intent = JSON.stringify(requiresReview ? identity : [...identity, stableBody(body)]);
+  const intent = JSON.stringify(financialTarget ? identity : [...identity, stableBody(body)]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(intent));
   const key = "apollo-operation:" + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const execute = async () => {
@@ -85,7 +97,10 @@ async function receiptedPost<T>(path: string, body: JsonBody, signal?: AbortSign
       const receipt = await request<{ state: "confirmed" | "absent" }>(
         "POST", "/smart-sync/operations/lookup", { reference }, signal,
       );
-      if (receipt.state === "absent" && requiresReview) {
+      if (receipt.state !== "absent" && receipt.state !== "confirmed") {
+        throw new ApiError(503, { detail: "O servidor não confirmou o estado da operação." });
+      }
+      if (receipt.state === "absent" && requiresExternalReview(path, body)) {
         await request("POST", "/smart-sync/reviews", {
           reference, kind: "operation", reason: "unknown",
         }, signal);

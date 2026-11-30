@@ -556,15 +556,23 @@ test("Fiado reutiliza recebimento pendente após recarregar", async ({ page }) =
   const customer = { id: "fiado-test", name: "Cliente fictício", phone: "", balance: 50, credit_limit: 100 };
   await page.route("**/api/customers", (route) => route.fulfill({ json: [customer] }));
   const requests: unknown[] = [];
+  await page.route("**/api/smart-sync/operations/epoch", (route) => route.fulfill({
+    json: { epoch: null, server_id: "servidor-fiado", establishment_id: "lab-fiado", operator_id: "caixa-teste" },
+  }));
+  await page.route("**/api/smart-sync/operations/lookup", (route) => route.fulfill({ json: { state: "absent" } }));
   await page.route("**/api/customers/fiado-test/receive", (route) => {
-    requests.push(route.request().postDataJSON());
+    requests.push({ body: route.request().postDataJSON(), reference: route.request().headers()["idempotency-key"] });
     return requests.length === 1 ? route.abort("connectionreset") : route.fulfill({ json: { ...customer, balance: 0 } });
   });
   await page.goto("/login");
   await signIn(page, "caixa-teste");
   await page.goto("/fiado");
   await page.getByTestId("fiado-receive-fiado-test").click();
+  const failedAttempt = page.waitForEvent("requestfailed", {
+    predicate: request => request.url().endsWith("/api/customers/fiado-test/receive"),
+  });
   await page.getByTestId("fiado-receive-confirm").click();
+  await failedAttempt;
   await expect(page.getByTestId("fiado-receive-confirm")).toHaveText("Conferir recebimento pendente");
   await page.reload();
   await page.getByTestId("fiado-receive-fiado-test").click();
