@@ -152,6 +152,50 @@ async def test_partial_payment_replay_and_cash_reconciliation(scenario):
         await db.cash_sessions.delete_one({"id": cash_id})
 
 
+async def test_partial_fiado_records_one_debt_and_reverses_it_with_receipt(scenario):
+    table, order = scenario
+    cash_id, customer_id = uuid.uuid4().hex, uuid.uuid4().hex
+    actor = {"id": "fictitious-admin", "name": "Caixa fictício", "role": "admin"}
+    await db.tables.insert_one(table)
+    await db.orders.insert_one(order)
+    try:
+        await db.cash_sessions.insert_one({"id": cash_id, "status": "aberto", "opened_by_id": actor["id"]})
+        await db.fiado_customers.insert_one({"id": customer_id, "name": "Cliente fictício", "balance": 0, "credit_limit": 10})
+        body = PartialPaymentIn(
+            quantities={order["items"][0]["id"]: 2},
+            client_ref="partial-" + uuid.uuid4().hex,
+            payment=PayIn(payments=[Payment(method="dinheiro", amount=9), Payment(method="fiado", amount=11)],
+                          fiado_customer_id=customer_id, emit_invoice=False))
+        with pytest.raises(HTTPException, match="Limite de crédito"):
+            await pay_partial_bill(table["id"], body, actor)
+        assert (await db.orders.find_one({"id": order["id"]}))["total"] == 50
+        assert await db.customer_moves.count_documents({"customer_id": customer_id}) == 0
+
+        body.payment.payments = [Payment(method="dinheiro", amount=10), Payment(method="fiado", amount=10)]
+        receipt = (await pay_partial_bill(table["id"], body, actor))["order"]
+        assert receipt["fiado_customer_id"] == customer_id
+        assert receipt["parent_order_id"] == order["id"]
+        assert (await db.orders.find_one({"id": order["id"]}))["total"] == 30
+        assert (await pay_partial_bill(table["id"], body, actor))["order"]["id"] == receipt["id"]
+        purchase = await db.customer_moves.find_one({"customer_id": customer_id, "type": "compra"})
+        assert purchase["amount"] == 10 and purchase["order_number"] == receipt["number"]
+        assert purchase["operator_id"] == actor["id"]
+        assert await db.customer_moves.count_documents({"customer_id": customer_id}) == 1
+        assert (await db.fiado_customers.find_one({"id": customer_id}))["balance"] == 10
+
+        reversed_receipt = await refund_item(receipt["id"], receipt["items"][0]["id"],
+                                             CancelIn(reason="Estorno fictício"), actor)
+        assert method_totals([reversed_receipt]) == {"dinheiro": 0, "fiado": 0}
+        assert (await db.fiado_customers.find_one({"id": customer_id}))["balance"] == 0
+        assert (await db.orders.find_one({"id": order["id"]}))["total"] == 30
+    finally:
+        await db.orders.delete_many({"$or": [{"id": order["id"]}, {"parent_order_id": order["id"]}]})
+        await db.tables.delete_one({"id": table["id"]})
+        await db.cash_sessions.delete_one({"id": cash_id})
+        await db.fiado_customers.delete_one({"id": customer_id})
+        await db.customer_moves.delete_many({"customer_id": customer_id})
+
+
 @pytest.mark.parametrize("changed", ["expected_order_id", "expected_subtotal", "expected_revision"])
 async def test_partial_payment_rejects_stale_preview_and_records_shared_payer(scenario, changed):
     table, order = scenario

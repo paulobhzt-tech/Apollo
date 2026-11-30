@@ -65,8 +65,8 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
   const cfg = usePayMethods();
   const METHODS = useMemo(() => {
     const list = cfg.data ?? ORDER.map((k, i) => ({ key: k, name: PAY_LABEL[k], active: true, sort: i }));
-    return list.filter((m) => m.active && (!partialMode || m.key !== "fiado")).sort((a, b) => a.sort - b.sort).map((m) => ({ m: m.key, label: m.name, icon: ICONS[m.key] ?? Ticket }));
-  }, [cfg.data, partialMode]);
+    return list.filter((m) => m.active).sort((a, b) => a.sort - b.sort).map((m) => ({ m: m.key, label: m.name, icon: ICONS[m.key] ?? Ticket }));
+  }, [cfg.data]);
   const [amount, setAmount] = useState("");
   const emptyCardFields = { pos_terminal: "", authorization_code: "", nsu: "", acquirer: "", installments: "" };
   const [cardFields, setCardFields] = useState(emptyCardFields);

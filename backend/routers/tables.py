@@ -16,8 +16,9 @@ from lib.auth import authenticated_identity, cancel_authorizer, current_user, re
 from lib.db import db
 from lib.sync_identity import sync_context, validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
-from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table, move_stock, new_order, next_seq, now, order_for_operator, validate_methods, validate_payment_details,
-                        refresh_totals)
+from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table,
+                        move_stock, new_order, next_seq, now, order_for_operator, record_fiado_payment, refresh_totals,
+                        validate_fiado_payment, validate_methods, validate_payment_details)
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
                             OrderItemIn, SyncContext, TablePayIn, TableStatusIn, TableUpdate, TransferIn, table_label)
 
@@ -954,8 +955,6 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
             return {"order": previous, "invoice": None}
         if body.payment.emit_invoice:
             raise HTTPException(400, "Emissão fiscal parcial ainda não habilitada. Use comprovante não fiscal.")
-        if body.payment.fiado_customer_id or any(p.method == "fiado" for p in body.payment.payments):
-            raise HTTPException(400, "Fiado não está habilitado no pagamento parcial")
         validate_payment_details(body.payment)
         await validate_methods([p.method for p in body.payment.payments])
         if any(p.method in ("credito", "debito") and not p.brand for p in body.payment.payments):
@@ -1011,6 +1010,9 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
             raise HTTPException(400, "Pagamento insuficiente")
         if change > sum(p.amount for p in body.payment.payments if p.method == "dinheiro") + 0.009:
             raise HTTPException(400, "Troco somente em dinheiro")
+        fiado, customer_id = await validate_fiado_payment(body.payment, session=session)
+        if customer_id:
+            await record_fiado_payment(customer_id, fiado, number, user, session=session)
         # The separate order has no table_id: it must not release the open table.
         receipt = Order(number=number, channel="mesa", source="mesa",
             table_number=table["number"], table_label=table_label(table),
@@ -1018,7 +1020,7 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
             customer={"name": guest},
             subtotal=subtotal, discount=body.payment.discount, service_fee=service_fee,
             total=total, payments=body.payment.payments,
-            change=max(0, change), paid_at=now(), cash_session_id=cash["id"],
+            change=max(0, change), paid_at=now(), cash_session_id=cash["id"], fiado_customer_id=customer_id,
             client_ref=body.client_ref, request_fingerprint=fingerprint, waiter_id=order.get("waiter_id"),
             waiter_name=order.get("waiter_name", ""),
             audit_events=[audit_event("partial_payment_recorded", user, correlation=body.client_ref, reason=body.payment.discount_reason.strip(),
