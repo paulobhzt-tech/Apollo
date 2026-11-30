@@ -148,7 +148,7 @@ export function setForcedOffline(v: boolean) {
   forced = v;
   kv.set("pdv_force_offline", v ? "1" : "0");
   emit();
-  if (!isOffline()) void syncTableSubmissions();
+  if (!isOffline()) resumePendingOperations();
 }
 export function enqueue(sale: QueuedSale, submittedOnline = false) {
   if (!activeContext) throw new Error("Entre novamente para confirmar estabelecimento, servidor e operador antes de salvar offline");
@@ -202,6 +202,13 @@ export function cachedMenu(): Product[] {
 }
 
 let syncing = false;
+let syncingTableSubmissions = false;
+let sendingTableSubmissions = false;
+const isSynchronizing = () => syncing || sendingTableSubmissions;
+
+function notifySyncState() {
+  listeners.forEach(listener => listener());
+}
 export async function syncQueue(options: { force?: boolean; expectedContext?: QueueContext } = {}): Promise<{ synced: number; failed: number }> {
   if (syncing || isOffline() || !activeContext || (options.expectedContext && !sameContext(options.expectedContext, activeContext))) return { synced: 0, failed: 0 };
   const context = { ...activeContext };
@@ -224,6 +231,7 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
   if (syncing || isOffline() || !sameContext(activeContext, context)) return { synced: 0, failed: 0 };
   const { KEY, REJ_KEY, LOG_KEY } = queueKeys(context);
   syncing = true;
+  notifySyncState();
   let synced = 0;
   let failed = 0;
   const remaining: QueuedSale[] = [];
@@ -308,6 +316,7 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
     }
   } finally {
     syncing = false;
+    notifySyncState();
   }
   return { synced, failed };
 }
@@ -316,7 +325,8 @@ export function useOffline() {
   const offline = useSyncExternalStore(subscribe, isOffline);
   const queue = useSyncExternalStore(subscribe, () => cachedQueue);
   const rejected = useSyncExternalStore(subscribe, () => cachedRejected);
-  return { offline, forced, queue, rejected, context: activeContext };
+  const synchronizing = useSyncExternalStore(subscribe, isSynchronizing);
+  return { offline, forced, queue, rejected, synchronizing, context: activeContext };
 }
 
 export function lastSync(): { at: string; synced: number; failed: number; pending: number } | null {
@@ -377,14 +387,18 @@ window.addEventListener("storage", (event) => {
     if (event.key === KEY && read().length && !isOffline()) void backgroundSync();
   }
 });
-window.addEventListener("online", () => { emit(); void backgroundSync(); void syncTableSubmissions(); });
-window.addEventListener("offline", emit);
-setInterval(() => {
-  if (read().length) void backgroundSync();
+function resumePendingOperations() {
+  if (isOffline() || !activeContext) return;
+  if (cachedQueue.length) void backgroundSync();
   void syncTableSubmissions();
-}, 60_000);
+}
 
-let syncingTableSubmissions = false;
+window.addEventListener("online", () => { emit(); resumePendingOperations(); });
+window.addEventListener("offline", emit);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") resumePendingOperations();
+});
+setInterval(resumePendingOperations, 60_000);
 export async function syncTableSubmissions(expectedContext?: QueueContext) {
   const context = activeContext;
   if (!context || isOffline() || syncingTableSubmissions || typeof indexedDB === "undefined" ||
@@ -400,6 +414,10 @@ export async function syncTableSubmissions(expectedContext?: QueueContext) {
       const saved = await readTableSubmission(key);
       if (!saved?.autoSync || saved.ref !== submission.ref || !canSend()) continue;
       if (!expectedContext && ((saved.attempts ?? 0) >= 8 || (saved.retryAt && saved.retryAt > Date.now()))) continue;
+      if (!sendingTableSubmissions) {
+        sendingTableSubmissions = true;
+        notifySyncState();
+      }
       const attempts = (saved.attempts ?? 0) + 1;
       try {
         const payload = { order_id: saved.orderId, client_ref: saved.ref, items: JSON.parse(saved.payload), sync_context: context };
@@ -449,6 +467,8 @@ export async function syncTableSubmissions(expectedContext?: QueueContext) {
     console.warn("Não foi possível sincronizar a fila de mesas.", error);
   } finally {
     syncingTableSubmissions = false;
+    sendingTableSubmissions = false;
+    notifySyncState();
   }
   return result;
 }

@@ -14,6 +14,7 @@ beforeEach(async () => {
   vi.resetModules(); storage.clear(); post.mockReset(); get.mockReset(); get.mockResolvedValue(CONTEXT);
   vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
   vi.stubGlobal("navigator", { onLine: true });
+  vi.stubGlobal("document", { addEventListener: vi.fn(), visibilityState: "visible" });
   vi.useFakeTimers();
   const offline = await import("./offline");
   offline.setQueueContext(CONTEXT);
@@ -244,6 +245,7 @@ it.each(["/tables/1/transfer", "/tables/1/cancel", "/tables/1/pay", "/tables/1/p
     expect(onlineMutation).toEqual({ networkMode: "always", retry: false });
     await expect(onlineOperation(send)).rejects.toMatchObject({ body: { detail: expect.stringContaining("Nenhuma solicitação foi enviada") } });
     vi.stubGlobal("navigator", { onLine: true });
+  vi.stubGlobal("document", { addEventListener: vi.fn(), visibilityState: "visible" });
     await vi.advanceTimersByTimeAsync(60000);
     expect(post).not.toHaveBeenCalled();
     await onlineOperation(send);
@@ -269,5 +271,19 @@ it("clears an uncertain sale only after the original receipt is confirmed", asyn
   const result = await offline.syncQueue();
   expect(post.mock.calls.map(([path]) => path)).toEqual(["/smart-sync/receipts/sale"]);
   expect(result.synced).toBe(1);
+  expect(JSON.parse(storage.get(QUEUE_KEY)!)).toEqual([]);
+});
+
+it("resumes pending sales when the operator disables manual offline mode", async () => {
+  const offline = await import("./offline");
+  offline.setForcedOffline(true);
+  offline.enqueue({ payload: { client_ref: "restore-online" } as never, total: 10, queued_at: "now" });
+  post.mockResolvedValue({});
+  expect(post).not.toHaveBeenCalled();
+
+  offline.setForcedOffline(false);
+  await vi.advanceTimersByTimeAsync(1);
+
+  expect(post).toHaveBeenCalledTimes(1);
   expect(JSON.parse(storage.get(QUEUE_KEY)!)).toEqual([]);
 });

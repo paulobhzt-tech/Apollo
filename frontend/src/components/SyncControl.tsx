@@ -19,7 +19,7 @@ export default function SyncControl() {
 }
 
 function SyncStatus() {
-  const { offline, queue, rejected, context } = useOffline();
+  const { offline, queue, rejected, context, synchronizing } = useOffline();
   const [open, setOpen] = useState(false);
   const [reviewMessage, setReviewMessage] = useState("");
   const [running, setRunning] = useState(false);
@@ -45,7 +45,8 @@ function SyncStatus() {
   const review = rejected.length + known.filter(({ autoSync }) => !autoSync).length;
   const timestamps = [...queue.map(({ queued_at }) => queued_at), ...known.flatMap(({ savedAt }) => savedAt ? [savedAt] : [])];
   const oldest = timestamps.sort()[0];
-  const smart = useSmartContact(context, open, offline, pending, review, running);
+  const sending = running || synchronizing;
+  const smart = useSmartContact(context, open, offline, pending, review, sending);
   const salesSync = lastSync();
   const confirmed = [smart.contact.data?.confirmed_at, lastConfirmed, salesSync?.synced ? salesSync.at : null].filter(Boolean).sort().at(-1);
   const authRequired = !context || problem === "auth";
@@ -54,7 +55,7 @@ function SyncStatus() {
   const failed = problem === "connection" || tables.isError ||
     (smart.contact.isError && !(smart.contact.error instanceof ApiError && smart.contact.error.status === 404));
   const blocked = smart.contact.data?.device_status === "revoked" || smart.device.data?.device?.status === "revoked";
-  const state = blocked ? "Dispositivo bloqueado" : offline ? "Offline" : apiUnavailable ? "API indisponível" : authRequired ? "Reautenticação" : running ? "Sincronizando" :
+  const state = blocked ? "Dispositivo bloqueado" : offline ? "Offline" : apiUnavailable ? "API indisponível" : authRequired ? "Reautenticação" : sending ? "Sincronizando" :
     failed ? "Falha" : pending || review ? "Pendências" : apiReady && tables.isSuccess ? "Sincronizado" : "Verificando conexão";
 
   async function synchronize() {
@@ -95,10 +96,10 @@ function SyncStatus() {
       }} data-testid="global-sync"
         className={cn(
           offline || apiUnavailable || failed || blocked ? "text-red-700 dark:text-red-300" : authRequired ? "text-violet-700 dark:text-violet-300" :
-          running || pending || review ? "text-amber-800 dark:text-amber-300" :
+          sending || pending || review ? "text-amber-800 dark:text-amber-300" :
           apiReady && tables.isSuccess ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground",
         )}>
-        <RefreshCw className={cn("size-4", running && "motion-safe:animate-spin")} aria-hidden="true" />
+        <RefreshCw className={cn("size-4", sending && "motion-safe:animate-spin")} aria-hidden="true" />
         SYNC <span className="sr-only">· {state}</span>
         {pending > 0 && <span aria-label={`${pending} registros pendentes`}>{pending}</span>}
       </Button>
