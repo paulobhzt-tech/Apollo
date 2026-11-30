@@ -5,7 +5,53 @@ using System.Drawing.Printing;
 
 public static class ApolloAgentReceipt
 {
-    public static void Submit(string queue, string[] lines, string name)
+    private const int HorizontalMargin = 10;
+    private const int VerticalMargin = 8;
+    private const int MaximumContentHeight = 1110;
+
+    public sealed class ReceiptPage
+    {
+        public string Text { get; private set; }
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+
+        internal ReceiptPage(string text, int width, int height)
+        {
+            Text = text;
+            Width = width;
+            Height = height;
+        }
+    }
+
+    public static ReceiptPage[] Layout(Graphics graphics, Font font, string[] lines, int widthMm)
+    {
+        if (widthMm != 58 && widthMm != 80)
+            throw new ArgumentOutOfRangeException("widthMm");
+        int width = (int)Math.Round(widthMm * 100 / 25.4);
+        int contentWidth = width - 3 * HorizontalMargin;
+        var pages = new List<ReceiptPage>();
+        string rest = String.Join("\n", lines);
+        if (String.IsNullOrWhiteSpace(rest))
+            throw new ArgumentException("O ticket de impressão está vazio.", "lines");
+
+        using (var format = new StringFormat(StringFormatFlags.LineLimit))
+        {
+            while (rest.Length > 0)
+            {
+                int characters, lineCount;
+                var bounds = graphics.MeasureString(rest, font, new SizeF(contentWidth, MaximumContentHeight),
+                    format, out characters, out lineCount);
+                if (characters <= 0)
+                    throw new InvalidOperationException("Não foi possível paginar o ticket.");
+                pages.Add(new ReceiptPage(rest.Substring(0, characters), width,
+                    Math.Max(394, (int)Math.Ceiling(bounds.Height) + 30)));
+                rest = rest.Substring(characters);
+            }
+        }
+        return pages.ToArray();
+    }
+
+    public static void Submit(string queue, string[] lines, string name, int widthMm)
     {
         using (var doc = new PrintDocument())
         using (var font = new Font("Courier New", 9))
@@ -17,31 +63,24 @@ public static class ApolloAgentReceipt
             doc.PrinterSettings.Copies = 1;
             doc.DocumentName = name;
             doc.PrintController = new StandardPrintController();
-            doc.DefaultPageSettings.Margins = new Margins(10, 10, 8, 8);
-            var pages = new List<string>();
-            string rest = String.Join("\n", lines);
-            int height = 394;
+            doc.DefaultPageSettings.Margins = new Margins(HorizontalMargin, HorizontalMargin, VerticalMargin, VerticalMargin);
+            ReceiptPage[] pages;
             using (var graphics = doc.PrinterSettings.CreateMeasurementGraphics())
+                pages = Layout(graphics, font, lines, widthMm);
+
+            int pageIndex = 0;
+            doc.QueryPageSettings += delegate(object sender, QueryPageSettingsEventArgs args)
             {
-                while (rest.Length > 0)
-                {
-                    int characters, count;
-                    var bounds = graphics.MeasureString(rest, font, new SizeF(285, 1110),
-                        format, out characters, out count);
-                    if (characters <= 0)
-                        throw new InvalidOperationException("Não foi possível paginar o ticket.");
-                    pages.Add(rest.Substring(0, characters));
-                    height = Math.Max(height, (int)Math.Ceiling(bounds.Height) + 30);
-                    rest = rest.Substring(characters);
-                }
-            }
-            doc.DefaultPageSettings.PaperSize = new PaperSize("Apollo 80mm", 315, height);
-            int page = 0;
+                var page = pages[pageIndex];
+                args.PageSettings.PaperSize = new PaperSize("Apollo " + widthMm + "mm", page.Width, page.Height);
+            };
             doc.PrintPage += delegate(object sender, PrintPageEventArgs args)
             {
-                args.Graphics.DrawString(pages[page++], font, Brushes.Black,
-                    new RectangleF(10, 8, 285, height - 16), format);
-                args.HasMorePages = page < pages.Count;
+                var page = pages[pageIndex++];
+                args.Graphics.DrawString(page.Text, font, Brushes.Black,
+                    new RectangleF(HorizontalMargin, VerticalMargin, page.Width - 3 * HorizontalMargin,
+                        page.Height - 2 * VerticalMargin), format);
+                args.HasMorePages = pageIndex < pages.Length;
             };
             doc.Print();
         }

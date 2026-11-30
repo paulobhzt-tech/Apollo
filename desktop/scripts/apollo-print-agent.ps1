@@ -4,9 +4,16 @@ param(
     [Parameter(Mandatory, ParameterSetName='Pair')][uri]$Server,
     [Parameter(Mandatory, ParameterSetName='Pair')][string]$Queue,
     [Parameter(Mandatory, ParameterSetName='Pair')][switch]$Pair,
+    [Parameter(Mandatory, ParameterSetName='ListPrinters')][switch]$ListPrinters,
+    [Parameter(ParameterSetName='Pair')][ValidateSet(58, 80)][int]$PaperWidthMm = 80,
     [ValidatePattern('^[A-Za-z0-9_-]{1,40}$')][string]$Profile = 'default'
 )
 $ErrorActionPreference = 'Stop'
+if ($ListPrinters) {
+    Add-Type -AssemblyName System.Drawing
+    [Drawing.Printing.PrinterSettings]::InstalledPrinters
+    return
+}
 $root = Join-Path $env:LOCALAPPDATA 'ApolloPrintAgent'
 if ($Profile -ne 'default') { $root = Join-Path (Join-Path $root 'profiles') $Profile }
 New-Item -ItemType Directory -Path $root -Force | Out-Null
@@ -54,7 +61,7 @@ try {
             throw 'Informe o nome exato de uma fila Windows instalada.'
         }
         $credential = Read-Host 'Credencial única do terminal Apollo' -AsSecureString
-        Write-State $configPath @{ server = $Server.GetLeftPart('Authority'); queue = $Queue; secret = ($credential | ConvertFrom-SecureString) }
+        Write-State $configPath @{ server = $Server.GetLeftPart('Authority'); queue = $Queue; paperWidthMm = $PaperWidthMm; secret = ($credential | ConvertFrom-SecureString) }
         Write-Output 'Terminal configurado. Execute o script sem argumentos para iniciar.'
         return
     }
@@ -62,6 +69,8 @@ try {
     Add-Type -Path (Join-Path $PSScriptRoot 'ApolloAgentReceipt.cs') -ReferencedAssemblies System.Drawing
     $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-Origin ([uri]$config.server)
+    $paperWidth = if ($null -eq $config.paperWidthMm) { 80 } else { [int]$config.paperWidthMm }
+    if ($paperWidth -notin 58, 80) { throw 'Largura inválida no perfil da impressora.' }
     $secure = ConvertTo-SecureString $config.secret
     $credential = [Net.NetworkCredential]::new('', $secure).Password
     $request = @{ Method='Post'; Headers=@{ Authorization="Bearer $credential" }; TimeoutSec=10; MaximumRedirection=0; UseBasicParsing=$true }
@@ -90,7 +99,7 @@ try {
                         $pending.started = $copy
                         Write-State $pendingPath $pending
                         $lines = @("VIA $copy/$($job.copies)") + @($job.lines)
-                        [ApolloAgentReceipt]::Submit($config.queue, [string[]]$lines, "Apollo $($job.attempt_id) $copy")
+                        [ApolloAgentReceipt]::Submit($config.queue, [string[]]$lines, "Apollo $($job.attempt_id) $copy", $paperWidth)
                         $pending.accepted = $copy
                         if ($copy -eq $job.copies) { $pending.outcome = 'spooler_accepted' }
                         Write-State $pendingPath $pending
