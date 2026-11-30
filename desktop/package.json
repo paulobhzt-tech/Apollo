@@ -13,10 +13,13 @@
   },
   "devDependencies": {
     "electron": "^33.4.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "26.18.0"
   },
   "build": {
     "compression": "store",
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
     "appId": "br.com.apollo.pdv",
     "productName": "Apollo PDV",
     "copyright": "Apollo PDV",

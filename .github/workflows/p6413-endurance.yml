@@ -2,7 +2,7 @@ name: P64.13 Estabilidade Smart Sync
 
 on:
   push:
-    branches: [feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao]
+    branches: [feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   endurance:
-    if: contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao"]'), github.ref_name)
+    if: contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva"]'), github.ref_name)
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     env:
