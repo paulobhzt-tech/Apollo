@@ -17,7 +17,8 @@ from lib.auth import cancel_authorizer, current_user, require
 from lib.sync_identity import validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.db import db
-from lib.operation_receipts import run_operation, with_order_transaction as order_transaction
+from lib.operation_receipts import operation_device, run_operation, with_device_transaction
+from lib.operation_receipts import with_order_transaction as order_transaction
 from lib.orders import (MARKET_FEES, build_items, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
                         fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, refresh_totals)
 from models.schemas import (CancelIn, CashCloseIn, CashMovement, CashMoveIn, CashOpenIn, CashSession,
@@ -47,7 +48,7 @@ async def quick_sale(body: QuickSaleIn, user: dict = Depends(require("caixa")), 
     """Atomic create+pay for counter sales. Idempotent on client_ref (offline queue replays)."""
     await validate_sync_context(body.sync_context, user)
     async with counter_sale_gate(user["id"]):
-        result = await apply_quick_sale(body, user)
+        result = await apply_quick_sale(body, user, request=request) if operation_device(request) else await apply_quick_sale(body, user)
     await mark_verified_receipt(request, body.client_ref, "sale")
     return result
 
@@ -67,12 +68,17 @@ async def sale_receipt(body: QuickSaleIn, request: Request, user: dict = Depends
     return {"state": "confirmed", "reference": body.client_ref, "order_id": previous["id"]}
 
 
-async def apply_quick_sale(body: QuickSaleIn, user: dict):
+async def apply_quick_sale(body: QuickSaleIn, user: dict, request: Request | None = None):
     existing = await db.orders.find_one({"client_ref": body.client_ref}, {"_id": 0})
     if existing:
         return await counter_sale_replay(existing, body, user)
     try:
-        return await with_order_transaction(lambda session: record_counter_sale(body, user, session=session))
+        async def apply(session):
+            return await record_counter_sale(body, user, session=session)
+
+        if request is not None:
+            return await with_device_transaction(apply, request, user)
+        return await with_order_transaction(apply)
     except DuplicateKeyError:
         # The competing transaction may have committed after our initial lookup.
         # Return only its fully settled result, with the same ownership/fingerprint checks.

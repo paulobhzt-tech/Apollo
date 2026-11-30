@@ -20,7 +20,7 @@ from lib.orders import (build_items, card_payment_audit, create_ticket, current_
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
                             OrderItemIn, SyncContext, TablePayIn, TableStatusIn, TableUpdate, TransferIn, table_label)
 
-from lib.operation_receipts import run_operation, with_order_transaction
+from lib.operation_receipts import operation_device, run_operation, with_device_transaction, with_order_transaction
 
 router = APIRouter()
 STAFF = ("caixa", "garcom")
@@ -310,7 +310,13 @@ async def table_print_status(id: str, order_id: str, _: dict = Depends(require(*
 @router.post("/tables/{id}/items", response_model=Order)
 async def add_items(id: str, body: AddItemsIn, user: dict = Depends(require(*STAFF)), request: Request = None):
     await validate_sync_context(body.sync_context, user)
-    order = await with_order_transaction(lambda session: apply_add_items(id, body, user, session=session))
+    async def apply(session):
+        return await apply_add_items(id, body, user, session=session)
+
+    if operation_device(request):
+        order = await with_device_transaction(apply, request, user)
+    else:
+        order = await with_order_transaction(apply)
     if body.client_ref:
         await mark_verified_receipt(request, body.client_ref, "table_items")
     return order_for_operator(order, user)
@@ -522,7 +528,8 @@ async def sync_offline_table(body: OfflineTableIn, user: dict = Depends(require(
         return await receipt(record, **options)
 
     try:
-        result = await with_order_transaction(apply)
+        result = await (with_device_transaction(apply, request, user) if operation_device(request)
+                        else with_order_transaction(apply))
     except DuplicateKeyError:
         previous = await db.offline_table_receipts.find_one({"_id": key})
         if not previous:

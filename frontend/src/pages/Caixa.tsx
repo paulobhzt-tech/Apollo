@@ -20,7 +20,7 @@ import { Panel } from "./Dashboard";
 const inv = () => { void queryClient.invalidateQueries({ queryKey: ["cash"] }); void queryClient.invalidateQueries({ queryKey: ["dashboard"] }); };
 
 export default function Caixa() {
-  const { offline } = useOffline();
+  const { offline, queue, rejected } = useOffline();
   const current = useQuery({ queryKey: ["cash", "current"], queryFn: () => apiGet<CashSession | null>("/cash/current"), refetchInterval: 15000 });
   const [historyStart, setHistoryStart] = useState("");
   const [historyEnd, setHistoryEnd] = useState("");
@@ -65,6 +65,10 @@ export default function Caixa() {
   };
 
   const s = current.isError ? null : current.data;
+  const pendingSales = s
+    ? [...queue, ...rejected].filter(entry =>
+      !entry.payload.expected_cash_session_id || entry.payload.expected_cash_session_id === s.id).length
+    : 0;
   const openingAmount = cashAmount(opening);
   const movementAmount = cashAmount(moveAmt);
   const countedAmount = cashAmount(counted);
@@ -174,10 +178,13 @@ export default function Caixa() {
             </Panel>
             <Panel title="Fechamento" actions={<Button size="xs" variant="outline" onClick={() => setPrinting(s)} data-testid="cash-print-partial"><Printer className="size-3" /> Imprimir parcial</Button>}>
               <p className="text-sm text-zinc-400">Conte o dinheiro na gaveta e informe o valor.</p>
+              {pendingSales > 0 && <p role="alert" className="text-sm">
+                Há {pendingSales} venda(s) deste caixa aguardando sincronização ou conciliação. Confira o painel SYNC antes de fechar.
+              </p>}
               <Input aria-label="Valor contado em reais" placeholder="Valor contado (R$)" value={counted} onChange={(e) => setCounted(formatCurrencyTyping(e.target.value))} inputMode="decimal" className="mt-3 font-mono" data-testid="cash-counted-input" />
               <Label htmlFor="cash-closing-note" className="mt-3 block text-xs text-zinc-400">Observações do fechamento</Label>
               <Textarea id="cash-closing-note" maxLength={500} value={closingNote} onChange={(event) => setClosingNote(event.target.value)} className="mt-1" />
-              <Button variant="destructive" className="mt-3 h-11 w-full" disabled={offline || updating || countedAmount === null} onClick={() => window.confirm("Confirmar fechamento do caixa?") && close.mutate()} data-testid="cash-close-button"><LockKeyhole /> Fechar caixa</Button>
+              <Button variant="destructive" className="mt-3 h-11 w-full" disabled={offline || updating || pendingSales > 0 || countedAmount === null} onClick={() => window.confirm("Confirmar fechamento do caixa?") && close.mutate()} data-testid="cash-close-button"><LockKeyhole /> Fechar caixa</Button>
             </Panel>
               </aside>
             </div>

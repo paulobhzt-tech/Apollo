@@ -6,6 +6,7 @@ test("recovers a committed cash movement after response loss and a browser reloa
   const headers = { Origin: origin };
   await page.goto("/login");
   await signInFixture(page, "p40caixa2");
+  await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
   const current = await page.request.get("/api/cash/current");
   expect(current.ok()).toBe(true);
   let cash = await current.json();

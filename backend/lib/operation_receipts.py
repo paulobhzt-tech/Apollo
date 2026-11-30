@@ -47,6 +47,37 @@ async def receipt_key(user, reference):
     return digest([identity, user["id"], reference]), identity
 
 
+def operation_device(request: Request | None) -> str | None:
+    return getattr(request.state, "smart_sync_device", None) if request is not None else None
+
+
+async def claim_operation_device(request, identity, session):
+    device = operation_device(request)
+    if not device:
+        return
+    if session is None:
+        raise HTTPException(503, "Dispositivos cadastrados exigem transações para registrar a operação.")
+    # Revocation and the operation contend on one document. A retried transaction
+    # checks the new state if revocation committed first.
+    active = await db.smart_sync_devices.update_one(
+        {"id": device, **identity, "status": "authorized"},
+        {"$inc": {"transaction_sequence": 1}}, session=session)
+    if not active.matched_count:
+        raise HTTPException(403, "Dispositivo sem autorização do Smart Sync.")
+
+
+async def with_device_transaction(operation, request, user):
+    if not operation_device(request):
+        return await with_order_transaction(operation)
+    identity = scope(await sync_context(user))
+
+    async def execute(session):
+        await claim_operation_device(request, identity, session)
+        return await operation(session)
+
+    return await with_order_transaction(execute, required=True)
+
+
 async def run_operation(request: Request | None, user, kind, target, body, apply, *, legacy=None):
     reference = request.headers.get("Idempotency-Key") if request is not None else None
     if reference is None:
@@ -58,7 +89,6 @@ async def run_operation(request: Request | None, user, kind, target, body, apply
         fingerprint = digest([kind, target, jsonable_encoder(body)])
     except ValueError as error:
         raise HTTPException(422, "Dados da operação inválidos.") from error
-    device = getattr(request.state, "smart_sync_device", None)
 
     def replay(receipt):
         if receipt["fingerprint"] != fingerprint:
@@ -66,14 +96,7 @@ async def run_operation(request: Request | None, user, kind, target, body, apply
         return receipt["result"]
 
     async def execute(session):
-        # Write to the same record as device revocation. Mongo orders the two
-        # commits, or retries this transaction against the revoked state.
-        if device:
-            active = await db.smart_sync_devices.update_one(
-                {"id": device, **identity, "status": "authorized"},
-                {"$inc": {"transaction_sequence": 1}}, session=session)
-            if not active.matched_count:
-                raise HTTPException(403, "Dispositivo sem autorização do Smart Sync.")
+        await claim_operation_device(request, identity, session)
         receipt = await db.operation_receipts.find_one({"_id": key}, session=session)
         restore = await db.settings.find_one({"_id": "smart_sync_last_restore"}, session=session)
         if restore and restore.get("operation_ready") is False:

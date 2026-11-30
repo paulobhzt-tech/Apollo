@@ -4,6 +4,7 @@ import json
 import os
 import ssl
 from contextlib import AsyncExitStack
+from pathlib import Path
 from uuid import uuid4
 from urllib.parse import urlsplit
 
@@ -119,6 +120,20 @@ async def main():
         movements = await asyncio.gather(*(call(cashier2, "/cash/movement", movement, movement_ref) for _ in range(2)))
         assert movements[0] == movements[1] and len(movements[0]["movements"]) == 1
 
+        restarted = False
+        if signal_path := os.environ.get("APOLLO_LAB_RESTART_SIGNAL_DIRECTORY"):
+            directory = Path(signal_path)
+            (directory / "restart").touch()
+            for _ in range(120):
+                if (directory / "ready").is_file():
+                    restarted = True
+                    break
+                await asyncio.sleep(0.5)
+            assert restarted, "O backend de ensaio não respondeu ao reinício."
+            recovered = await call(cashier2, "/smart-sync/operations/lookup", {"reference": movement_ref})
+            assert recovered["state"] == "confirmed"
+            assert (await call(cashier2, "/cash/current"))["id"] == cash[1]["id"]
+
         payments = [
             [{"method":"dinheiro","amount":5},{"method":"pix","amount":10}],
             [{"method":"credito","brand":"visa","amount":15}],
@@ -146,7 +161,7 @@ async def main():
         assert all(row["difference"]==0 for row in closures)
         result = {"sessions":6,"waiters":3,"cashiers":2,"paid_orders":3,"total_brl":45,
                   "cash_difference_brl":[row["difference"] for row in closures],
-                  "transaction_receipts":db.operation_receipts.count_documents({}),"offline_receipts":3,"kds_tickets":6,"spooler_acceptances":6,"stock_deductions_per_ingredient":3}
+                  "backend_restarted":restarted,"transaction_receipts":db.operation_receipts.count_documents({}),"offline_receipts":3,"kds_tickets":6,"spooler_acceptances":6,"stock_deductions_per_ingredient":3}
         print(json.dumps(result, ensure_ascii=False))
 
 
