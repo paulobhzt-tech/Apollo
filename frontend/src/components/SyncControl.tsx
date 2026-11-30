@@ -49,11 +49,13 @@ function SyncStatus() {
   const salesSync = lastSync();
   const confirmed = [smart.contact.data?.confirmed_at, lastConfirmed, salesSync?.synced ? salesSync.at : null].filter(Boolean).sort().at(-1);
   const authRequired = !context || problem === "auth";
+  const apiReady = smart.health.isSuccess;
+  const apiUnavailable = smart.health.isError;
   const failed = problem === "connection" || tables.isError ||
     (smart.contact.isError && !(smart.contact.error instanceof ApiError && smart.contact.error.status === 404));
   const blocked = smart.contact.data?.device_status === "revoked" || smart.device.data?.device?.status === "revoked";
-  const state = blocked ? "Dispositivo bloqueado" : offline ? "Offline" : authRequired ? "Reautenticação" : running ? "Sincronizando" :
-    failed ? "Falha" : pending || review ? "Pendências" : confirmed ? "Sincronizado" : "Verificar conexão";
+  const state = blocked ? "Dispositivo bloqueado" : offline ? "Offline" : apiUnavailable ? "API indisponível" : authRequired ? "Reautenticação" : running ? "Sincronizando" :
+    failed ? "Falha" : pending || review ? "Pendências" : apiReady && tables.isSuccess ? "Sincronizado" : "Verificando conexão";
 
   async function synchronize() {
     if (busy.current || offline || !context) return;
@@ -92,9 +94,9 @@ function SyncStatus() {
         if (context && typeof indexedDB !== "undefined") void tables.refetch();
       }} data-testid="global-sync"
         className={cn(
-          offline || failed || blocked ? "text-red-700 dark:text-red-300" : authRequired ? "text-violet-700 dark:text-violet-300" :
-          running ? "text-blue-700 dark:text-blue-300" : pending || review ? "text-amber-800 dark:text-amber-300" :
-          confirmed ? "text-emerald-700 dark:text-emerald-300" : "",
+          offline || apiUnavailable || failed || blocked ? "text-red-700 dark:text-red-300" : authRequired ? "text-violet-700 dark:text-violet-300" :
+          running || pending || review ? "text-amber-800 dark:text-amber-300" :
+          apiReady && tables.isSuccess ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground",
         )}>
         <RefreshCw className={cn("size-4", running && "motion-safe:animate-spin")} aria-hidden="true" />
         SYNC <span className="sr-only">· {state}</span>
@@ -111,7 +113,8 @@ function SyncStatus() {
             <dt>Registro mais antigo com data</dt><dd>{oldest ? fmtDateTime(oldest) : "Indisponível"}</dd>
             <dt>Última tentativa manual</dt><dd>{lastAttempt ? fmtDateTime(lastAttempt) : "Nesta sessão, nenhuma"}</dd>
             <dt>Último contato verificado</dt><dd>{fmtDateTime(smart.contact.data?.contact_at ?? lastContact)}</dd>
-            <dt>Prontidão da API</dt><dd>{smart.health.data ? "Pronta" : smart.health.isError ? "Indisponível" : "Desconhecida"}</dd>
+            <dt>Conexão do dispositivo</dt><dd>{offline ? "Offline" : "Online"}</dd>
+            <dt>Prontidão da API</dt><dd>{apiUnavailable ? "Indisponível" : apiReady ? "Pronta" : "Verificando"}</dd>
             <dt>Último envio confirmado</dt><dd>{confirmed ? fmtDateTime(confirmed) : "Indisponível"}</dd>
           </dl>
           {queue.some(({ last_error }) => last_error) && <p className="text-sm text-muted-foreground">

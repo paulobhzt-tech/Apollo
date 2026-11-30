@@ -56,7 +56,7 @@ export function useSmartContact(context: QueueContext | null, open: boolean, off
   const health = useQuery({
     queryKey: ["smart-ready"],
     queryFn: () => withRequestTimeout(signal => apiGet<{ status: string }>("/health/ready", signal), 4000),
-    enabled: open && !offline, retry: false, refetchInterval: 30000,
+    enabled: !!key && !offline, retry: false, refetchInterval: 30000,
   });
   return { device, contact, health };
 }
