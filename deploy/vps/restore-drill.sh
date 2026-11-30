@@ -23,11 +23,23 @@ for _ in $(seq 1 40); do
   sleep 1
 done
 [[ "$ready" -eq 1 ]] || { echo "Mongo isolado nao iniciou" >&2; exit 1; }
-docker exec -i "$container" mongorestore --archive --gzip --nsInclude="$database.*" --nsFrom="$database.*" --nsTo='apollo_restore_drill.*' --stopOnError < "$archive"
-count="$(docker exec "$container" mongosh --quiet apollo_restore_drill --eval 'db.getCollectionNames().length')"
+mode="${APOLLO_BACKUP_MODE:-database}"
+case "$mode" in
+  replica)
+    target="$database"
+    docker exec -i "$container" mongorestore --archive --gzip --oplogReplay --stopOnError < "$archive"
+    ;;
+  database)
+    target=apollo_restore_drill
+    docker exec -i "$container" mongorestore --archive --gzip --nsInclude="$database.*" \
+      --nsFrom="$database.*" --nsTo="$target.*" --stopOnError < "$archive"
+    ;;
+  *) echo 'Modo de backup inválido' >&2; exit 2 ;;
+esac
+count="$(docker exec "$container" mongosh --quiet "$target" --eval 'db.getCollectionNames().length')"
 [[ "$count" =~ ^[0-9]+$ ]] && [[ "$count" -gt 0 ]] || { echo "Restauracao sem colecoes" >&2; exit 1; }
 if [[ "${APOLLO_VERIFY_SYNC_RECOVERY:-0}" == 1 ]]; then
-  docker exec "$container" mongosh --quiet apollo_restore_drill --eval '
+  docker exec "$container" mongosh --quiet "$target" --eval '
     const installation = db.settings.findOne({_id:"sync_identity"});
     if (!installation || installation.server_id !== "fictitious-cloud-server") quit(2);
     if (db.orders.countDocuments({id:"fictitious-cloud-order", status:"pago"}) !== 1) quit(3);

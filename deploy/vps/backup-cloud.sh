@@ -11,6 +11,8 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 : "${APOLLO_BACKUP_REMOTE:?Informe um remoto rclone com prefixo exclusivo}"
 : "${RCLONE_CONFIG:?Informe o caminho da configuração privada do rclone}"
 database="${APOLLO_BACKUP_DATABASE:-apollo_pdv}"
+mode="${APOLLO_BACKUP_MODE:-database}"
+[[ "$mode" == database || "$mode" == replica ]]
 [[ "$database" =~ ^[a-zA-Z0-9_-]+$ ]]
 [[ "$APOLLO_BACKUP_REMOTE" =~ ^[a-zA-Z0-9_-]+:[^[:space:]]+$ ]]
 [[ -r "$RCLONE_CONFIG" ]]
@@ -40,9 +42,21 @@ destination="${APOLLO_BACKUP_REMOTE%/}/$name"
 echo "Iniciando backup externo: $name"
 
 docker compose -f "$APOLLO_BACKUP_COMPOSE_FILE" -p "$APOLLO_BACKUP_PROJECT" exec -T mongo sh -ec '
+  if [ "$2" = replica ]; then
+    APOLLO_DUMP_DATABASE="$1" mongosh --quiet --authenticationDatabase admin \
+      --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --eval "
+      const dbs = db.adminCommand({listDatabases:1,nameOnly:true}).databases
+        .map(x => x.name).filter(x => ![\"admin\",\"config\",\"local\"].includes(x));
+      if (!db.hello().isWritablePrimary || !db.hello().setName ||
+          dbs.length !== 1 || dbs[0] !== process.env.APOLLO_DUMP_DATABASE) quit(1);
+    " >&2
+    set -- --oplog
+  else
+    set -- --db "$1"
+  fi
   exec mongodump --authenticationDatabase admin --username "$MONGO_INITDB_ROOT_USERNAME" \
-    --password "$MONGO_INITDB_ROOT_PASSWORD" --db "$1" --archive --gzip
-' sh "$database" | age --encrypt --recipient "$APOLLO_BACKUP_RECIPIENT" --output "$archive"
+    --password "$MONGO_INITDB_ROOT_PASSWORD" "$@" --archive --gzip
+' sh "$database" "$mode" | age --encrypt --recipient "$APOLLO_BACKUP_RECIPIENT" --output "$archive"
 (cd "$work" && sha256sum "$name" > "$name.sha256")
 
 # Only upload the manifest once the remote bytes match. Restore requires both files.

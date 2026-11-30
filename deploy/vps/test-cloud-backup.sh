@@ -7,6 +7,7 @@ fixture="$(mktemp -d)"
 export APOLLO_BACKUP_COMPOSE_FILE="$fixture/compose.yaml"
 export APOLLO_BACKUP_PROJECT="apollo-cloud-drill-$$"
 export APOLLO_BACKUP_DATABASE="apollo_cloud_fixture"
+export APOLLO_BACKUP_MODE="${APOLLO_TEST_BACKUP_MODE:-replica}"
 export APOLLO_BACKUP_STATE="$fixture/state"
 export APOLLO_BACKUP_REMOTE="fixture:backups"
 export APOLLO_BACKUP_IDENTITY="$fixture/recovery.key"
@@ -24,7 +25,19 @@ cat > "$APOLLO_BACKUP_COMPOSE_FILE" <<'YAML'
 services:
   mongo:
     image: mongo:7.0
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        if [ "$$DRILL_MODE" = replica ]; then
+          head -c 72 /dev/urandom | base64 > /tmp/apollo-repl-key
+          chmod 400 /tmp/apollo-repl-key
+          chown mongodb:mongodb /tmp/apollo-repl-key
+          exec docker-entrypoint.sh mongod --replSet cloudlab --bind_ip_all --keyFile /tmp/apollo-repl-key
+        fi
+        exec docker-entrypoint.sh mongod
     environment:
+      DRILL_MODE: ${APOLLO_BACKUP_MODE}
       MONGO_INITDB_ROOT_USERNAME: fixture
       MONGO_INITDB_ROOT_PASSWORD: fictitious-local-backup-acceptance
     tmpfs:
@@ -68,6 +81,14 @@ for _ in $(seq 1 30); do
   if mongo_shell --eval 'db.adminCommand({ping:1}).ok' 2>/dev/null | grep -qx 1; then break; fi
   sleep 1
 done
+if [[ "$APOLLO_BACKUP_MODE" == replica ]]; then
+  mongo_shell --eval 'rs.initiate({_id:"cloudlab",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+  for _ in $(seq 1 30); do
+    if mongo_shell --eval 'db.hello().isWritablePrimary' 2>/dev/null | grep -qx true; then break; fi
+    sleep 1
+  done
+  mongo_shell --eval 'db.hello().isWritablePrimary' | grep -qx true
+fi
 mongo_shell "$APOLLO_BACKUP_DATABASE" \
   --eval 'if (!db.sales.insertOne({_id:"fixture", valueInCents:1200}).acknowledged) quit(1)'
 baseline="$(date +%s)"
