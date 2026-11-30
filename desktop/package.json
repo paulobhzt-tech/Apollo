@@ -9,7 +9,7 @@
   "scripts": {
     "web": "node scripts/build-web.js",
     "start": "electron .",
-    "dist": "node scripts/build-web.js && electron-builder --win nsis --x64 --publish never"
+    "dist": "node scripts/build-web.js && node scripts/build-installer.js"
   },
   "devDependencies": {
     "electron": "^33.4.0",
