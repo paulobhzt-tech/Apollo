@@ -1,0 +1,16 @@
+HTTP/1.1 200 OK
+date: Mon, 30 Nov 2026 17:30:24 GMT
+server: uvicorn
+cache-control: no-cache
+content-type: text/javascript; charset=utf-8
+accept-ranges: bytes
+content-length: 6230
+last-modified: Mon, 30 Nov 2026 17:26:54 GMT
+etag: "1e0e6e2503607da3b7f93226254c35a4"
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: no-referrer
+permissions-policy: camera=(), microphone=(), geolocation=()
+cross-origin-resource-policy: same-origin
+strict-transport-security: max-age=31536000
+vary: Origin
