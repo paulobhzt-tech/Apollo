@@ -5,6 +5,7 @@ from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
+from bson import json_util
 from fastapi import Request, APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import DuplicateKeyError
@@ -870,6 +871,14 @@ def partial_bill_totals(available: dict, quantities: dict) -> tuple[float, float
     return round(before - remaining, 2), remaining
 
 
+def partial_bill_revision(order: dict, table: dict) -> str:
+    snapshot = {"order_id": order["id"], "items": order["items"],
+                "customers": table.get("customers") or []}
+    return hashlib.sha256(json_util.dumps(
+        snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode()).hexdigest()
+
+
 class PartialBillIn(BaseModel):
     """Item quantities to include in a separate bill preview."""
     quantities: dict[str, SaleQuantity] = Field(min_length=1)
@@ -897,6 +906,7 @@ async def preview_partial_bill(id: str, body: PartialBillIn, _: dict = Depends(r
     subtotal, remaining = partial_bill_totals(available, body.quantities)
     return {"table_id": id, "order_id": order["id"], "items": chosen,
             "subtotal": subtotal, "remaining_subtotal": remaining,
+            "revision": partial_bill_revision(order, t),
             "message": "Prévia apenas: nenhum pagamento foi registrado"}
 
 
@@ -906,6 +916,7 @@ class PartialPaymentIn(PartialBillIn):
     expected_order_id: str | None = Field(default=None, min_length=1, max_length=120)
     expected_subtotal: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     expected_remaining_subtotal: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    expected_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     client_ref: str = Field(min_length=6, max_length=120)
 
 
@@ -917,7 +928,7 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
     """
     request_data = body.model_dump(mode="json", exclude={"client_ref"})
     # Preserve fingerprints of requests sent before the preview fields existed.
-    for key in ("expected_order_id", "expected_subtotal", "expected_remaining_subtotal"):
+    for key in ("expected_order_id", "expected_subtotal", "expected_remaining_subtotal", "expected_revision"):
         if request_data[key] is None:
             del request_data[key]
     request_data["table_id"] = id
@@ -962,6 +973,8 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
         order = await db.orders.find_one({"id": table["order_id"], "status": "aberto"}, session=session)
         if not order:
             raise HTTPException(409, "Comanda foi alterada ou fechada")
+        if body.expected_revision is not None and body.expected_revision != partial_bill_revision(order, table):
+            raise HTTPException(409, "A comanda mudou. Calcule a divisão novamente.")
         chosen = []
         remaining = []
         for item in order["items"]:

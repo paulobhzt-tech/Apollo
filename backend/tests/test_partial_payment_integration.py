@@ -95,7 +95,7 @@ async def test_partial_payment_replay_and_cash_reconciliation(scenario):
         await db.cash_sessions.delete_one({"id": cash_id})
 
 
-@pytest.mark.parametrize("changed", ["expected_order_id", "expected_subtotal"])
+@pytest.mark.parametrize("changed", ["expected_order_id", "expected_subtotal", "expected_revision"])
 async def test_partial_payment_rejects_stale_preview_and_records_shared_payer(scenario, changed):
     table, order = scenario
     table["customers"] = ["Paula"]
@@ -109,13 +109,22 @@ async def test_partial_payment_rejects_stale_preview_and_records_shared_payer(sc
         body = PartialPaymentIn(
             quantities=quantities, customer_name="Paula", client_ref="partial-" + uuid.uuid4().hex,
             expected_order_id=quote["order_id"], expected_subtotal=quote["subtotal"],
+            expected_revision=quote["revision"],
             payment=PayIn(payments=[Payment(method="dinheiro", amount=20)], emit_invoice=False),
         )
         wrong = {"expected_order_id": "another-order", "expected_subtotal": 19.99}
+        stale = body
+        if changed == "expected_revision":
+            await db.orders.update_one({"id": order["id"]}, {"$set": {"items.0.customer_name": "Paula"}})
+        else:
+            stale = body.model_copy(update={changed: wrong[changed]})
         with pytest.raises(HTTPException, match="Calcule a divisão novamente") as error:
-            await pay_partial_bill(table["id"], body.model_copy(update={changed: wrong[changed]}), {})
+            await pay_partial_bill(table["id"], stale, {})
         assert error.value.status_code == 409
         assert await db.orders.count_documents({"client_ref": body.client_ref}) == 0
+        refreshed = await preview_partial_bill(table["id"], PartialBillIn(quantities=quantities), {})
+        assert refreshed["subtotal"] == quote["subtotal"]
+        body = body.model_copy(update={"expected_revision": refreshed["revision"]})
         result = await pay_partial_bill(table["id"], body, {})
         assert result["order"]["customer"]["name"] == "Paula"
         replay = await pay_partial_bill(table["id"], body, {})

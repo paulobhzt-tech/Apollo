@@ -1216,6 +1216,7 @@ function DraftItemDialog({ line, onClose, onSave }: { line: Pending; onClose: ()
 }
 
 interface PartialBillPreview {
+  revision: string;
   order_id: string;
   subtotal: number;
   remaining_subtotal: number;
@@ -1272,6 +1273,7 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
         client_ref: clientRef,
         customer_name: selectedCustomer,
         expected_order_id: quote.order_id,
+        expected_revision: quote.revision,
         expected_subtotal: quote.subtotal,
         expected_remaining_subtotal: quote.remaining_subtotal,
       })),
