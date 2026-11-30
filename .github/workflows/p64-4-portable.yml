@@ -1,7 +1,7 @@
 name: P64.4 Windows portátil de homologação
 on:
   push:
-    branches: [feat/p64-4-liberacao-final-apollo, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva]
+    branches: [feat/p64-4-liberacao-final-apollo, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       PDV_BUILD_CHANNEL: test
-      PDV_HOMOLOGATION_URL: ${{ contains(fromJSON('["feat/p64-12-smart-sync-consolidacao","feat/p64-14-consolidacao-operacional-definitiva"]'), github.ref_name) && 'https://127.0.0.1:8443' || 'https://homologacao.apollo-pdv.com' }}
+      PDV_HOMOLOGATION_URL: ${{ contains(fromJSON('["feat/p64-12-smart-sync-consolidacao","feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional"]'), github.ref_name) && 'https://127.0.0.1:8443' || 'https://homologacao.apollo-pdv.com' }}
     steps:
       - uses: actions/checkout@v4
         with:
