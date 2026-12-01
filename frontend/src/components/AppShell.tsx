@@ -140,8 +140,9 @@ function MenuPreferences({ items, settings, defaults, theme, onChange, onReset }
   }
 
   return <>
-    <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
-      <Settings className="size-4 shrink-0" aria-hidden="true" /> Personalizar menu
+    <Button type="button" variant="ghost" size="sm" aria-label="Personalizar menu" title="Personalizar menu"
+      className="shrink-0 @max-[56rem]:px-2" onClick={() => setEditing(true)}>
+      <Settings className="size-4 shrink-0" aria-hidden="true" /><span className="hidden @min-[56rem]:inline">Personalizar menu</span>
     </Button>
     <Dialog open={editing} onOpenChange={setEditing}>
       <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col overflow-hidden">
@@ -384,7 +385,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="relative z-30 @container border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-2 py-0.5 @min-[56rem]:gap-x-2">
             <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={() => setOpen(true)} aria-label="Abrir todas as funções (Ctrl+K)" title="Buscar funções (Ctrl+K)" data-testid="mobile-menu-button"><Menu className="size-5" /></Button>
             <Brand />
             <div className="contents">

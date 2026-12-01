@@ -29,7 +29,8 @@ test("mantém o cabeçalho compacto e os atalhos legíveis em todos os níveis d
         const bounds = tray.getBoundingClientRect();
         const font = parseFloat(getComputedStyle(document.documentElement).fontSize);
         const compact = header.getBoundingClientRect().height <= font * 8;
-        const linksFit = [...tray.querySelectorAll("a:not([aria-hidden=true])")].every(link => {
+        const links = [...tray.querySelectorAll("a:not([aria-hidden=true])")];
+        const linksFit = links.length > 0 && links.every(link => {
           const label = link.querySelector("span")!;
           const range = document.createRange();
           range.selectNodeContents(label);
