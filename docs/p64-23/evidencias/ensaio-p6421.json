@@ -1,17 +1,17 @@
 {
   "source_commit": "4fcb9ad8fc79f753ab0948abf1a97fb3ff235314",
   "last_sample": {
-    "utc": "2026-12-01T23:13:01.747383+00:00",
+    "utc": "2026-12-01T23:17:01.770100+00:00",
     "event": "sample",
-    "elapsed_s": 11761.178,
-    "http_per_second": 114.86,
+    "elapsed_s": 12001.201,
+    "http_per_second": 120.8,
     "reader_tasks": 50,
     "authenticated_sessions": 50,
-    "http_p95_ms": 95,
+    "http_p95_ms": 96,
     "financial_p95_ms": 218,
     "counts": {
-      "http": 1523642,
-      "financial_http": 240,
+      "http": 1552726,
+      "financial_http": 252,
       "planned_disconnects": 210
     }
   },
@@ -271,6 +271,19 @@
       "lots": {
         "p6417-early": 0.0,
         "p40lot": 80.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T23:17:01.314774+00:00",
+      "cycle": 21,
+      "stock_expected": 79,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 79.0
       },
       "cash_differences": [
         0,
