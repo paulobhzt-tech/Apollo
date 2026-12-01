@@ -1019,13 +1019,17 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
         </DialogContent>
       </Dialog>
       <Dialog open={reviewOpen} onOpenChange={(open) => { if (!send.isPending) setReviewOpen(open); }}>
-        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto" data-testid="waiter-review-dialog">
+        <DialogContent className="grid max-h-[93dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-2 overflow-hidden p-3 sm:max-w-2xl" data-testid="waiter-review-dialog">
           <DialogHeader><DialogTitle>Revisar pedido antes de enviar</DialogTitle></DialogHeader>
+          <div className="min-h-0 min-w-0 space-y-2 overflow-y-auto overscroll-contain">
           <p className="text-sm text-muted-foreground">{tableLabel(table)} · Confira itens, quantidades e observações. Nenhum item foi enviado ainda.</p>
           <div className="space-y-2">{pending.map((p) => <div key={p.key} className="rounded-lg border border-border p-3 text-sm"><div className="flex justify-between gap-3"><strong>{p.qty} × {p.product.name}</strong><span>{brl(p.qty * (p.product.price + p.extra))}</span></div>{p.labels.length > 0 && <p className="text-muted-foreground">{p.labels.join(" · ")}</p>}{p.customerName && <p>Cliente: {p.customerName}</p>}{p.notes.trim() && <p className="font-medium text-amber-500">Obs.: {p.notes}</p>}</div>)}</div>
           {submission && !pending.length && <p role="status">Envio recuperado deste dispositivo. Confirme para conferir os itens com o servidor.</p>}
+          </div>
+          <footer className="space-y-2 border-t border-border pt-2">
           {!!pending.length && <p className="text-right font-semibold">Total dos novos itens: {brl(pending.reduce((sum, p) => sum + p.qty * (p.product.price + p.extra), 0))}</p>}
-          <div className="grid grid-cols-2 gap-2"><Button type="button" variant="outline" disabled={send.isPending || !!submission} onClick={() => setReviewOpen(false)}>Editar itens</Button><Button type="button" disabled={(!pending.length && !submission) || send.isPending} onClick={() => send.mutate()} data-testid="waiter-confirm-send"><Send className="size-4" /> Confirmar envio</Button></div>
+          <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={send.isPending || !!submission} onClick={() => setReviewOpen(false)}>Editar itens</Button><Button type="button" disabled={(!pending.length && !submission) || send.isPending} onClick={() => send.mutate()} data-testid="waiter-confirm-send"><Send className="size-4" /> Confirmar envio</Button></div>
+          </footer>
         </DialogContent>
       </Dialog>
       {customerSearchOpen && o && <RegisteredCustomerDialog table={table} order={o} offline={offline} onClose={() => setCustomerSearchOpen(false)} />}

@@ -105,6 +105,9 @@ export function SmartSyncDashboard() {
     catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   }
   const data = q.data;
+  const [onlyPending, setOnlyPending] = useState(false);
+  const visibleDevices = (data?.devices ?? []).filter((device) =>
+    !onlyPending || device.status === "pending" || (device.observation?.pending ?? 0) > 0 || (device.observation?.review ?? 0) > 0);
   return <details className="rounded-xl border border-border bg-panel p-4" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer font-semibold">Central Apollo Smart Sync</summary>
     {open && <div className="mt-3 space-y-4">
@@ -116,8 +119,13 @@ export function SmartSyncDashboard() {
         <p className="text-xs text-muted-foreground">Pendências informadas pelos dispositivos. Consulte a data do último contato antes de agir.</p>
         <PolicyForm key={JSON.stringify(data.policy)} policy={data.policy} busy={busy}
           save={value => void update("/smart-sync/policy", value)} />
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <input type="checkbox" checked={onlyPending} onChange={(event) => setOnlyPending(event.target.checked)} />
+          Mostrar só dispositivos com pendências
+        </label>
+        {!visibleDevices.length && <p role="status" className="text-sm text-muted-foreground">{onlyPending ? "Nenhum dispositivo com pendências." : "Nenhum dispositivo cadastrado."}</p>}
         <div className="grid gap-2 md:grid-cols-2">
-          {data.devices.map(device => <article key={device.id} className="space-y-2 rounded border border-border p-3 text-sm">
+          {visibleDevices.map(device => <article key={device.id} className="space-y-2 rounded border border-border p-3 text-sm">
             <h3 className="break-words font-medium">{device.name} · {labels[device.status]}</h3>
             <p>{device.kind} · {labels[device.connection ?? "unknown"]} · {device.observation?.pending ?? 0} pendências
               {device.observation?.pending !== undefined && device.observation.pending >= data.policy.backlog_threshold && " · Fila acima do limite"}</p>

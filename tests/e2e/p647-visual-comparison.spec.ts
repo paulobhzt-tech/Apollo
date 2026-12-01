@@ -72,6 +72,17 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await expect(workspace.getByTestId("table-product-search")).toBeFocused();
     await capture("atendimento-amplo");
   }
+  if (side === "p64201" || side === "p6420") {
+    await page.getByTestId("request-bill-button").click();
+    const bill = page.getByTestId("prebill-dialog");
+    await expect(bill.getByTestId("prebill-subtotal")).toContainText("40,00");
+    await expect(bill.getByTestId("prebill-print-button")).toBeInViewport({ ratio: 1 });
+    await bill.getByLabel("Dividir por", { exact: true }).selectOption("people");
+    await bill.getByTestId("prebill-people-input").fill("2");
+    await expect(bill.getByTestId("prebill-per-person")).toBeVisible();
+    await capture("pre-conta");
+    await bill.getByRole("button", { name: "Fechar", exact: true }).click();
+  }
   await page.getByTestId("add-items-button").click();
   await expect(page.getByTestId("product-card-p40product")).toBeVisible();
   await capture("atendimento");
@@ -194,6 +205,9 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await expect(page).toHaveURL(/tab=sync/);
     await page.reload();
     await expect(page.getByTestId("config-tab-sync")).toHaveAttribute("aria-selected", "true");
+    await page.getByText("Central Apollo Smart Sync", { exact: true }).click();
+    await page.getByLabel("Mostrar só dispositivos com pendências").check();
+    await expect(page.getByText("Nenhum dispositivo com pendências.")).toBeVisible();
     await capture("configuracoes-sync");
     await page.getByTestId("config-tab-printers").click();
   }

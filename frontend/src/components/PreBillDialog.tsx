@@ -100,11 +100,10 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md gap-2 rounded-md overflow-y-auto border-border bg-panel" data-testid="prebill-dialog">
-        <DialogTitle className="font-heading pr-8 text-base text-foreground">Pré-conta · {tableLabel(table)}</DialogTitle>
-        <label className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={grouped} onCheckedChange={(v) => setGrouped(!!v)} data-testid="prebill-group-checkbox" /> Agrupar produtos iguais na pré-conta (tela e impressão)</label>
-        <label className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={showItemTimes} onCheckedChange={(value) => setShowItemTimes(!!value)} /> Mostrar horário dos lançamentos</label>
-        <div className="max-h-[40dvh] space-y-1 overflow-y-auto rounded bg-white p-3 font-mono text-[12px] text-black" data-testid="prebill-preview">
+      <DialogContent className="@container grid max-h-[94dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-md border-border bg-panel p-0 sm:max-w-3xl" data-testid="prebill-dialog">
+        <DialogTitle className="border-b border-border px-3 py-2 pr-12 font-heading text-base text-foreground">Pré-conta · {tableLabel(table)}</DialogTitle>
+        <div className="grid min-h-0 min-w-0 gap-3 overflow-y-auto overscroll-contain p-3 @min-[31rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-1 self-start rounded bg-white p-3 font-mono text-[12px] text-black" data-testid="prebill-preview">
           {displayLines.map((g) => {
             const times = displayTimes(g.dates);
             return (
@@ -122,6 +121,9 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
             {splitLabel && <p data-testid={splitMode === "people" ? "prebill-per-person" : "prebill-split-share"}>{splitLabel}</p>}
           </div>
         </div>
+        <section aria-label="Ajustes da pré-conta" className="min-w-0 space-y-2">
+        <label className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={grouped} onCheckedChange={(v) => setGrouped(!!v)} data-testid="prebill-group-checkbox" /> Agrupar produtos iguais na pré-conta (tela e impressão)</label>
+        <label className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={showItemTimes} onCheckedChange={(value) => setShowItemTimes(!!value)} /> Mostrar horário dos lançamentos</label>
         <label className="flex items-center gap-2 text-sm text-muted-foreground"><Checkbox checked={service} onCheckedChange={(v) => setService(!!v)} data-testid="prebill-service-checkbox" /> Incluir 10% de serviço</label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><Label htmlFor="prebill-mode">Dividir por</Label>
@@ -137,11 +139,15 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
         </div>
         {splitMode !== "people" && shareInput.trim() && !share && <p role="status" className="text-sm text-muted-foreground">Informe uma parte maior que zero e dentro do total.</p>}
         <p className="text-xs text-muted-foreground">Prévia para conferência. O recebimento é registrado no caixa.</p>
-        {!!groups.length && <a className="inline-flex min-h-8 items-center justify-center rounded border border-border px-3 text-sm font-medium hover:bg-muted"
+        </section>
+        </div>
+        <footer className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border p-3">
+        {!!groups.length && <a className="inline-flex min-h-8 max-w-full items-center justify-center rounded border border-border px-3 text-sm font-medium hover:bg-muted"
           href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
           Compartilhar pré-conta pelo WhatsApp
         </a>}
-        {printEnabled && <Button className="h-9" onClick={() => void print()} disabled={!groups.length || printing} data-testid="prebill-print-button"><PrinterIcon className="size-4" /> Imprimir pré-conta</Button>}
+        {printEnabled && <Button className="h-auto min-h-9 whitespace-normal" onClick={() => void print()} disabled={!groups.length || printing} data-testid="prebill-print-button"><PrinterIcon className="size-4" /> Imprimir pré-conta</Button>}
+        </footer>
       </DialogContent>
     </Dialog>
   );

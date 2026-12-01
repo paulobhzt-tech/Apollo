@@ -92,7 +92,7 @@ export default function Kds() {
         <Button size="sm" variant={history ? "outline" : "default"} aria-pressed={!history} onClick={() => setHistory(false)}>Em andamento</Button>
         <Button size="sm" variant={history ? "default" : "outline"} aria-pressed={history} onClick={() => setHistory(true)}>Histórico de entregas</Button>
         {!history && <label className="flex flex-wrap items-center gap-2 text-sm">Etapa
-          <select className="max-w-full rounded border border-border bg-elevated px-2 py-1" value={phase} onChange={(event) => setPhase(event.target.value)}>
+          <select aria-label="Etapa" className="max-w-full rounded border border-border bg-elevated px-2 py-1" value={phase} onChange={(event) => setPhase(event.target.value)}>
             <option value="all">Todas</option>
             {COLS.map((column) => <option key={column.key} value={column.key}>{column.label}</option>)}
           </select>
