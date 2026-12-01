@@ -11,7 +11,7 @@
 | 06 | Cobertura automatizada parcial. | [Smart Sync](SMART-SYNC.md) e [segurança](SEGURANCA.md). |
 | 07 | Restauração fictícia verificada. Destino externo pendente. | [Backup](BACKUP-RESTAURACAO.md). |
 | 08 | Web com manifesto e instalador de teste em CI. | `6878ba3`, workflows Docker, Windows, agente e navegador. [Windows](HOMOLOGACAO-WINDOWS.md) e [mobile](HOMOLOGACAO-MOBILE.md). |
-| 09 | Executor com checkpoints, ensaio de oito horas pendente. | `6878ba3`, `7a75d71`, `tools/p6417-lab/`. [Ensaio](TESTE-OITO-HORAS.md). |
+| 09 | Pré-verificação de 120,35 s aprovada, com quatro ciclos e 50 sessões. Ensaio de oito horas iniciado e com resultado integral pendente. | `6878ba3`, `7a75d71`, `tools/p6417-lab/`. [Ensaio](TESTE-OITO-HORAS.md). |
 | 10 | VPS bloqueada. | [HostGator](VPS-HOSTGATOR.md). |
 | 11 | Roteiro presencial preparado. | [Homologação física](HOMOLOGACAO-FISICA.md). |
 | 12 | Consolidação parcial, liberação bloqueada. | [Relatório](RELATORIO-FINAL.md). |

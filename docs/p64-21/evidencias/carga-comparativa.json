@@ -1,0 +1,118 @@
+{
+  "base": {
+    "source_commit": "23638793c5eb33928b2f4671c4d486748c2bac13",
+    "exit_code": 0,
+    "read_phases": [
+      {
+        "sessions": 10,
+        "duration_seconds": 30,
+        "requests": 2642,
+        "throughput_rps": 87.76978847006869,
+        "p50_seconds": 0.011310608000030697,
+        "p99_seconds": 0.04653506500005733,
+        "p95_seconds": 0.027434619000018756,
+        "max_seconds": 0.0799569400001019,
+        "errors": [],
+        "error_rate": 0.0,
+        "disconnects": 0
+      },
+      {
+        "sessions": 30,
+        "duration_seconds": 30,
+        "requests": 5666,
+        "throughput_rps": 188.28389750816365,
+        "p50_seconds": 0.06232290600007673,
+        "p99_seconds": 0.13403808000009576,
+        "p95_seconds": 0.1100983769999857,
+        "max_seconds": 0.14828306300000804,
+        "errors": [],
+        "error_rate": 0.0,
+        "disconnects": 0
+      },
+      {
+        "sessions": 50,
+        "duration_seconds": 30,
+        "requests": 6788,
+        "throughput_rps": 224.71499073464122,
+        "p50_seconds": 0.13349587000016072,
+        "p99_seconds": 0.20378770399997848,
+        "p95_seconds": 0.18287246799991408,
+        "max_seconds": 0.24839851800015822,
+        "errors": [],
+        "error_rate": 0.0,
+        "disconnects": 0
+      }
+    ],
+    "financial_phase": {
+      "financial_p95_seconds": 0.9258535599999504,
+      "financial_p50_seconds": 0.7284941780001191,
+      "financial_p99_seconds": 0.9435537849999491,
+      "replays": 25,
+      "financial_http_errors": 0,
+      "concurrent_requests": 50,
+      "unique_sales": 25,
+      "stock_before": 100.0,
+      "stock_after": 75.0,
+      "cash_expected": 125,
+      "cash_difference": 0.0
+    }
+  },
+  "candidata": {
+    "source_commit": "4fcb9ad8fc79f753ab0948abf1a97fb3ff235314",
+    "exit_code": 0,
+    "read_phases": [
+      {
+        "sessions": 10,
+        "duration_seconds": 30,
+        "requests": 2662,
+        "throughput_rps": 88.43851652238342,
+        "p50_seconds": 0.011576090000062322,
+        "p99_seconds": 0.03982699599987427,
+        "p95_seconds": 0.023420619000035003,
+        "max_seconds": 0.07349451699997189,
+        "errors": [],
+        "error_rate": 0.0,
+        "disconnects": 0
+      },
+      {
+        "sessions": 30,
+        "duration_seconds": 30,
+        "requests": 5664,
+        "throughput_rps": 188.04647164339687,
+        "p50_seconds": 0.0626794909999262,
+        "p99_seconds": 0.1393795470000896,
+        "p95_seconds": 0.11116125900002771,
+        "max_seconds": 0.17540430600001855,
+        "errors": [],
+        "error_rate": 0.0,
+        "disconnects": 0
+      },
+      {
+        "sessions": 50,
+        "duration_seconds": 30,
+        "requests": 6666,
+        "throughput_rps": 221.3186473908096,
+        "p50_seconds": 0.1363982269999724,
+        "p99_seconds": 0.21150355400004628,
+        "p95_seconds": 0.1912390709999272,
+        "max_seconds": 0.2721250490001239,
+        "errors": [],
+        "error_rate": 0.0,
+        "disconnects": 0
+      }
+    ],
+    "financial_phase": {
+      "financial_p95_seconds": 0.9467261560000679,
+      "financial_p50_seconds": 0.728700076999985,
+      "financial_p99_seconds": 0.9521461539998199,
+      "replays": 25,
+      "financial_http_errors": 0,
+      "concurrent_requests": 50,
+      "unique_sales": 25,
+      "stock_before": 100.0,
+      "stock_after": 75.0,
+      "cash_expected": 125,
+      "cash_difference": 0.0
+    }
+  }
+}

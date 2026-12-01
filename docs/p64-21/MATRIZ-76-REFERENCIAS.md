@@ -2,7 +2,7 @@
 
 As 76 imagens originais estão no acervo privado citado pela P64.20.3. O texto anexado a esta execução trouxe o roteiro. Cada linha abaixo identifica o arquivo original esperado e remete à evidência histórica na matriz anterior.
 
-Classificação desta rodada: 0 aprovadas, 70 parciais com evidência histórica e 6 bloqueadas sem cenário específico. A validação direta das originais e o aceite visual do proprietário continuam pendentes nas 76 linhas.
+Nesta rodada, 0 referências foram aprovadas. Há 70 parciais com evidência histórica e 6 bloqueadas sem cenário específico. A validação direta das originais e o aceite visual do proprietário continuam pendentes nas 76 linhas.
 
 | Referência e arquivo original | Fluxo | Situação |
 | --- | --- | --- |

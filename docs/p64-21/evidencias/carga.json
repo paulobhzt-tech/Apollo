@@ -1,0 +1,60 @@
+{
+  "source_commit": "7a75d711432398163b791ea3b9e5b882d3296de3",
+  "environment": "laboratório Cloud, réplica descartável; testes de navegador também ativos",
+  "read_phases": [
+    {
+      "sessions": 10,
+      "duration_seconds": 30,
+      "requests": 2199,
+      "throughput_rps": 72.86618770251368,
+      "p50_seconds": 0.024822019999987788,
+      "p99_seconds": 0.16751467500000672,
+      "p95_seconds": 0.10201360500002465,
+      "max_seconds": 0.22769131799998377,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 30,
+      "duration_seconds": 30,
+      "requests": 4262,
+      "throughput_rps": 141.07092266112852,
+      "p50_seconds": 0.10152136700003211,
+      "p99_seconds": 0.2875751310000396,
+      "p95_seconds": 0.2272560629999134,
+      "max_seconds": 0.3466227500000514,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 50,
+      "duration_seconds": 30,
+      "requests": 4855,
+      "throughput_rps": 159.77786017030016,
+      "p50_seconds": 0.20581566200007728,
+      "p99_seconds": 0.45614986800001134,
+      "p95_seconds": 0.3585278580000022,
+      "max_seconds": 0.5233010779999177,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    }
+  ],
+  "financial_phase": {
+    "financial_p95_seconds": 2.847040614999969,
+    "financial_p50_seconds": 1.9015230649999921,
+    "financial_p99_seconds": 2.8494189890000143,
+    "replays": 25,
+    "financial_http_errors": 0,
+    "concurrent_requests": 50,
+    "unique_sales": 25,
+    "stock_before": 100.0,
+    "stock_after": 75.0,
+    "cash_expected": 125,
+    "cash_difference": 0.0
+  },
+  "financial_p95_limit_seconds": 2,
+  "result": "failed_financial_p95"
+}
