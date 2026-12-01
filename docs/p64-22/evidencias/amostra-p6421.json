@@ -4,17 +4,17 @@
   "exit_file_present": false,
   "result_file_present": false,
   "last_sample": {
-    "utc": "2026-12-01T22:54:01.668960+00:00",
+    "utc": "2026-12-01T22:57:01.677581+00:00",
     "event": "sample",
-    "elapsed_s": 10621.099,
-    "http_per_second": 133.38,
+    "elapsed_s": 10801.108,
+    "http_per_second": 133.83,
     "reader_tasks": 50,
     "authenticated_sessions": 50,
     "http_p95_ms": 88,
     "financial_p95_ms": 221,
     "counts": {
-      "http": 1385158,
-      "financial_http": 216,
+      "http": 1409133,
+      "financial_http": 228,
       "planned_disconnects": 210
     }
   },
@@ -247,6 +247,19 @@
       "lots": {
         "p6417-early": 0.0,
         "p40lot": 82.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T22:57:01.386304+00:00",
+      "cycle": 19,
+      "stock_expected": 81,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 81.0
       },
       "cash_differences": [
         0,

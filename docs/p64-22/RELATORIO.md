@@ -11,6 +11,7 @@
 | Software | Conversão de unidades e embalagens em compras, origem da quantidade e do custo preservada no registro. Arredondamento da taxa de serviço ao centavo mais próximo, com meio centavo arredondado para cima. |
 | Backend | 491 testes e 3 subtestes aprovados em banco fictício. Cenário real de compras concorrentes com gramas e caixa, replay e rollback. |
 | Web | 72 testes locais aprovados, manifesto com 37 arquivos e teste da compra no Chromium local. Teste de vínculo de cliente, transferência e estoque aprovado. Formulário da compra conferido a 50%, 90% e 175% em 390×844 e 800×600, com ação alcançável e sem rolagem horizontal global. |
+| Navegadores | Chromium, Firefox, WebKit e Android emulado aprovaram a matriz de CI. A primeira execução do WebKit foi cancelada durante a instalação e passou na segunda tentativa. |
 | Pagamento | O cenário de R$ 150,00 por itens vinculados produziu 3 baixas de R$ 50,00, com saldos de R$ 100,00, R$ 50,00 e R$ 0,00 e 3 reenvios sem duplicação. O caixa fechou com diferença de R$ 0,00. A comanda permaneceu aberta. |
 | Referências | 76 arquivos originais recuperados, CRC e ordem conferidos. A comparação inicial usa capturas históricas do Apollo. As 76 ainda aguardam aceite do proprietário. |
 | Oito horas | Tentativa anterior consultada e mantida ativa. Resultados pertencem à P64.21 e continuam incompletos. [Amostra](evidencias/amostra-p6421.json) |
