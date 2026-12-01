@@ -340,8 +340,12 @@ def card_payment_audit(pay: PayIn) -> dict:
 
 
 def validate_payment_details(pay: PayIn) -> None:
+    if pay.discount != round(pay.discount, 2):
+        raise HTTPException(400, "Informe o desconto em reais e centavos")
     references = set()
     for payment in pay.payments:
+        if payment.amount != round(payment.amount, 2):
+            raise HTTPException(400, "Informe cada pagamento em reais e centavos")
         if payment.method != "pix" or payment.details is None:
             continue
         details = payment.details
@@ -362,6 +366,7 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     sub = compute_subtotal(order)
     if sub <= 0:
         raise HTTPException(400, "Pedido sem itens")
+    validate_payment_details(pay)
     if pay.discount > sub:
         raise HTTPException(400, "Desconto maior que o subtotal")
     service = round(sub * pay.service_pct / 100, 2)
@@ -370,7 +375,6 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     if paid + 0.009 < total:
         raise HTTPException(400, f"Valor pago insuficiente (faltam R$ {total - paid:.2f})")
     change = round(paid - total, 2)
-    validate_payment_details(pay)
     await validate_methods([p.method for p in pay.payments])
     if any(p.method in ("credito", "debito") and not p.brand for p in pay.payments):
         raise HTTPException(400, "Informe a bandeira do cartão (Visa, Mastercard ou Elo)")

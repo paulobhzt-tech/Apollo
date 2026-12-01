@@ -84,6 +84,22 @@ async def test_invalid_payment_never_writes(payment_context, payments, discount,
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("amounts", "discount"), [
+    ([10.004, 9.996], 0),
+    ([20], 0.004),
+])
+async def test_subcent_entries_never_settle(payment_context, amounts, discount):
+    order, collection, _, invoice = payment_context
+    with pytest.raises(HTTPException, match="centavos"):
+        await orders.finalize_payment(order, PayIn(
+            payments=[Payment(method="dinheiro", amount=amount) for amount in amounts],
+            discount=discount, emit_invoice=False,
+        ))
+    collection.update_one.assert_not_awaited()
+    invoice.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_disabled_method_never_settles(payment_context):
     order, collection, methods, _ = payment_context
     methods.find.return_value.to_list.return_value = [{"key": "pix", "active": False, "name": "PIX"}]
