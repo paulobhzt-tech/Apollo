@@ -1,0 +1,1 @@
+{"modo": "por itens vinculados a clientes", "totais_por_metodo_antes_de_estorno": {"pix": 50.0, "credito": 50.0, "dinheiro": 50.0}, "diferenca_caixa_centavos": 0, "saldos": [100.0, 50.0, 0.0], "recebimentos": 3, "reenvios": 3, "fechamento_por_baixas": true, "estorno_individual_auditado_sem_afetar_nova_comanda": false}

@@ -1,0 +1,281 @@
+{
+  "source_commit": "4fcb9ad8fc79f753ab0948abf1a97fb3ff235314",
+  "last_sample": {
+    "utc": "2026-12-01T23:13:01.747383+00:00",
+    "event": "sample",
+    "elapsed_s": 11761.178,
+    "http_per_second": 114.86,
+    "reader_tasks": 50,
+    "authenticated_sessions": 50,
+    "http_p95_ms": 95,
+    "financial_p95_ms": 218,
+    "counts": {
+      "http": 1523642,
+      "financial_http": 240,
+      "planned_disconnects": 210
+    }
+  },
+  "result": null,
+  "cycles": [
+    {
+      "utc": "2026-12-01T19:57:01.744678+00:00",
+      "cycle": 1,
+      "stock_expected": 99,
+      "lots": {
+        "p6417-early": 9.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T20:07:04.442634+00:00",
+      "cycle": 2,
+      "stock_expected": 98,
+      "lots": {
+        "p6417-early": 8.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T20:17:01.297698+00:00",
+      "cycle": 3,
+      "stock_expected": 97,
+      "lots": {
+        "p6417-early": 7.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T20:27:01.338705+00:00",
+      "cycle": 4,
+      "stock_expected": 96,
+      "lots": {
+        "p6417-early": 6.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T20:37:01.458510+00:00",
+      "cycle": 5,
+      "stock_expected": 95,
+      "lots": {
+        "p6417-early": 5.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T20:47:01.277635+00:00",
+      "cycle": 6,
+      "stock_expected": 94,
+      "lots": {
+        "p6417-early": 4.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T20:57:02.527073+00:00",
+      "cycle": 7,
+      "stock_expected": 93,
+      "lots": {
+        "p6417-early": 3.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T21:07:01.600892+00:00",
+      "cycle": 8,
+      "stock_expected": 92,
+      "lots": {
+        "p6417-early": 2.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T21:17:01.408653+00:00",
+      "cycle": 9,
+      "stock_expected": 91,
+      "lots": {
+        "p6417-early": 1.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T21:27:01.551756+00:00",
+      "cycle": 10,
+      "stock_expected": 90,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 90.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T21:37:01.355256+00:00",
+      "cycle": 11,
+      "stock_expected": 89,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 89.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T21:47:01.421358+00:00",
+      "cycle": 12,
+      "stock_expected": 88,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 88.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T21:57:01.524980+00:00",
+      "cycle": 13,
+      "stock_expected": 87,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 87.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T22:07:01.419676+00:00",
+      "cycle": 14,
+      "stock_expected": 86,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 86.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T22:17:01.457863+00:00",
+      "cycle": 15,
+      "stock_expected": 85,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 85.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T22:27:01.560892+00:00",
+      "cycle": 16,
+      "stock_expected": 84,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 84.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T22:37:01.436278+00:00",
+      "cycle": 17,
+      "stock_expected": 83,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 83.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T22:47:01.472717+00:00",
+      "cycle": 18,
+      "stock_expected": 82,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 82.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T22:57:01.386304+00:00",
+      "cycle": 19,
+      "stock_expected": 81,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 81.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "utc": "2026-12-01T23:07:01.381433+00:00",
+      "cycle": 20,
+      "stock_expected": 80,
+      "lots": {
+        "p6417-early": 0.0,
+        "p40lot": 80.0
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    }
+  ]
+}
