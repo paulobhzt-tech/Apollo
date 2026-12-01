@@ -1,0 +1,1586 @@
+[
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 800,
+    "height": 600,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 1024,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 1280,
+    "height": 720,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 1366,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 1440,
+    "height": 900,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "antes",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 175,
+    "overflow": true,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 800,
+    "height": 600,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 1024,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 1280,
+    "height": 720,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 1366,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 1440,
+    "height": 900,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 800,
+    "height": 600,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1024,
+    "height": 768,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1280,
+    "height": 720,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1366,
+    "height": 768,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1440,
+    "height": 900,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 1920,
+    "height": 1080,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 2560,
+    "height": 1440,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 50,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 60,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 70,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 80,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 90,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 100,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 110,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 125,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 150,
+    "overflow": false,
+    "confirmationReachable": true
+  },
+  {
+    "side": "depois",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "zoom": 175,
+    "overflow": false,
+    "confirmationReachable": true
+  }
+]
