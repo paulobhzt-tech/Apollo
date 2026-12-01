@@ -387,8 +387,9 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-0.5">
             <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={() => setOpen(true)} aria-label="Abrir todas as funções (Ctrl+K)" title="Buscar funções (Ctrl+K)" data-testid="mobile-menu-button"><Menu className="size-5" /></Button>
             <Brand />
-            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setMenuSearch(""); setOpen(true); }} className="hidden @min-[46rem]:inline-flex"><Search className="size-4" /> Pesquisar</Button>
+            <div className="contents">
+              <div aria-hidden="true" className="min-w-0 flex-1" />
+              <Button variant="ghost" size="icon-sm" aria-label="Pesquisar" title="Pesquisar" onClick={() => { setMenuSearch(""); setOpen(true); }} className="hidden shrink-0 @min-[46rem]:inline-flex"><Search className="size-4" /></Button>
               <OfflineBadge />
               <SyncControl />
               <details className="relative z-10">
@@ -412,8 +413,8 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
                 className="grid size-8 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted" data-testid="theme-toggle">
                 {resolvedTheme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
               </button>
-              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                <span className="max-w-40 truncate px-1 text-xs text-foreground" title={me.name}>{me.name}</span>
+              <div className="flex min-w-0 shrink-0 items-center gap-1">
+                <span className="hidden max-w-32 truncate px-1 text-xs text-foreground @min-[60rem]:block" title={me.name}>{me.name}</span>
                 <Button variant="ghost" size="sm" aria-label="Bloquear ou trocar operador" onClick={() => setOperatorOpen(true)} className="h-8 shrink-0" title="Bloquear ou trocar operador">
                   <LockKeyhole className="size-4 shrink-0" />
                 </Button>

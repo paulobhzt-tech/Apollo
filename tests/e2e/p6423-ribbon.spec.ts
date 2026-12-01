@@ -28,7 +28,7 @@ test("mantém o cabeçalho compacto e os atalhos legíveis em todos os níveis d
         const tray = header.querySelector("[data-testid=shortcut-tray]")!;
         const bounds = tray.getBoundingClientRect();
         const font = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const compact = header.getBoundingClientRect().height <= font * 10;
+        const compact = header.getBoundingClientRect().height <= font * 8;
         const linksFit = [...tray.querySelectorAll("a:not([aria-hidden=true])")].every(link => {
           const label = link.querySelector("span")!;
           const range = document.createRange();
@@ -36,8 +36,8 @@ test("mantém o cabeçalho compacto e os atalhos legíveis em todos os níveis d
           const rect = link.getBoundingClientRect();
           return range.getClientRects().length === 1 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
         });
-        return compact && linksFit && document.documentElement.scrollWidth <= innerWidth + 2;
-      })).toBe(true);
+        return { compact, linksFit, noPageOverflow: document.documentElement.scrollWidth <= innerWidth + 2 };
+      }), { message: `Geometria em ${level}%` }).toEqual({ compact: true, linksFit: true, noPageOverflow: true });
     }
     if ([90, 175].includes(level)) {
       await controls.click();
