@@ -80,3 +80,5 @@
 | 74. Captura de tela 2026-11-24 210953.png | Formulário de acesso | Validar fluxo, densidade e ações do estado correspondente. | — | — | PENDENTE |
 | 75. Captura de tela 2026-11-24 210941.png | Seleção de operador | Validar fluxo, densidade e ações do estado correspondente. | — | — | PENDENTE |
 | 76. Captura de tela 2026-11-24 210928.png | Credencial de operador | Validar fluxo, densidade e ações do estado correspondente. | — | — | PENDENTE |
+
+[Continuação da auditoria e matriz individual P64.20.1](../p64-20.1/MATRIZ-76-REFERENCIAS.md)
