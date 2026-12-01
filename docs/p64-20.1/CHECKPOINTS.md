@@ -2,7 +2,7 @@
 
 | Checkpoint | Estado | Evidência |
 | --- | --- | --- |
-| C0 | APROVADO COM EVIDÊNCIA | Bundle da base verificado e restaurado em checkout independente. Pacote Web anterior preservado. Os cenários novos usaram bancos descartáveis distintos no laboratório. |
+| C0 | APROVADO COM EVIDÊNCIA | Bundle da base verificado e restaurado em checkout independente. Pacote Web anterior preservado. Dump fictício restaurado com 1 registro, saldo de 4.500 centavos e estoque 99 conferidos. Os cenários novos usaram bancos descartáveis distintos no laboratório. |
 | C1 | PENDENTE | Navegação, acesso, mesas, balcão, pré-conta, revisão, caixa, produtos, histórico, painel, configuração, Access, impressão, Sync e KDS receberam alterações. A matriz identifica lacunas de cada estado. |
 | C2 | PENDENTE | Galeria parcial e pacote para avaliação disponibilizados. Aceite visual integral segue pendente. |
 | C3 a C8 | PENDENTE | Precisão decimal, reconciliação, backup externo e aceite operacional seguem o gate visual. |

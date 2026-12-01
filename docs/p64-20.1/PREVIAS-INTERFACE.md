@@ -1,6 +1,6 @@
 # Prévias reais da P64.20.1
 
-Capturas Chromium em bancos fictícios separados. A coluna anterior usa o build Web da base P64.20 e a coluna atual usa a revisão P64.20.1. Os cenários administrativos incluem telas verificadas para regressão. As capturas originais do proprietário permanecem privadas.
+Capturas Chromium em bancos fictícios separados. A coluna anterior usa o build Web da base P64.20 e a coluna atual usa a revisão P64.20.1 `91e238e`. A revisão de envio usa o build `15859f3`. Os cenários administrativos incluem telas verificadas para regressão. As capturas originais do proprietário permanecem privadas.
 
 | Tela | Antes | Depois |
 | --- | --- | --- |
@@ -48,3 +48,5 @@ Capturas Chromium em bancos fictícios separados. A coluna anterior usa o build 
 | 800 × 600 | 175% | [Abrir](evidencias/depois/pagamento-800-175.png) |
 | 1366 × 768 | 90% | [Abrir](evidencias/depois/pagamento-1366-90.png) |
 | 1366 × 768 | 100% | [Abrir](evidencias/depois/pagamento-1366-100.png) |
+
+[Revisão de envio a 390 × 844 antes](evidencias/antes/revisao-envio.png) · [Revisão depois](evidencias/depois/revisao-envio.png)
