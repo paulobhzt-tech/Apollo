@@ -76,7 +76,7 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await page.getByTestId("request-bill-button").click();
     const bill = page.getByTestId("prebill-dialog");
     await expect(bill.getByTestId("prebill-subtotal")).toContainText("40,00");
-    await expect(bill.getByTestId("prebill-print-button")).toBeInViewport({ ratio: 1 });
+    await expect(bill.getByRole("link", { name: "Compartilhar pré-conta pelo WhatsApp" })).toBeInViewport({ ratio: 1 });
     await bill.getByLabel("Dividir por", { exact: true }).selectOption("people");
     await bill.getByTestId("prebill-people-input").fill("2");
     await expect(bill.getByTestId("prebill-per-person")).toBeVisible();
