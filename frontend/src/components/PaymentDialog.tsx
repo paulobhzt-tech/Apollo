@@ -87,7 +87,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
   const discountAmount = discount.trim() ? cashAmount(discount) : 0;
   const validDiscount = discountAmount !== null && discountAmount >= 0 && discountAmount <= subtotal;
   const disc = validDiscount ? discountAmount : 0;
-  const serviceFee = service ? Math.round(subtotal * defaultService) / 100 : 0;
+  const serviceFee = service ? Math.round(Math.round(subtotal * 100) * defaultService / 100) / 100 : 0;
   const total = Math.round((subtotal - disc + serviceFee) * 100) / 100;
   const paid = payments.reduce((sum, payment) => sum + Math.round(payment.amount * 100), 0) / 100;
   const remaining = Math.max(0, Math.round((total - paid) * 100) / 100);

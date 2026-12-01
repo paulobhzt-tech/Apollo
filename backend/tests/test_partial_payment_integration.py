@@ -332,12 +332,17 @@ async def test_concurrent_purchases_and_transaction_rollback(monkeypatch):
                           qty=qty, unit_cost=cost, client_ref=f"{prefix}-{ref}")
 
     try:
-        first = purchase("first", 0.5, 20)
-        second = purchase("second", 0.5, 20)
+        first = purchase("first", 500, 0.02).model_copy(update={"input_unit": "g"})
+        second = purchase("second", 1, 10).model_copy(update={"input_unit": "caixa", "package_qty": 0.5})
         result = await asyncio.gather(catalog.register_purchase(first, actor),
                                       catalog.register_purchase(first, actor),
                                       catalog.register_purchase(second, actor))
         assert result[0]["id"] == result[1]["id"] != result[2]["id"]
+        assert (result[0]["qty"], result[0]["unit_cost"], result[0]["total_cost"]) == (0.5, 20, 10)
+        assert (result[0]["input_unit"], result[0]["input_qty"], result[0]["input_unit_cost"]) == ("g", 500, 0.02)
+        with pytest.raises(HTTPException) as conflict:
+            await catalog.register_purchase(purchase("first", 0.5, 20), actor)
+        assert conflict.value.status_code == 409
         ingredient = await db.ingredients.find_one({"id": ingredient_id})
         assert ingredient["stock"] == 2
         assert ingredient["cost_per_unit"] == pytest.approx(15, abs=0.0001)

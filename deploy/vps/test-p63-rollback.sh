@@ -52,7 +52,7 @@ start_app() {
 }
 
 docker network create "$prefix" >/dev/null
-docker run -d --name "$mongo" --network "$prefix" mongo:7 --replSet rs0 --bind_ip_all >/dev/null
+docker run -d --name "$mongo" --network "$prefix" --ulimit nofile=16384:16384 mongo:7 --replSet rs0 --bind_ip_all >/dev/null
 wait_for mongo_eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)'
 mongo_eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'$mongo:27017'}]})"
 wait_for mongo_eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'

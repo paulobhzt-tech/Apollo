@@ -17,7 +17,7 @@ from lib.db import db
 from lib.sync_identity import sync_context, validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table,
-                        move_stock, new_order, next_seq, now, order_for_operator, record_fiado_payment, refresh_totals,
+                        move_stock, new_order, next_seq, now, order_for_operator, payment_service_fee, record_fiado_payment, refresh_totals,
                         validate_fiado_payment, validate_methods, validate_payment_details)
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
                             OrderItemIn, SyncContext, TablePayIn, TableStatusIn, TableUpdate, TransferIn, table_label)
@@ -1002,7 +1002,7 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
             raise HTTPException(409, "O subtotal mudou. Calcule a divisão novamente.")
         if body.payment.discount > subtotal:
             raise HTTPException(400, "Desconto maior que o valor dos itens selecionados")
-        service_fee = round(subtotal * body.payment.service_pct / 100, 2)
+        service_fee = payment_service_fee(subtotal, body.payment.service_pct)
         total = round(subtotal - body.payment.discount + service_fee, 2)
         paid = round(sum(p.amount for p in body.payment.payments), 2)
         change = round(paid - total, 2)
