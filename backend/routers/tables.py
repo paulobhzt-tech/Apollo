@@ -198,6 +198,22 @@ def check_table_order(table: dict, expected_order_id: str | None):
         raise HTTPException(409, "A comanda mudou. Consulte a mesa antes de continuar.")
 
 
+async def has_pending_table_tickets(order_id: str, **options) -> bool:
+    return await db.kitchen_tickets.find_one(
+        {"order_id": order_id, "status": {"$in": ["novo", "preparo", "pronto"]}, "cancelled_at": None},
+        {"_id": 1}, **options,
+    ) is not None
+
+
+def partial_settlement_closure(user: dict) -> dict:
+    # Keep the existing terminal storage state for rollback compatibility.
+    # Only the child receipts carry revenue, payments and refunds.
+    return {
+        "$set": {"status": "cancelado", "closed_by_partial_payments": True},
+        "$push": {"audit_events": audit_event("table_settled_by_partial_payments", user)},
+    }
+
+
 @router.post("/tables/{id}/release", response_model=Table)
 async def release_table(id: str, user: dict = Depends(require(*STAFF)),
                         body: ExpectedTableOrder | None = None, request: Request = None):
@@ -209,17 +225,28 @@ async def release_table(id: str, user: dict = Depends(require(*STAFF)),
         t = await get_table(id, **options)
         check_table_order(t, expected)
         if t.get("order_id"):
-            o = await db.orders.find_one({"id": t["order_id"]}, {"_id": 0, "items": 1, "status": 1}, **options)
+            o = await db.orders.find_one({"id": t["order_id"]}, {"_id": 0, "items": 1, "status": 1, "total": 1}, **options)
             if o and o["status"] == "aberto":
                 if any(not i.get("cancelled") for i in o["items"]):
                     raise HTTPException(400, "Há itens na comanda: feche a conta ou cancele a mesa")
+                partials = await db.orders.find_one(
+                    {"parent_order_id": t["order_id"]}, {"_id": 1}, **options,
+                )
+                if partials and (o.get("total", 0) != 0 or t.get("total", 0) != 0):
+                    raise HTTPException(409, "Ainda há saldo neste atendimento. Confira os recebimentos.")
+                if partials and await has_pending_table_tickets(t["order_id"], **options):
+                    raise HTTPException(409, "Há pedidos pendentes na produção. Confirme a entrega antes de liberar.")
+                closure = partial_settlement_closure(user) if partials else {
+                    "$set": {"status": "cancelado", "cancel_reason": "Liberada sem consumo",
+                             "cancelled_by": user["name"], "cancelled_at": now()},
+                }
                 result = await db.orders.update_one(
                     {"id": t["order_id"], "status": "aberto", "items": o["items"]},
-                    {"$set": {"status": "cancelado", "cancel_reason": "Liberada sem consumo",
-                              "cancelled_by": user["name"], "cancelled_at": now()}}, **options)
+                    closure, **options)
                 if not result.modified_count:
                     raise HTTPException(409, "Comanda alterada durante a liberação.")
-                await db.kitchen_tickets.update_many({"order_id": t["order_id"]}, {"$set": {"status": "entregue", "cancelled_at": now()}}, **options)
+                if not partials:
+                    await db.kitchen_tickets.update_many({"order_id": t["order_id"]}, {"$set": {"status": "entregue", "cancelled_at": now()}}, **options)
         await free_table(id, expected_order_id=t.get("order_id"), **options)
         return await get_table(id, **options)
 
@@ -1013,7 +1040,7 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
         fiado, customer_id = await validate_fiado_payment(body.payment, session=session)
         if customer_id:
             await record_fiado_payment(customer_id, fiado, number, user, session=session)
-        # The separate order has no table_id: it must not release the open table.
+        # The receipt remains independent from the table lifecycle.
         receipt = Order(number=number, channel="mesa", source="mesa",
             table_number=table["number"], table_label=table_label(table),
             items=[OrderItem(**i) for i in chosen], status="pago",
@@ -1030,12 +1057,20 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
         receipt["parent_order_id"] = order["id"]
         receipt["partial_table_id"] = id
         await db.orders.insert_one(dict(receipt), session=session)
-        result = await db.orders.update_one({"id": order["id"], "status": "aberto"},
-            {"$set": {"items": remaining, "subtotal": remaining_sub, "total": remaining_sub}}, session=session)
+        close_table = (remaining_sub == 0 and not any(not item.get("cancelled") for item in remaining)
+                       and not await has_pending_table_tickets(order["id"], session=session))
+        update = partial_settlement_closure(user) if close_table else {"$set": {}}
+        update["$set"].update(items=remaining, subtotal=remaining_sub, total=remaining_sub)
+        result = await db.orders.update_one(
+            {"id": order["id"], "status": "aberto", "items": order["items"]}, update, session=session,
+        )
         if result.modified_count != 1:
             raise HTTPException(409, "Comanda alterada. Refaça a divisão.")
-        await db.tables.update_one({"id": id, "order_id": order["id"]},
-            {"$set": {"total": remaining_sub}, "$unset": {"split_request": ""}}, session=session)
+        if close_table:
+            await free_table(id, expected_order_id=order["id"], session=session)
+        else:
+            await db.tables.update_one({"id": id, "order_id": order["id"]},
+                {"$set": {"total": remaining_sub}, "$unset": {"split_request": ""}}, session=session)
         return {"order": receipt, "invoice": None}
     operation = lambda: with_order_transaction(apply, required=True)
     return await run_operation(request, user, "table_partial_payment", id, request_data, apply, legacy=operation)

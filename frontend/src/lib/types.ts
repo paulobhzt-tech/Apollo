@@ -140,6 +140,7 @@ export interface Order {
   registered_customer_name?: string;
   items: OrderItem[];
   status: "aberto" | "pago" | "cancelado";
+  closed_by_partial_payments?: boolean;
   delivery_status: DeliveryStatus | null;
   subtotal: number;
   discount: number;

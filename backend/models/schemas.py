@@ -401,6 +401,7 @@ class Order(BaseModel):
     request_fingerprint: Optional[str] = None
     stock_completion: Optional[Literal["pending", "complete"]] = None
     cancellation_kind: Optional[Literal["full", "last_item"]] = None
+    closed_by_partial_payments: bool = False
     audit_events: list[dict] = Field(default_factory=list)
     client_ref: Optional[str] = None
     created_at: datetime = Field(default_factory=_now)

@@ -50,6 +50,7 @@ INDEXES: dict[str, list[IndexModel]] = {
                IndexModel([("paid_at", DESCENDING)], name="paid_at"),
                IndexModel([("channel", ASCENDING), ("created_at", DESCENDING)], name="channel_created"),
                IndexModel([("cash_session_id", ASCENDING)], name="cash_session"),
+               IndexModel([("parent_order_id", ASCENDING)], name="partial_parent", sparse=True),
                IndexModel([("client_ref", ASCENDING)], name="client_ref", unique=True,
                           partialFilterExpression={"client_ref": {"$type": "string"}})],
     "kitchen_tickets": [_id_idx(), IndexModel([("order_id", ASCENDING), ("created_at", DESCENDING)], name="order_created"),

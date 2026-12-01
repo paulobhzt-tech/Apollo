@@ -1,6 +1,6 @@
 import SyncControl from "@/components/SyncControl";
 import { DisplayControls } from "@/components/DisplayPreferences";
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiGet, apiPut } from "@/lib/api";
 import { Link, NavLink, Navigate, useLocation } from "react-router-dom";
@@ -338,7 +338,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
         <header data-testid="apollo-ribbon" className="flex min-w-0 flex-wrap items-center justify-between gap-1 border-b border-border bg-shell px-3 py-1.5">
           <Brand />
           <div className="flex min-w-0 flex-wrap items-center gap-1">
-            <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted"
+            <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-muted"
               aria-label={resolvedTheme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
               onClick={() => saveMenu({ ...menu, theme: resolvedTheme === "dark" ? "light" : "dark" })}>
               {resolvedTheme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
@@ -409,19 +409,18 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
                 }} />
               <button type="button" onClick={() => saveMenu({ ...menu, theme: resolvedTheme === "dark" ? "light" : "dark" })}
                 aria-label={resolvedTheme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-                className="grid size-10 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted" data-testid="theme-toggle">
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted" data-testid="theme-toggle">
                 {resolvedTheme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
               </button>
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <span className="max-w-40 truncate px-1 text-xs text-foreground" title={me.name}>{me.name}</span>
-                <Button variant="ghost" size="sm" aria-label="Bloquear ou trocar operador" onClick={() => setOperatorOpen(true)} className="h-auto min-h-9 min-w-0 max-w-full whitespace-normal">
+                <Button variant="ghost" size="sm" aria-label="Bloquear ou trocar operador" onClick={() => setOperatorOpen(true)} className="h-8 shrink-0" title="Bloquear ou trocar operador">
                   <LockKeyhole className="size-4 shrink-0" />
-                  <span className="hidden @min-[40rem]:inline">Bloquear ou trocar operador</span>
                 </Button>
               </div>
             </div>
           </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1 border-t border-border bg-elevated">
+          <div className="grid min-w-0 border-t border-border bg-elevated">
           {visibleGroup && <nav aria-label="Seções do sistema" data-testid="top-menu-groups" className="min-w-0 max-w-full px-2 py-1">
             <label className="flex items-center gap-2 @min-[46rem]:hidden">
               <span className="text-xs text-muted-foreground">Seção</span>
@@ -439,12 +438,12 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               ))}
             </div>
           </nav>}
-          <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-1 px-2 @min-[75rem]:basis-80">
+          <div className="flex min-w-0 items-center gap-1 border-t border-border/60 px-2">
             <div id="apollo-ribbon-shortcuts" className="min-w-0 flex-1" hidden={!shortcutsVisible}>
               <RibbonShortcuts items={shortcuts} available={availableShortcuts} settings={menu} principal={visibleGroup === "Principal"} />
             </div>
             <button type="button" aria-expanded={shortcutsVisible} aria-controls="apollo-ribbon-shortcuts"
-              className="ml-auto rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+              className="ml-auto shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
               onClick={() => setShortcutsVisible((visible) => !visible)}>
               {shortcutsVisible ? "Recolher atalhos" : "Mostrar atalhos"}
             </button>
@@ -490,11 +489,36 @@ function RibbonShortcuts({ items, available, principal, settings }: {
   items: NavItem[]; available: NavItem[]; principal: boolean; settings: MenuSettings;
 }) {
   const [open, setOpen] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const [visibleCount, setVisibleCount] = useState(0);
+
+  useLayoutEffect(() => {
+    const tray = row.current;
+    if (!tray) return;
+    const observe = () => {
+      const gap = parseFloat(getComputedStyle(tray).columnGap) || 0;
+      const space = tray.getBoundingClientRect().width;
+      let used = 0;
+      let count = 0;
+      for (const item of tray.children) {
+        used += item.getBoundingClientRect().width + (count > 0 ? gap : 0);
+        if (used > space) break;
+        count++;
+      }
+      setVisibleCount(count);
+    };
+    const observer = new ResizeObserver(observe);
+    observer.observe(tray);
+    Array.from(tray.children).forEach(item => observer.observe(item));
+    observe();
+    return () => observer.disconnect();
+  }, [items]);
+
   return <nav aria-label="Atalhos do sistema" data-testid="top-menu-shortcuts"
     style={{ "--menu-icon-size": ICON_SIZES[settings.iconSize], "--menu-button-size": BUTTON_SIZES[settings.buttonSize] } as CSSProperties}
     className="flex min-w-0 items-stretch gap-1 py-0.5">
-    <div className="apollo-shortcut-row flex min-w-0 flex-1 items-stretch gap-1">
-      {items.map((item) => <RibbonShortcut key={item.to} item={item} label={principal ? PRINCIPAL_LABELS[item.to] : undefined} />)}
+    <div ref={row} className="flex min-w-0 flex-1 items-stretch gap-1 overflow-clip" data-testid="shortcut-tray">
+      {items.map((item, index) => <RibbonShortcut key={item.to} item={item} hidden={index >= visibleCount} label={principal ? PRINCIPAL_LABELS[item.to] : undefined} />)}
     </div>
     <Button type="button" variant="ghost" className="h-auto shrink-0 gap-1 px-2 text-xs" onClick={() => setOpen(true)}>
       <Ellipsis className="size-4" aria-hidden="true" /> Mais atalhos
@@ -510,14 +534,14 @@ function RibbonShortcuts({ items, available, principal, settings }: {
   </nav>;
 }
 
-function RibbonShortcut({ item, label = item.label, compact, onNavigate }: { item: NavItem; label?: string; compact?: boolean; onNavigate?: () => void }) {
+function RibbonShortcut({ item, label = item.label, compact, hidden, onNavigate }: { item: NavItem; label?: string; compact?: boolean; hidden?: boolean; onNavigate?: () => void }) {
   const Icon = label === "Fila de Atendimento" ? ListOrdered : ICONS[item.icon] ?? LayoutDashboard;
-  return <NavLink to={label === "Fila de Atendimento" ? "/comanda-mobile?fila=1" : item.to} end={item.to === "/"} onClick={onNavigate}
-    className={({ isActive }) => cn("flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded px-1.5 py-1 text-xs leading-tight hover:bg-muted",
-      compact ? "min-h-9 justify-start text-left" : "min-h-(--menu-button-size) max-w-40 border border-transparent text-left",
+  return <NavLink to={label === "Fila de Atendimento" ? "/comanda-mobile?fila=1" : item.to} end={item.to === "/"} onClick={onNavigate} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined}
+    className={({ isActive }) => cn("flex items-center justify-center gap-1.5 rounded px-1.5 py-1 text-xs leading-tight hover:bg-muted", hidden && "invisible",
+      compact ? "min-h-9 min-w-0 justify-start text-left" : "min-h-(--menu-button-size) shrink-0 whitespace-nowrap border border-transparent",
       isActive ? "border-primary/30 bg-primary/10 text-foreground" : "text-muted-foreground")}>
     <Icon className={cn("shrink-0", compact ? "size-5" : "size-(--menu-icon-size)", SHORTCUT_COLORS[item.to] ?? "text-primary")} aria-hidden="true" />
-    <span className="min-w-0 wrap-anywhere">{label}</span>
+    <span className={compact ? "min-w-0 wrap-anywhere" : undefined}>{label}</span>
   </NavLink>;
 }
 

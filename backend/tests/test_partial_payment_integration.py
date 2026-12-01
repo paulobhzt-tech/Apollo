@@ -507,3 +507,48 @@ async def test_lot_count_rolls_back_if_audit_write_fails(monkeypatch):
         await db.inventory_counts.delete_many({"purchase_id": lot_id})
         await db.purchases.delete_one({"id": lot_id})
         await db.ingredients.delete_one({"id": ingredient_id})
+
+
+@pytest.mark.parametrize("pending_ticket", [False, True])
+async def test_last_partial_receipt_finishes_only_when_production_allows(scenario, monkeypatch, pending_ticket):
+    from routers.tables import release_table
+
+    monkeypatch.setenv("APOLLO_CASH_MODE", "shared")
+    table, order = scenario
+    actor = {"id": "partial-close", "name": "Caixa fictício", "role": "caixa"}
+    cash_id = f"cash-{order['id']}"
+    await db.tables.insert_one(table)
+    await db.orders.insert_one(order)
+    await db.cash_sessions.insert_one({"id": cash_id, "status": "aberto"})
+    if pending_ticket:
+        await db.kitchen_tickets.insert_one({"order_id": order["id"], "status": "pronto"})
+    try:
+        items = {order["items"][0]["id"]: 5}
+        quote = await preview_partial_bill(table["id"], PartialBillIn(quantities=items), actor)
+        body = PartialPaymentIn(
+            quantities=items, client_ref=f"partial-close-{order['id']}",
+            expected_order_id=order["id"], expected_revision=quote["revision"],
+            payment=PayIn(payments=[Payment(method="dinheiro", amount=50)], emit_invoice=False),
+        )
+        paid = await pay_partial_bill(table["id"], body, actor)
+        assert (await pay_partial_bill(table["id"], body, actor))["order"]["id"] == paid["order"]["id"]
+        if pending_ticket:
+            assert (await db.tables.find_one({"id": table["id"]}))["order_id"] == order["id"]
+            with pytest.raises(HTTPException) as pending:
+                await release_table(table["id"], actor)
+            assert pending.value.status_code == 409
+            await db.kitchen_tickets.update_one({"order_id": order["id"]}, {"$set": {"status": "entregue"}})
+            await release_table(table["id"], actor)
+            ticket = await db.kitchen_tickets.find_one({"order_id": order["id"]})
+            assert ticket.get("cancelled_at") is None
+        state = await db.tables.find_one({"id": table["id"]})
+        assert state["status"] == "livre" and state["order_id"] is None and state["total"] == 0
+        parent = await db.orders.find_one({"id": order["id"]})
+        assert parent["closed_by_partial_payments"] and parent["total"] == 0 and not parent["paid_at"]
+        assert parent["audit_events"][-1]["action"] == "table_settled_by_partial_payments"
+        assert await db.orders.count_documents({"parent_order_id": order["id"]}) == 1
+    finally:
+        await db.kitchen_tickets.delete_many({"order_id": order["id"]})
+        await db.orders.delete_many({"$or": [{"id": order["id"]}, {"parent_order_id": order["id"]}]})
+        await db.tables.delete_one({"id": table["id"]})
+        await db.cash_sessions.delete_one({"id": cash_id})
