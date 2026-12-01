@@ -26,7 +26,7 @@ async def get_customer(id: str, *, session=None) -> dict:
 
 
 @router.get("/customers", response_model=list[FiadoCustomer])
-async def list_customers(_: dict = Depends(require("caixa", "garcom"))):
+async def list_customers(_: dict = Depends(require("caixa"))):
     return await db.fiado_customers.find({}, {"_id": 0}).sort("name", 1).to_list(5000)
 
 

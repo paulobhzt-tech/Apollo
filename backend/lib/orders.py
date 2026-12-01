@@ -11,7 +11,7 @@ from pymongo import ReturnDocument
 from lib.audit import audit_event
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
 from lib.db import db
-from models.schemas import Invoice, InvoiceItem, KitchenItem, KitchenTicket, OrderItem, OrderItemIn, PayIn, PRODUCT_CHANNELS, ProductChannel, StockMove
+from models.schemas import CustomerMove, Invoice, InvoiceItem, KitchenItem, KitchenTicket, OrderItem, OrderItemIn, PayIn, PRODUCT_CHANNELS, ProductChannel, StockMove
 
 TZ = ZoneInfo("America/Sao_Paulo")
 MARKET_FEES = {"ifood": 0.23, "99food": 0.15, "keeta": 0.12, "site": 0.0}
@@ -374,14 +374,7 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     await validate_methods([p.method for p in pay.payments])
     if any(p.method in ("credito", "debito") and not p.brand for p in pay.payments):
         raise HTTPException(400, "Informe a bandeira do cartão (Visa, Mastercard ou Elo)")
-    fiado = round(sum(p.amount for p in pay.payments if p.method == "fiado"), 2)
-    cust = None
-    if fiado:
-        cust = await db.fiado_customers.find_one({"id": pay.fiado_customer_id}, {"_id": 0}, **_session_args(session)) if pay.fiado_customer_id else None
-        if not cust:
-            raise HTTPException(400, "Selecione o cliente da conta fiado")
-        if cust["credit_limit"] > 0 and cust["balance"] + fiado > cust["credit_limit"] + 0.009:
-            raise HTTPException(400, f"Limite de crédito de {cust['name']} excedido (saldo {cust['balance']:.2f} / limite {cust['credit_limit']:.2f})")
+    fiado, customer_id = await validate_fiado_payment(pay, session=session)
     cash_paid = sum(p.amount for p in pay.payments if p.method == "dinheiro")
     if change > cash_paid + 0.009:
         raise HTTPException(400, "Troco só pode ser dado em dinheiro")
@@ -394,8 +387,8 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     }
     if pay.customer_cpf:
         upd["customer.cpf"] = pay.customer_cpf
-    if cust:
-        upd["fiado_customer_id"] = cust["id"]
+    if customer_id:
+        upd["fiado_customer_id"] = customer_id
     result = await db.orders.update_one(
         {"id": order["id"], "status": "aberto", "items": order["items"]},
         {"$set": upd, "$push": {"audit_events": audit_event(
@@ -407,12 +400,8 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     )
     if result.modified_count != 1:
         raise HTTPException(409, "Pedido alterado ou já pago. Confira o histórico antes de tentar novamente.")
-    if cust:
-        await adjust_balance(cust["id"], fiado, **_session_args(session))
-        from models.schemas import CustomerMove
-        await db.customer_moves.insert_one(CustomerMove(customer_id=cust["id"], type="compra", amount=fiado,
-                                                        order_number=order["number"], note="Venda no fiado", by_name=(actor or {}).get("name", ""),
-                                                        operator_id=(actor or {}).get("id")).model_dump(), **_session_args(session))
+    if customer_id:
+        await record_fiado_payment(customer_id, fiado, order["number"], actor or {}, session=session)
     if order.get("table_id"):
         await free_table(order["table_id"], expected_order_id=order["id"], **_session_args(session))
     order = await db.orders.find_one({"id": order["id"]}, {"_id": 0}, **_session_args(session))
@@ -420,6 +409,26 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     if inv:
         order["invoice_id"] = inv["id"]
     return order, inv
+
+
+async def validate_fiado_payment(pay: PayIn, *, session=None) -> tuple[float, str | None]:
+    amount = round(sum(p.amount for p in pay.payments if p.method == "fiado"), 2)
+    if not amount:
+        return 0, None
+    customer = (await db.fiado_customers.find_one({"id": pay.fiado_customer_id}, {"_id": 0}, **_session_args(session))
+                if pay.fiado_customer_id else None)
+    if not customer:
+        raise HTTPException(400, "Selecione o cliente da conta fiado")
+    if customer["credit_limit"] > 0 and customer["balance"] + amount > customer["credit_limit"] + 0.009:
+        raise HTTPException(400, f"Limite de crédito de {customer['name']} excedido (saldo {customer['balance']:.2f} / limite {customer['credit_limit']:.2f})")
+    return amount, customer["id"]
+
+
+async def record_fiado_payment(customer_id: str, amount: float, order_number: int, actor: dict, *, session=None) -> None:
+    await adjust_balance(customer_id, amount, session=session)
+    move = CustomerMove(customer_id=customer_id, type="compra", amount=amount, order_number=order_number,
+                        note="Venda no fiado", by_name=actor.get("name", ""), operator_id=actor.get("id"))
+    await db.customer_moves.insert_one(move.model_dump(), **_session_args(session))
 
 
 async def free_table(table_id: str, expected_order_id: str | None = None, *, session=None) -> None:
@@ -458,11 +467,31 @@ def method_totals(orders: list[dict], with_brand: bool = False) -> dict[str, flo
     return {k: round(v, 2) for k, v in out.items()}
 
 
+def allocate_item_refund(order: dict, amount: float) -> dict[str, float]:
+    """Allocate a refund over the remaining net receipts by method and brand."""
+    remaining = round(amount * 100)
+    if remaining < 0:
+        raise HTTPException(409, "O estorno aumentaria o valor do pedido. Solicite conferência.")
+    balances = method_totals([order], with_brand=True)
+    if remaining and any(value < 0 for value in balances.values()):
+        raise HTTPException(409, "O pedido tem estornos divergentes. Solicite conferência.")
+    allocations = {}
+    for method, balance in sorted(balances.items(), key=lambda entry: -entry[1]):
+        if not remaining:
+            break
+        cents = min(remaining, round(balance * 100))
+        if cents > 0:
+            allocations[method] = cents / 100
+            remaining -= cents
+    if remaining:
+        raise HTTPException(409, "Estorno superior ao saldo recebido. Solicite conferência.")
+    return allocations
+
+
 async def fiado_reverse(order: dict, amount: float, by_name: str, note: str, *, session=None) -> None:
     """Give back store credit when a fiado sale (or part of it) is refunded."""
     if not order.get("fiado_customer_id") or amount <= 0:
         return
-    from models.schemas import CustomerMove
     await adjust_balance(order["fiado_customer_id"], -amount, **_session_args(session))
     await db.customer_moves.insert_one(CustomerMove(customer_id=order["fiado_customer_id"], type="estorno", amount=round(amount, 2),
                                                     order_number=order["number"], note=note, by_name=by_name).model_dump(), **_session_args(session))

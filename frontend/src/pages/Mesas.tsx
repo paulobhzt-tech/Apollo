@@ -1281,6 +1281,7 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
       toast.success(`Pagamento parcial registrado: ${brl(result.order.total)}`);
       if (getReceiptPref()) void printSimpleReceipt(result.order);
       setPayOpen(false); setPreview(null); setQuantities({}); setSelectedCustomer(""); setClientRef(uid());
+      void queryClient.invalidateQueries({ queryKey: ["customers"] });
       invalidateTables(); void queryClient.invalidateQueries({ queryKey: ["pending-split-requests"] }); onClose();
     },
     onError: (e) => {
@@ -1348,7 +1349,7 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
         {preview && <div className="rounded-xl border border-white/10 p-3 text-sm">
           <p>Selecionado: <strong>{brl(preview.subtotal)}</strong></p>
           <p>Restante na mesa: <strong>{brl(preview.remaining_subtotal)}</strong></p>
-          <p className="mt-2 text-amber-300">Pagamento parcial não fiscal. Descontos e taxa de serviço disponíveis; fiado não habilitado.</p>
+          <p className="mt-2 text-amber-300">Pagamento parcial com comprovante não fiscal.</p>
           <Button className="mt-3 h-auto min-h-9 w-full whitespace-normal" onClick={() => setPayOpen(true)}>Receber itens selecionados</Button>
         </div>}
         </section>
