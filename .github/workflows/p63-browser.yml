@@ -255,9 +255,9 @@ jobs:
             after=p6419
           fi
           if [[ "$GITHUB_REF_NAME" == feat/p64-20-interface-consumer-finalizacao-operacional ]]; then
-            baseline=bf74f921ea2012d8078b2dc0babb07eabd0d22d5
-            before=p6420
-            after=p64201
+            baseline=8021fc54520a2c4bcafbcef23ae21dd93a83727a
+            before=p64201
+            after=p64202
           fi
           git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
           previous="$RUNNER_TEMP/apollo-p646"

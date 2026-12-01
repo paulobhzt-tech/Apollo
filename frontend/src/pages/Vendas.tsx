@@ -32,6 +32,7 @@ export default function Vendas() {
   const q = useQuery({ queryKey: ["orders-history"], queryFn: () => apiGet<Order[]>("/orders?limit=200"), refetchInterval: 15000 });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<Order["status"] | "todos">("todos");
+  const [selectedSale, setSelectedSale] = useState<string>();
   const [target, setTarget] = useState<Target | null>(null);
   const orders = q.isError ? [] : (q.data ?? []).filter((order) => statusFilter === "todos" || order.status === statusFilter);
   const s = search.trim().toLowerCase();
@@ -39,6 +40,7 @@ export default function Vendas() {
   const items = useMemo(() => orders.flatMap((o) => o.items.map((i) => ({ o, i })))
     .filter(({ o, i }) => !s || i.name.toLowerCase().includes(s) || String(o.number).includes(s)), [orders, s]);
   const sales = orders.filter((o) => !s || String(o.number).includes(s) || o.items.some((i) => i.name.toLowerCase().includes(s)));
+  const detail = sales.find((order) => order.id === selectedSale) ?? sales[0];
   const paid = orders.filter((o) => o.status === "pago");
   const refunded = orders.reduce((t, o) => t + (o.status === "cancelado" && o.paid_at ? o.total : 0) + o.refunded_total, 0);
 
@@ -94,8 +96,8 @@ export default function Vendas() {
                     <TableCell label="Quantidade" className="text-right font-mono">{i.qty}</TableCell>
                     <TableCell label="Valor" className="text-right font-mono">{brl(i.qty * i.unit_price)}</TableCell>
                     <TableCell label="Origem" className="text-foreground">{origin(o)}</TableCell>
-                    <TableCell><span className="font-mono">#{o.number}</span> <Badge variant="outline" className={STATUS_BADGE[o.status].cls}>{STATUS_BADGE[o.status].label}</Badge></TableCell>
-                    <TableCell label="Pedido" className="text-right">
+                    <TableCell label="Pedido"><span className="font-mono">#{o.number}</span> <Badge variant="outline" className={STATUS_BADGE[o.status].cls}>{STATUS_BADGE[o.status].label}</Badge></TableCell>
+                    <TableCell className="text-right">
                       {!i.cancelled && o.status !== "cancelado" && (
                         <Button size="xs" variant="outline" onClick={() => setTarget({ kind: "item", order: o, item: i })} data-testid={`history-cancel-item-${i.id}`}>
                           <X className="size-3" /> Cancelar
@@ -109,46 +111,63 @@ export default function Vendas() {
             </Table>
           </div>
         </TabsContent>
-        <TabsContent value="vendas" className="mt-4 grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {sales.map((o) => (
-            <article key={o.id} className="rounded-2xl border border-white/5 bg-panel p-4" data-testid={`history-sale-${o.number}`}>
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-white">#{o.number} <span className="text-xs text-zinc-500">· {origin(o)}</span></span>
-                <Badge variant="outline" className={STATUS_BADGE[o.status].cls}>{STATUS_BADGE[o.status].label}</Badge>
-              </div>
-              <p className="text-xs text-zinc-500">{fmtDateTime(o.paid_at ?? o.created_at)}{o.waiter_name && ` · ${o.waiter_name}`}</p>
-              <ul className="mt-2 space-y-0.5 text-sm">
-                {o.items.map((i) => (
-                  <li key={i.id} className={cn("flex justify-between", i.cancelled && "text-zinc-600 line-through")}>
-                    <span>{i.qty}x {i.name}</span><span className="font-mono">{brl(i.qty * i.unit_price)}</span>
-                  </li>
-                ))}
-              </ul>
-              {o.payments.length > 0 && <p className="mt-2 text-xs text-zinc-400">{o.payments.map((p) => `${payLabel(p.method, p.brand)} ${brl(p.amount)}`).join(" + ")}</p>}
-              {o.refunds.map((r, idx) => (
-                <p key={idx} className="text-xs text-red-700 dark:text-red-300">Estorno {brl(r.amount)} · {r.item_name} · {r.reason} ({r.by_name})</p>
-              ))}
-              {o.status === "cancelado" && o.cancel_reason && <p className="text-xs text-red-700 dark:text-red-300">Motivo: {o.cancel_reason}{o.cancelled_by && ` · por ${o.cancelled_by}`}</p>}
-              <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-3">
-                <span className="font-mono text-lg text-white">{brl(o.total)}</span>
-                {o.status === "pago" && (
-                  <Button size="sm" variant="outline" onClick={() => void printSimpleReceipt(o)} data-testid={`history-receipt-${o.number}`}><Printer className="size-3.5" /> Cupom</Button>
-                )}
-                {o.status !== "cancelado" && (
-                  <Button size="sm" variant="destructive" onClick={() => setTarget({ kind: "order", order: o })} data-testid={`history-refund-order-${o.number}`}>
-                    <RotateCcw className="size-3.5" /> {o.status === "pago" ? "Estornar venda" : "Cancelar pedido"}
-                  </Button>
-                )}
-              </div>
-            </article>
-          ))}
+        <TabsContent value="vendas" className="mt-4 grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(14rem,1fr)_minmax(0,2fr)]">
+          <section aria-label="Selecionar venda" className="max-h-[45dvh] min-w-0 divide-y divide-border overflow-y-auto rounded border border-border bg-panel">
+            {sales.map((order) => (
+              <button key={order.id} type="button" aria-pressed={detail?.id === order.id} onClick={() => setSelectedSale(order.id)}
+                className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 p-2 text-left hover:bg-muted aria-pressed:bg-primary/15">
+                <span className="min-w-0 wrap-anywhere">#{order.number} · {origin(order)}
+                  <small className="block text-muted-foreground">{fmtDateTime(order.paid_at ?? order.created_at)}</small>
+                </span>
+                <Badge variant="outline" className={STATUS_BADGE[order.status].cls}>{STATUS_BADGE[order.status].label}</Badge>
+              </button>
+            ))}
+            {sales.length === 0 && <p role="status" className="p-3 text-sm text-muted-foreground">Nenhuma venda para os filtros atuais.</p>}
+          </section>
+          {detail && <SaleDetails key={detail.id} order={detail} onRequest={setTarget} />}
         </TabsContent>
+
       </Tabs>
       </div>
       </div>
       </div>
       <ReasonDialog target={target} allowed={allowed} onClose={() => setTarget(null)} />
     </AppShell>
+  );
+}
+
+function SaleDetails({ order: o, onRequest }: { order: Order; onRequest: (target: Target) => void }) {
+  return (
+    <article className="min-w-0 rounded border border-border bg-panel p-3" data-testid={`history-sale-${o.number}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-foreground">#{o.number} <span className="text-xs text-zinc-500">· {origin(o)}</span></span>
+        <Badge variant="outline" className={STATUS_BADGE[o.status].cls}>{STATUS_BADGE[o.status].label}</Badge>
+      </div>
+      <p className="text-xs text-zinc-500">{fmtDateTime(o.paid_at ?? o.created_at)}{o.waiter_name && ` · ${o.waiter_name}`}</p>
+      <ul className="mt-2 space-y-0.5 text-sm">
+        {o.items.map((i) => (
+          <li key={i.id} className={cn("flex justify-between gap-2 wrap-anywhere", i.cancelled && "text-zinc-600 line-through")}>
+            <span>{i.qty}x {i.name}</span><span className="font-mono">{brl(i.qty * i.unit_price)}</span>
+          </li>
+        ))}
+      </ul>
+      {o.payments.length > 0 && <p className="mt-2 text-xs text-zinc-400">{o.payments.map((p) => `${payLabel(p.method, p.brand)} ${brl(p.amount)}`).join(" + ")}</p>}
+      {o.refunds.map((r, idx) => (
+        <p key={idx} className="text-xs text-red-700 dark:text-red-300">Estorno {brl(r.amount)} · {r.item_name} · {r.reason} ({r.by_name})</p>
+      ))}
+      {o.status === "cancelado" && o.cancel_reason && <p className="text-xs text-red-700 dark:text-red-300">Motivo: {o.cancel_reason}{o.cancelled_by && ` · por ${o.cancelled_by}`}</p>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+        <span className="font-mono text-lg text-foreground">{brl(o.total)}</span>
+        {o.status === "pago" && (
+          <Button size="sm" variant="outline" onClick={() => void printSimpleReceipt(o)} data-testid={`history-receipt-${o.number}`}><Printer className="size-3.5" /> Cupom</Button>
+        )}
+        {o.status !== "cancelado" && (
+          <Button size="sm" variant="destructive" onClick={() => onRequest({ kind: "order", order: o })} data-testid={`history-refund-order-${o.number}`}>
+            <RotateCcw className="size-3.5" /> {o.status === "pago" ? "Estornar venda" : "Cancelar pedido"}
+          </Button>
+        )}
+      </div>
+    </article>
   );
 }
 

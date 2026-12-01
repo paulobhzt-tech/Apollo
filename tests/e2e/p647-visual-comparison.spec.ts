@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
 const side = process.env.APOLLO_P647_SIDE;
-const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420", "p64201"].includes(side ?? "");
-test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420", "p64201"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
+const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420", "p64201", "p64202"].includes(side ?? "");
+test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420", "p64201", "p64202"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
 
 test("captures the same populated screens in each version", async ({ page }, info) => {
   test.setTimeout(120_000);
@@ -89,6 +89,35 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await page.getByTestId("close-table-button").click();
   const popup = page.getByTestId("payment-dialog");
   await expect(popup).toBeVisible();
+  if (side === "p64201" || side === "p64202") {
+    await popup.getByRole("button", { name: /^R\$\s*50,00$/ }).click();
+    await popup.getByTestId("payment-add-button").click();
+    await expect(popup.getByTestId("payment-change")).toContainText("6,00");
+    await capture("pagamento-troco");
+    await popup.getByTestId("payment-remove-0").click();
+    await popup.getByRole("button", { name: /^R\$\s*5,00$/ }).click();
+    await popup.getByRole("button", { name: "Zerar valor" }).click();
+    await expect(popup.getByTestId("payment-add-button")).toBeDisabled();
+    await popup.getByRole("button", { name: /Usar saldo/ }).click();
+    await expect(popup.getByTestId("payment-amount-input")).toHaveValue("44,00");
+    await capture("pagamento-cedulas");
+    await popup.getByTestId("payment-method-pix").click();
+    await popup.getByRole("button", { name: /Usar saldo/ }).click();
+    await expect(popup.getByTestId("payment-add-button")).toBeDisabled();
+    await popup.getByLabel("ID da transação PIX").fill("PIX-FICTICIO-COMPARACAO");
+    await expect(popup.getByTestId("payment-add-button")).toBeDisabled();
+    await popup.getByRole("checkbox", { name: /Confirmei/ }).click();
+    await expect(popup.getByTestId("payment-add-button")).toBeEnabled();
+    await capture("pagamento-pix");
+    await popup.getByTestId("payment-method-dinheiro").click();
+    await popup.getByRole("button", { name: "Consumo e ajustes" }).click();
+    await popup.getByTestId("payment-discount-input").fill("100");
+    await expect(popup.getByTestId("payment-total")).toContainText("42,90");
+    await capture("pagamento-desconto");
+    await popup.getByTestId("payment-discount-input").clear();
+    await expect(popup.getByTestId("payment-total")).toContainText("44,00");
+    await popup.getByRole("button", { name: "Pagamento", exact: true }).click();
+  }
   await popup.getByRole("button", { name: /^R\$\s*10,00$/ }).click();
   await popup.getByTestId("payment-add-button").click();
   await popup.getByTestId("payment-method-credito").click();
@@ -96,7 +125,7 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await popup.getByTestId("payment-add-button").click();
   await expect(popup.getByTestId("payment-confirm-button")).toBeEnabled();
   await capture("pagamento-misto");
-  if (side === "p6419" || side === "p6420" || side === "p64201") {
+  if (side === "p6419" || side === "p6420" || side === "p64201" || side === "p64202") {
     const themes = ["light", "dark"] as const;
     const screens = [
       { name: "desktop", width: 1366, height: 768 },
@@ -181,6 +210,17 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await page.goto(base + "/estoque");
   await expect(page.getByTestId("ingredient-row-p40ing")).toBeVisible();
   await capture("estoque");
+  if (side === "p64201" || side === "p64202") {
+    await page.getByTestId("tab-movimentacoes").click();
+    if (side === "p64202") {
+      await page.getByLabel("Insumo da movimentação").selectOption("p40ing");
+      await page.getByLabel("Tipo da movimentação").selectOption("perda");
+      await expect(page.getByText("Nenhuma movimentação para os filtros atuais.")).toBeVisible();
+      await page.getByLabel("Tipo da movimentação").selectOption("venda");
+      await expect(page.getByRole("cell", { name: /Baixa por venda/ }).first()).toBeVisible();
+    }
+    await capture("estoque-movimentacoes");
+  }
   await page.getByTestId("tab-compras").click();
   await expect(page.getByRole("heading", { name: "Registrar compra" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Fornecedor fictício" })).toHaveCount(3);
@@ -245,6 +285,24 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await page.getByTestId("history-search-input").fill("Espetinho P40");
     await expect(page.getByRole("row").filter({ hasText: "Espetinho P40" }).first()).toBeVisible();
     await capture("historico-vendas");
+    if (side === "p64201" || side === "p64202") {
+      await page.getByTestId("tab-history-sales").click();
+      if (side === "p64202") {
+        const selection = page.getByRole("region", { name: "Selecionar venda" });
+        await selection.getByRole("button", { name: /Pago/ }).click();
+        await expect(page.getByTestId(/^history-sale-/)).toContainText("10,00");
+        await selection.getByRole("button", { name: /Em aberto/ }).click();
+        await expect(page.getByTestId(/^history-sale-/)).toContainText("40,00");
+      }
+      await capture("venda-detalhes");
+      await page.goto(base + "/impressao");
+      if (side === "p64202") {
+        await page.getByRole("button", { name: "Prévia térmica", exact: true }).first().click();
+        await expect(page.getByRole("dialog", { name: /Prévia térmica/ })).toBeVisible();
+        await expect(page.frameLocator('iframe[title="Visualização do ticket"]').getByText(/Espetinho P40/)).toBeVisible();
+      }
+      await capture("impressao-termica");
+    }
     if (side === "p64201") {
       await page.getByLabel("Situação", { exact: true }).selectOption("cancelado");
       await expect(page.getByText("Nenhum item encontrado.")).toBeVisible();

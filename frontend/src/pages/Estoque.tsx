@@ -446,6 +446,11 @@ export default function Estoque() {
   const overstock = list.filter((item) => item.max_stock != null && item.stock > item.max_stock);
   const shopping = replenishment.data?.items ?? [];
   const shoppingText = shopping.map((i) => `${i.name}: ${i.suggested === null ? "definir estoque mínimo" : `planejar ${i.suggested.toFixed(4)} ${i.unit}`} (atual ${i.stock}, mínimo ${i.min_stock})${i.review_required ? " · conferir saldo/mínimo" : ""}`).join("\n");
+  const [moveFilter, setMoveFilter] = useState<StockMove["type"] | "all">("all");
+  const [moveIngredient, setMoveIngredient] = useState("");
+  const visibleMoves = (moves.data ?? []).filter((move) =>
+    (moveFilter === "all" || move.type === moveFilter) &&
+    (!moveIngredient || move.ingredient_id === moveIngredient));
   const losses = (moves.data ?? []).filter((m) => m.type === "perda");
   const lossTotal = losses.reduce((sum, m) => sum + (m.cost_total ?? 0), 0);
   const value = list.reduce((s, i) => s + Math.max(0, i.stock) * i.cost_per_unit, 0);
@@ -498,11 +503,27 @@ export default function Estoque() {
         <TabsContent value="compras" className="mt-4"><PurchasePanel ingredients={list} products={products.data ?? []} onSaved={inv} /></TabsContent>
         <TabsContent value="producao" className="mt-4 space-y-4"><ProductionBatchForm ingredients={list} products={products.data ?? []} onSaved={() => { void batches.refetch(); void ings.refetch(); void products.refetch(); }} /><div className="rounded-2xl border border-white/5 bg-panel"><Table stacked><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Insumo</TableHead><TableHead>Tipo</TableHead><TableHead>Kg</TableHead><TableHead>Unidades</TableHead><TableHead>Rendimento</TableHead><TableHead>Custo total</TableHead><TableHead>Custo/un.</TableHead></TableRow></TableHeader><TableBody>{(batches.data ?? []).map((b) => <TableRow key={b.id}><TableCell label="Data">{fmtDateTime(b.created_at)}</TableCell><TableCell label="Insumo">{b.ingredient_name}</TableCell><TableCell label="Tipo">{b.production_type === "porcao" ? "Porções" : "Espetinhos"}</TableCell><TableCell label="Kg">{b.kg}</TableCell><TableCell label="Unidades">{b.units}</TableCell><TableCell label="Rendimento">{b.units_per_kg.toFixed(2)}</TableCell><TableCell label="Custo total">{brl(b.total_cost)}</TableCell><TableCell label="Custo unitário">{brl(b.cost_per_unit)}</TableCell></TableRow>)}</TableBody></Table></div></TabsContent>
         <TabsContent value="movs" className="mt-4">
+          <div className="mb-2 flex flex-wrap items-end gap-2">
+            <label className="grid min-w-0 gap-1 text-sm">Insumo
+              <select aria-label="Insumo da movimentação" className="max-w-full rounded border border-border bg-elevated p-2" value={moveIngredient} onChange={(event) => setMoveIngredient(event.target.value)}>
+                <option value="">Todos</option>
+                {list.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-sm">Tipo
+              <select aria-label="Tipo da movimentação" className="max-w-full rounded border border-border bg-elevated p-2" value={moveFilter} onChange={(event) => setMoveFilter(event.target.value as typeof moveFilter)}>
+                <option value="all">Todos</option>
+                {Object.entries(MOVE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <span className="text-sm text-muted-foreground" role="status">{visibleMoves.length} registros</span>
+          </div>
           <div className="rounded-2xl border border-white/5 bg-panel">
             <Table stacked>
               <TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Insumo</TableHead><TableHead>Tipo</TableHead><TableHead className="text-right">Qtd</TableHead><TableHead>Obs.</TableHead></TableRow></TableHeader>
               <TableBody>
-                {(moves.data ?? []).map((m) => (
+                {!visibleMoves.length && <TableRow><TableCell colSpan={5}>Nenhuma movimentação para os filtros atuais.</TableCell></TableRow>}
+                {visibleMoves.map((m) => (
                   <TableRow key={m.id}>
                     <TableCell label="Data" className="text-xs text-zinc-400">{fmtDateTime(m.created_at)}</TableCell>
                     <TableCell label="Insumo" className="text-white">{m.ingredient_name}</TableCell>

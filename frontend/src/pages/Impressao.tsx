@@ -6,6 +6,7 @@ import AppShell, { PageHeader } from "@/components/AppShell";
 import { Panel } from "./Dashboard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { envName, useEnvironments } from "@/lib/environments";
@@ -29,6 +30,7 @@ export default function Impressao() {
   const [log, setLog] = useState<{ id: string; text: string; at: string }[]>([]);
   const busy = useRef(false);
   const [reviewOnly, setReviewOnly] = useState(false);
+  const [preview, setPreview] = useState<{ title: string; html: string; paper: Printer["paper"] }>();
   const autoKeys = cfg.stations.filter((k) => envs.data?.find((e) => e.key === k)?.auto_print !== false && printers.data?.some((p) => p.active && p.purpose === k && (isDesktop() ? !!p.device_name : true)));
 
   useEffect(() => { localStorage.setItem(LS, JSON.stringify(cfg)); }, [cfg]);
@@ -201,6 +203,11 @@ export default function Impressao() {
                       return (
                         <div key={s} className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline">{envName(envs.data, s)} · {status}</Badge>
+                          <Button size="xs" variant="outline" onClick={() => {
+                            const paper = printerFor(s)?.paper ?? "80mm";
+                            const title = envName(envs.data, s);
+                            setPreview({ title, paper, html: ticketHtml(t, s, title, paper, t.printed.includes(s)) });
+                          }}>Prévia térmica</Button>
                           {(needsReview || awaitingPaper) && attempt && me.data?.role === "admin" && (
                             <>
                               <Button size="xs" variant="outline" onClick={() => void reviewAttempt(t, attempt, true)}>Confirmar saída</Button>
@@ -226,6 +233,13 @@ export default function Impressao() {
           </Panel>
         </div>
       </div>
+      <Dialog open={!!preview} onOpenChange={(open) => { if (!open) setPreview(undefined); }}>
+        <DialogContent className="grid max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden border-border bg-panel sm:max-w-2xl">
+          <DialogTitle className="pr-8">Prévia térmica · {preview?.title} · {preview?.paper}</DialogTitle>
+          {preview && <iframe title="Visualização do ticket" sandbox="" srcDoc={preview.html}
+            className="h-[min(58dvh,28rem)] w-full rounded border border-border bg-white" />}
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
