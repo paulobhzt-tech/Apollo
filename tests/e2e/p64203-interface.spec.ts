@@ -30,7 +30,7 @@ test("valida diagnóstico, períodos, atendimento, histórico e reconciliação 
   });
   await sale();
   const cancelled = await sale();
-  await post(`/orders/${cancelled.id}/cancel`, { reason: "Cancelamento visual fictício" });
+  await post(`/orders/${cancelled.order.id}/cancel`, { reason: "Cancelamento visual fictício" });
   const table = await post("/tables/p40table401/open", { people: 2 });
   await post("/tables/p40table401/items", {
     order_id: table.order_id, client_ref: crypto.randomUUID(),
