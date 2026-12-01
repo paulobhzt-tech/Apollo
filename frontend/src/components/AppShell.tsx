@@ -419,8 +419,9 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               </button>
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <span className="max-w-40 truncate px-1 text-xs text-foreground" title={me.name}>{me.name}</span>
-                <Button variant="ghost" size="sm" onClick={() => setOperatorOpen(true)} className="h-auto min-h-9 whitespace-normal">
-                  <LockKeyhole className="size-4 shrink-0" /> Bloquear ou trocar operador
+                <Button variant="ghost" size="sm" aria-label="Bloquear ou trocar operador" onClick={() => setOperatorOpen(true)} className="h-auto min-h-9 min-w-0 max-w-full whitespace-normal">
+                  <LockKeyhole className="size-4 shrink-0" />
+                  <span className="hidden @min-[40rem]:inline">Bloquear ou trocar operador</span>
                 </Button>
               </div>
             </div>
