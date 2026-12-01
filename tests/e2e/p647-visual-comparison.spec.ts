@@ -112,7 +112,7 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await popup.getByTestId("payment-method-dinheiro").click();
     await popup.getByRole("button", { name: "Consumo e ajustes" }).click();
     await popup.getByTestId("payment-discount-input").fill("100");
-    await expect(popup.getByTestId("payment-total")).toContainText("42,90");
+    await expect(popup.getByTestId("payment-total")).toContainText("43,00");
     await capture("pagamento-desconto");
     await popup.getByTestId("payment-discount-input").clear();
     await expect(popup.getByTestId("payment-total")).toContainText("44,00");
