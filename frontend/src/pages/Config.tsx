@@ -118,9 +118,15 @@ function Printers() {
 
 function PrinterForm({ editing, onClose }: { editing: Printer | "new"; onClose: () => void }) {
   const P = usePurposes();
-  const [f, setF] = useState<PrinterIn>(editing === "new" ? { name: "", purpose: "cozinha", paper: "80mm", ip: "", device_name: "", copies: 1, active: true } : { ...editing });
+  const [f, setF] = useState<PrinterIn>(editing === "new" ? { name: "", purpose: "cozinha", paper: "80mm", ip: "", device_name: "", copies: 2, active: true } : { ...editing });
+  const [copiesDraft, setCopiesDraft] = useState(() => String(f.copies));
+  const copies = Number(copiesDraft.trim());
+  const validCopies = /^\d+$/.test(copiesDraft.trim()) && copies >= 1 && copies <= 5;
   const save = useMutation({
-    mutationFn: () => (editing === "new" ? apiPost<Printer>("/printers", f) : apiPut<Printer>(`/printers/${editing.id}`, f)),
+    mutationFn: () => {
+      const payload = { ...f, copies };
+      return editing === "new" ? apiPost<Printer>("/printers", payload) : apiPut<Printer>(`/printers/${editing.id}`, payload);
+    },
     onSuccess: () => { toast.success("Impressora salva"); invP(); onClose(); },
     onError: (e) => toast.error(errMsg(e)),
   });
@@ -141,7 +147,13 @@ function PrinterForm({ editing, onClose }: { editing: Printer | "new"; onClose: 
           </Select></div>
         <div><Label className="text-xs text-zinc-400">IP (opcional)</Label><Input value={f.ip} placeholder="192.168.0.50" onChange={(e) => setF({ ...f, ip: e.target.value })} className="mt-1 font-mono" data-testid="printer-ip-input" /></div>
         <DevicePrinterField value={f.device_name ?? ""} onChange={(v) => setF({ ...f, device_name: v, economic: !!v.trim() && f.economic })} />
-        <div><Label className="text-xs text-zinc-400">Vias</Label><Input value={String(f.copies)} inputMode="numeric" onChange={(e) => setF({ ...f, copies: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} className="mt-1 font-mono" data-testid="printer-copies-input" /></div>
+        <div>
+          <Label htmlFor="printer-copies" className="text-xs text-zinc-400">Vias</Label>
+          <Input id="printer-copies" value={copiesDraft} inputMode="numeric" onChange={(event) => setCopiesDraft(event.target.value)}
+            aria-invalid={!validCopies} aria-describedby={!validCopies ? "printer-copies-error" : undefined}
+            className="mt-1 font-mono" data-testid="printer-copies-input" />
+          {!validCopies && <p id="printer-copies-error" className="mt-1 text-xs text-red-400">Informe de 1 a 5 vias.</p>}
+        </div>
       </div>
       {f.paper !== "A4" && (
         <label className="flex items-center gap-2 text-sm text-zinc-300">
@@ -151,7 +163,7 @@ function PrinterForm({ editing, onClose }: { editing: Printer | "new"; onClose: 
         </label>
       )}
       <label className="flex items-center gap-2 text-sm text-zinc-300"><Checkbox checked={f.active} onCheckedChange={(v) => setF({ ...f, active: !!v })} data-testid="printer-active-checkbox" /> Ativa</label>
-      <Button disabled={f.name.trim().length < 2 || save.isPending} onClick={() => save.mutate()} data-testid="printer-save-button">Salvar</Button>
+      <Button disabled={f.name.trim().length < 2 || !validCopies || save.isPending} onClick={() => save.mutate()} data-testid="printer-save-button">Salvar</Button>
     </>
   );
 }

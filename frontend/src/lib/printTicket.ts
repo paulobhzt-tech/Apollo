@@ -16,10 +16,15 @@ export function printStatusLabel(attempt: PrintAttempt | null | undefined, print
   return printed ? "Envio registrado" : "Aguardando impressão";
 }
 
+export function printableWidth(paper: Printer["paper"]) {
+  if (paper === "A4") return "190mm";
+  return paper === "58mm" ? "48mm" : "72mm";
+}
+
 /** Ticket HTML for one environment (only that environment's printable items). */
 export function ticketHtml(t: KitchenTicket, station: string, envLabel: string, paper: Printer["paper"] = "80mm", reprint = false) {
   const items = t.items.filter((i) => i.station === station && i.print_ticket !== false);
-  const width = paper === "A4" ? "190mm" : paper === "58mm" ? "54mm" : "76mm";
+  const width = printableWidth(paper);
   const time = new Date(t.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const rows = items.map((i) => `
     <div class="it"><b>${i.qty}x ${esc(i.name)}</b>

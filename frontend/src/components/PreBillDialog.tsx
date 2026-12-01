@@ -11,7 +11,7 @@ import { apiGet } from "@/lib/api";
 import { brl, errMsg, fmtDateTime, fmtTime, tableLabel } from "@/lib/format";
 import { equalBillShares, previewBillShare } from "@/lib/bill-split";
 import { groupItems } from "@/lib/group";
-import { printHtml } from "@/lib/printTicket";
+import { printHtml, printableWidth } from "@/lib/printTicket";
 import type { GeneralSettings, Order, Printer, Table } from "@/lib/types";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
@@ -57,7 +57,7 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
   const print = async () => {
     const pr = printers.data?.find((p) => p.active && p.purpose === "caixa");
     const paper = pr?.paper ?? "80mm";
-    const width = paper === "A4" ? "190mm" : paper === "58mm" ? "54mm" : "76mm";
+    const width = printableWidth(paper);
     const rows = displayLines.map((g) => {
       const times = displayTimes(g.dates);
       return `<tr><td>${g.qty}x ${esc(g.name)}${g.options.length ? `<div class="op">${esc(g.options.join(" · "))}</div>` : ""}${times ? `<div class="op">Horário: ${esc(times)}</div>` : ""}</td><td class="r">${brl(g.unit_price)}</td><td class="r">${brl(g.total)}</td></tr>`;

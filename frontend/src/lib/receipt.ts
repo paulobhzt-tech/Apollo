@@ -1,7 +1,7 @@
 import { apiGet } from "@/lib/api";
 import { brl, fmtDateTime, payLabel } from "@/lib/format";
 import { groupItems } from "@/lib/group";
-import { printHtml } from "@/lib/printTicket";
+import { printHtml, printableWidth } from "@/lib/printTicket";
 import { queryClient } from "@/lib/queryClient";
 import type { GeneralSettings, Order, Printer } from "@/lib/types";
 
@@ -28,7 +28,7 @@ export async function printSimpleReceipt(o: Order) {
   const h = companyHeader(s);
   const pr = printers.find((p) => p.active && p.purpose === "caixa");
   const paper = pr?.paper ?? "80mm";
-  const width = paper === "A4" ? "190mm" : paper === "58mm" ? "54mm" : "76mm";
+  const width = printableWidth(paper);
   const rows = groupItems(o.items).map((g) => `<tr><td>${g.qty}x ${esc(g.name)}${g.options.length ? `<div class="op">${esc(g.options.join(" · "))}</div>` : ""}</td><td class="r">${brl(g.total)}</td></tr>`).join("");
   const pays = (o.payments ?? []).map((p) => `<div class="row"><span>${esc(payLabel(p.method, p.brand))}</span><span>${brl(p.amount)}</span></div>`).join("");
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Cupom #${o.number}</title><style>

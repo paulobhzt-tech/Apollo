@@ -40,7 +40,7 @@ describe('printer failure propagation and simulated output',()=>{
       {station:'cozinha',print_ticket:false,qty:1,name:'Oculto',options:[]}
     ]} as KitchenTicket;
     const html=ticketHtml(ticket,'cozinha','Cozinha');
-    expect(html).toContain('width: 76mm');
+    expect(html).toContain('width: 72mm');
     expect(html).toContain('0.5x Espeto &lt;teste&gt;');
     expect(html).toContain('Sem &lt;sal&gt;');
     expect(html).not.toContain('Bebida'); expect(html).not.toContain('Oculto');
