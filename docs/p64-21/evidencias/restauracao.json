@@ -1,0 +1,10 @@
+{
+  "source_commit": "7cf4b821faf008ab91617dc822a32affc2a060dc",
+  "source": "Chromium com banco fictício",
+  "restore_scope": "outro namespace MongoDB na réplica de laboratório",
+  "gzip_integrity": true,
+  "archive_sha256": "eaf7e46d797ebd33c4fea7efa2d8bb14316eb9fb6b763b1c5ec002de00f12f79",
+  "paid_sales": 1,
+  "sale_total_cents": 1000,
+  "stock": 99
+}

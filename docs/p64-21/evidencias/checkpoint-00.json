@@ -1,0 +1,12 @@
+{
+  "requested_commit": "97bfca996e7cc579cc6f60e8c8ac7fe3f2c8ae9b",
+  "initial_commit": "23638793c5eb33928b2f4671c4d486748c2bac13",
+  "following_commits": ["027a726", "9493ecc", "2363879"],
+  "base_tag": "p64-21-checkpoint-00",
+  "local_bundle_sha256": "b1226e56f829f51e00e7943601348e0ebce602031b6a3bfa1c561f086f9ae513",
+  "head_restored_in_separate_clone": "23638793c5eb33928b2f4671c4d486748c2bac13",
+  "git_fsck_full": "exit 0",
+  "default_branch": "paulobhzt-tech/Apolo",
+  "default_head_before": "b94730282029248b7e1e6153f30381621dfebb51",
+  "default_head_after": "b94730282029248b7e1e6153f30381621dfebb51"
+}
