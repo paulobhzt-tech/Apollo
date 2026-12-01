@@ -54,7 +54,7 @@ async def test_initial_print_is_exclusive_and_uncertain_attempt_requires_review(
     from fastapi import HTTPException
 
     from models.schemas import PrintResultIn, PrintReviewIn, TicketPrintedIn
-    from routers.production import record_print_result, reserve_print, review_print, unresolved_prints
+    from routers.production import authorize_reprint, record_print_result, reserve_print, review_print, unresolved_prints
 
     if not db.name.startswith("apollo_restore_test_"):
         pytest.skip("Requer um MongoDB descartável")
@@ -97,13 +97,31 @@ async def test_initial_print_is_exclusive_and_uncertain_attempt_requires_review(
         assert saved["printed"] == [station]
         assert saved["audit_events"][0]["actor_id"] == reviewer["id"]
         assert await print_queue(station, {}) == []
+        assert [entry["id"] for entry in await unresolved_prints({})] == [ticket_id]
+        with pytest.raises(HTTPException) as premature:
+            await authorize_reprint(ticket_id, body, reviewer)
+        assert premature.value.status_code == 409
+        rejected = await review_print(
+            ticket_id, PrintReviewIn(station=station, attempt_id=attempt.id, printed=False), reviewer,
+        )
+        assert rejected["printed"] == []
+        assert [entry["id"] for entry in await print_queue(station, {})] == [ticket_id]
+        attempt = await reserve_print(ticket_id, body, actor)
+        accepted = PrintResultIn(station=station, attempt_id=attempt.id, outcome="spooler_accepted")
+        await record_print_result(ticket_id, accepted, actor)
+        confirmation = PrintReviewIn(station=station, attempt_id=attempt.id, printed=True)
+        confirmed = await review_print(ticket_id, confirmation, reviewer)
+        assert confirmed["print_attempts"][0]["state"] == "operator_confirmed"
+        assert await record_print_result(ticket_id, accepted, actor) == confirmed
         assert await unresolved_prints({}) == []
+        await authorize_reprint(ticket_id, body, reviewer)
 
         with pytest.raises(HTTPException) as hidden:
             await reserve_print(ticket_id, TicketPrintedIn(station="bar"), actor)
         assert hidden.value.status_code == 409
     finally:
         await db.kitchen_tickets.delete_one({"id": ticket_id})
+        await db.print_audit.delete_many({"ticket_id": ticket_id})
 
 
 @pytest.mark.asyncio(loop_scope="session")

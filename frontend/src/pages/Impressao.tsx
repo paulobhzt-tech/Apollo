@@ -186,17 +186,18 @@ export default function Impressao() {
                     {stations.map((s) => {
                       const attempt = t.print_attempts?.find((entry) => entry.station === s);
                       const needsReview = needsPrintReview(attempt);
+                      const awaitingPaper = attempt?.state === "spooler_accepted";
                       const status = printStatusLabel(attempt, t.printed.includes(s));
                       return (
                         <div key={s} className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline">{envName(envs.data, s)} · {status}</Badge>
-                          {needsReview && attempt && me.data?.role === "admin" && (
+                          {(needsReview || awaitingPaper) && attempt && me.data?.role === "admin" && (
                             <>
                               <Button size="xs" variant="outline" onClick={() => void reviewAttempt(t, attempt, true)}>Confirmar saída</Button>
                               <Button size="xs" variant="outline" onClick={() => void reviewAttempt(t, attempt, false)}>Liberar tentativa</Button>
                             </>
                           )}
-                          {!t.cancelled_at && (t.printed.includes(s) || (!attempt && t.status !== "entregue")) && (
+                          {!t.cancelled_at && !awaitingPaper && (t.printed.includes(s) || (!attempt && t.status !== "entregue")) && (
                             <Button size="xs" variant={t.printed.includes(s) ? "outline" : "default"}
                               onClick={() => void printOne(t, s).catch((error: unknown) => toast.error(errMsg(error)))
                                 .finally(() => queryClient.invalidateQueries({ queryKey: ["print-recent"] }))}

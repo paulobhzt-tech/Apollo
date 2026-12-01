@@ -98,7 +98,7 @@ PRINT_ROLES = ("caixa", "cozinha", "garcom")
 @router.get("/print/unresolved", response_model=list[KitchenTicket])
 async def unresolved_prints(_: dict = Depends(require(*PRINT_ROLES))):
     query = {"print_attempts": {"$elemMatch": {"$or": [
-        {"state": "indeterminate"},
+        {"state": {"$in": ["indeterminate", "spooler_accepted"]}},
         {"state": "processing", "started_at": {"$lte": now() - timedelta(minutes=5)}},
     ]}}}
     return await db.kitchen_tickets.find(query, {"_id": 0}).sort("created_at", 1).to_list(100)
@@ -131,7 +131,7 @@ async def record_print_result(id: str, body: PrintResultIn, user: dict = Depends
     )
     if ticket is None:
         ticket = await db.kitchen_tickets.find_one(
-            {"id": id, "print_attempts": {"$elemMatch": {**identity, "state": body.outcome}}}, {"_id": 0},
+            {"id": id, "print_attempts": {"$elemMatch": {**identity, "state": {"$in": [body.outcome, "operator_confirmed"]}}}}, {"_id": 0},
         )
     if ticket is None:
         raise HTTPException(409, "Tentativa de impressão indisponível para confirmação.")
@@ -148,10 +148,10 @@ async def review_print(id: str, body: PrintReviewIn, user: dict = Depends(requir
         update["$set"] = {"print_attempts.$.state": "operator_confirmed", "print_attempts.$.finished_at": now()}
         update["$addToSet"] = {"printed": body.station}
     else:
-        update["$pull"] = {"print_attempts": identity}
+        update["$pull"] = {"print_attempts": identity, "printed": body.station}
     ticket = await db.kitchen_tickets.find_one_and_update(
         {"id": id, "print_attempts": {"$elemMatch": {**identity, "$or": [
-            {"state": "indeterminate"},
+            {"state": {"$in": ["indeterminate", "spooler_accepted"]}},
             {"state": "processing", "started_at": {"$lte": now() - timedelta(minutes=5)}},
         ]}}},
         update, projection={"_id": 0}, return_document=True,
@@ -184,6 +184,9 @@ async def authorize_reprint(id: str, body: TicketPrintedIn, user: dict = Depends
     if not any(item.get("station") == body.station and item.get("print_ticket") is not False
                for item in ticket.get("items", [])):
         raise HTTPException(422, "Setor sem itens imprimíveis")
+    if any(attempt["station"] == body.station and attempt["state"] != "operator_confirmed"
+           for attempt in ticket.get("print_attempts", [])):
+        raise HTTPException(409, "Confira a tentativa anterior antes de autorizar uma nova via.")
     await db.print_audit.insert_one({
         "action": "reprint_authorized", "ticket_id": id, "station": body.station,
         "actor_id": user["id"], "actor_name": user.get("name", ""), "at": now(),
