@@ -34,9 +34,9 @@ function ForecastPanel() {
     <section className="mt-5 space-y-3" data-testid="financial-forecast">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Projeção de lucro e gastos</h2>
-        <label className="flex items-center gap-2 text-sm text-zinc-400">Histórico
+        <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-muted-foreground">Histórico
           <Select value={months} onValueChange={setMonths}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-28 max-w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{["3", "6", "12"].map(n => <SelectItem key={n} value={n}>{n} meses</SelectItem>)}</SelectContent>
           </Select>
         </label>

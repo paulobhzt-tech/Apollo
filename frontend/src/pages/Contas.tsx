@@ -32,6 +32,8 @@ export default function Contas() {
   const { data: me } = useMe();
   const isAdmin = me?.role === "admin";
   const [filter, setFilter] = useState<Filter>("aberto");
+  const [dueFrom, setDueFrom] = useState("");
+  const [dueTo, setDueTo] = useState("");
   const [editing, setEditing] = useState<Bill | "new" | null>(null);
   const [paying, setPaying] = useState<Bill | null>(null);
   const bills = useQuery({ queryKey: ["bills", kind], queryFn: () => apiGet<Bill[]>(`/bills?kind=${kind}`) });
@@ -43,7 +45,7 @@ export default function Contas() {
   });
   const t = today();
   const list = (bills.data ?? []).filter((b) =>
-    filter === "todas" ? true : filter === "pago" ? b.status === "pago" : filter === "vencido" ? b.status === "aberto" && b.due_date < t : b.status === "aberto");
+    (!dueFrom || b.due_date >= dueFrom) && (!dueTo || b.due_date <= dueTo) && (filter === "todas" ? true : filter === "pago" ? b.status === "pago" : filter === "vencido" ? b.status === "aberto" && b.due_date < t : b.status === "aberto"));
   const total = list.reduce((s, b) => s + (b.status === "pago" ? b.paid_amount : b.amount), 0);
   const s = sum.data;
   const cards = kind === "pagar"
@@ -64,13 +66,24 @@ export default function Contas() {
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         {(["aberto", "vencido", "pago", "todas"] as Filter[]).map((f) => (
-          <button key={f} type="button" onClick={() => setFilter(f)} data-testid={`bill-filter-${f}`}
+          <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} data-testid={`bill-filter-${f}`}
             className={cn("rounded-full border px-3 py-1 text-sm transition-colors duration-150", filter === f ? "border-primary bg-primary/15 text-white" : "border-white/10 text-zinc-400 hover:border-white/30")}>
             {{ aberto: "Em aberto", vencido: "Vencidas", pago: kind === "pagar" ? "Pagas" : "Recebidas", todas: "Todas" }[f]}
           </button>
         ))}
         <span className="ml-auto text-sm text-zinc-400" data-testid="bill-list-total">{list.length} conta(s) · {brl(total)}</span>
       </div>
+      <fieldset className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
+        <legend className="text-sm font-semibold">Período de vencimento</legend>
+        <label className="grid min-w-0 gap-1 text-sm">Vencimento inicial
+          <Input type="date" value={dueFrom} onChange={event => setDueFrom(event.target.value)} />
+        </label>
+        <label className="grid min-w-0 gap-1 text-sm">Vencimento final
+          <Input type="date" value={dueTo} onChange={event => setDueTo(event.target.value)} />
+        </label>
+        {(dueFrom || dueTo) && <Button variant="ghost" size="sm" onClick={() => { setDueFrom(""); setDueTo(""); }}>Limpar período</Button>}
+        {dueFrom && dueTo && dueFrom > dueTo && <p role="alert" className="basis-full text-sm text-destructive">O vencimento final deve ser igual ou posterior ao inicial.</p>}
+      </fieldset>
       <div className="rounded-2xl border border-white/5 bg-panel">
         <Table stacked aria-label="Contas">
           <TableHeader><TableRow><TableHead>Vencimento</TableHead><TableHead>Descrição</TableHead><TableHead>Categoria</TableHead><TableHead>{T.party}</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Situação</TableHead><TableHead /></TableRow></TableHeader>

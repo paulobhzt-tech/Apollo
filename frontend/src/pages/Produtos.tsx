@@ -33,6 +33,7 @@ export default function Produtos() {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<"name" | "price" | "cost" | "code">("name");
   const [activeOnly, setActiveOnly] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState("");
   const envs = useEnvironments();
   const cats = categories.data ?? [];
   const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? "—";
@@ -43,7 +44,7 @@ export default function Produtos() {
   });
   const [sel, setSel] = useState<string[]>([]);
   const all = products.data ?? [];
-  const visible = all.filter(p => (!activeOnly || p.active) && [p.name, p.code, p.barcode ?? "", p.description, catName(p.category_id)].some(v => v.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))).sort((a, b) => sortBy === "name" ? a.name.localeCompare(b.name, "pt-BR") : sortBy === "code" ? a.code.localeCompare(b.code, "pt-BR", { numeric: true }) : a[sortBy] - b[sortBy]);
+  const visible = all.filter(p => (!activeOnly || p.active) && (!categoryFilter || p.category_id === categoryFilter) && [p.name, p.code, p.barcode ?? "", p.description, catName(p.category_id)].some(v => v.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))).sort((a, b) => sortBy === "name" ? a.name.localeCompare(b.name, "pt-BR") : sortBy === "code" ? a.code.localeCompare(b.code, "pt-BR", { numeric: true }) : a[sortBy] - b[sortBy]);
   const exportProducts = () => {
     const quote = (v: string | number) => '"' + String(v).replaceAll('"', '""') + '"';
     const rows = [["Código", "Categoria", "Produto", "Custo", "Venda", "Ativo"], ...visible.map(p => [p.code, catName(p.category_id), p.name, p.cost.toFixed(2), p.price.toFixed(2), p.active ? "Sim" : "Não"])];
@@ -73,18 +74,21 @@ export default function Produtos() {
         <TabsContent value="produtos" className="mt-2">
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-border bg-panel p-2" data-testid="products-toolbar">
             <div className="relative min-w-0 grow basis-48"><Search className="absolute left-3 top-2.5 size-4 text-zinc-400" /><Input className="pl-9" placeholder="Pesquisar nome, código ou categoria..." value={search} onChange={e => setSearch(e.target.value)} data-testid="products-search" /></div>
+            <select aria-label="Filtrar por categoria" className="h-9 max-w-full rounded-md border border-border bg-background px-2 text-sm" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}>
+              <option value="">Todas as categorias</option>
+              {cats.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
             <select aria-label="Ordenar produtos" className="h-9 rounded-md border border-white/15 bg-background px-3 text-sm" value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)}>
               <option value="name">Nome</option><option value="code">Código</option><option value="price">Preço de venda</option><option value="cost">Preço de custo</option>
             </select>
             <label className="flex items-center gap-2 text-sm"><Checkbox checked={activeOnly} onCheckedChange={v => setActiveOnly(!!v)} /> Somente ativos</label>
             <Button variant="outline" onClick={() => window.print()}><PrinterIcon className="size-4" /> Imprimir</Button>
             <Button variant="outline" onClick={exportProducts} data-testid="products-export-csv"><Download className="size-4" /> Exportar Excel (CSV)</Button>
-            <Button onClick={() => setEditing("new")}><Plus className="size-4" /> Novo</Button>
           </div>
           <div className="mb-2 text-sm text-foreground">Produtos ({visible.length}) · Ativos ({visible.filter(p => p.active).length})</div>
           {sel.length > 0 && (
-            <div className="mb-3 flex items-center justify-between rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-2 animate-rise" data-testid="product-bulk-bar">
-              <span className="text-sm text-red-700 dark:text-red-200">{sel.length} produto(s) selecionado(s)</span>
+            <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-2 animate-rise" data-testid="product-bulk-bar">
+              <span className="text-sm text-red-700 dark:text-red-200">{sel.length} produto(s) selecionado(s) · {visible.filter(product => sel.includes(product.id)).length} visível(is)</span>
               <div className="flex gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setSel([])}>Limpar seleção</Button>
                 <Button size="sm" variant="destructive" disabled={bulk.isPending} onClick={() => window.confirm(`Apagar ${sel.length} produto(s)? As vendas antigas continuam no histórico.`) && bulk.mutate(sel)} data-testid="product-bulk-delete-button">

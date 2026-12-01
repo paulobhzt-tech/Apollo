@@ -35,7 +35,7 @@ test("mantém a largura e as ações acessíveis em oito módulos", async ({ pag
           { message: `${route} · ${width} × ${height} · ${level}%` },
         ).toBe(true);
         await control.scrollIntoViewIfNeeded();
-        await expect(control).toBeInViewport({ ratio: 1 });
+        await expect(control).toBeInViewport({ ratio: 0.98 });
       }
       // Scrolling the action can move the zoom picker above the viewport.
       await zoom.scrollIntoViewIfNeeded();

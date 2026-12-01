@@ -270,6 +270,19 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await product.getByRole("checkbox").check();
     await expect(product).toHaveAttribute("data-state", "selected");
     await capture("produtos-selecao");
+    if (side === "p64202") {
+      await search.clear();
+      const category = page.getByLabel("Filtrar por categoria");
+      await category.selectOption("p41catdrink");
+      await expect(product).toHaveCount(0);
+      await expect(page.getByTestId("product-bulk-bar")).toContainText("0 visível");
+      await capture("produtos-categoria");
+      await category.selectOption("p40cat");
+      await expect(product.getByRole("checkbox")).toBeChecked();
+      await product.getByRole("button", { name: "Editar Espetinho P40" }).click();
+      await page.getByTestId("product-dialog").getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(product.getByRole("checkbox")).toBeChecked();
+    }
     if (side === "p64201") {
       await product.getByRole("button", { name: "Editar Espetinho P40" }).click();
       const dialog = page.getByTestId("product-dialog");
@@ -302,6 +315,7 @@ test("captures the same populated screens in each version", async ({ page }, inf
         await expect(page.frameLocator('iframe[title="Visualização do ticket"]').getByText(/Espetinho P40/)).toBeVisible();
       }
       await capture("impressao-termica");
+      await page.goto(base + "/vendas");
     }
     if (side === "p64201") {
       await page.getByLabel("Situação", { exact: true }).selectOption("cancelado");
@@ -317,6 +331,23 @@ test("captures the same populated screens in each version", async ({ page }, inf
       await expect(page.getByTestId("employee-card-p40caixa1")).toBeVisible();
       await expect(page.getByTestId("employee-card-p40caixa2")).toHaveCount(0);
       await capture("colaboradores-filtro");
+    }
+    if (side === "p64201" || side === "p64202") {
+      await page.goto(base + "/contas-pagar");
+      await page.getByTestId("bill-filter-vencido").click();
+      await expect(page.getByTestId("bills-empty")).toBeVisible();
+      if (side === "p64202") {
+        await page.getByLabel("Vencimento inicial").fill("2099-02-01");
+        await page.getByLabel("Vencimento final").fill("2099-01-01");
+        await expect(page.getByText("O vencimento final deve ser igual ou posterior ao inicial.")).toBeVisible();
+        await page.getByLabel("Vencimento final").fill("2099-03-01");
+        await expect(page.getByTestId("bill-filter-vencido")).toHaveAttribute("aria-pressed", "true");
+        await capture("contas-periodo");
+        await page.getByRole("button", { name: "Limpar período" }).click();
+        await expect(page.getByLabel("Vencimento inicial")).toHaveValue("");
+      } else {
+        await capture("contas-periodo");
+      }
     }
   }
 });
