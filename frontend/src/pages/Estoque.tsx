@@ -76,7 +76,8 @@ function ProductionBatchForm({ ingredients, products, onSaved }: { ingredients: 
 
 type Purchase = {
   id: string; supplier_id: string; supplier_name: string; ingredient_id: string; ingredient_name: string;
-  qty: number; remaining_qty?: number; unit: Unit; unit_cost: number; total_cost: number; expiry_date?: string | null;
+  qty: number; remaining_qty?: number; unit: Unit; unit_cost: number;
+  input_unit?: Unit | "pacote" | "caixa" | null; input_qty?: number | null; total_cost: number; expiry_date?: string | null;
   lot_number: string; note: string; created_at: string; product_name?: string; manufactured_on?: string | null;
 };
 type ExpiryPurchase = Purchase & { days_to_expiry: number };
@@ -89,6 +90,8 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
   const [ingredientId, setIngredientId] = useState("");
   const [productId, setProductId] = useState("");
   const [qty, setQty] = useState("");
+  const [purchaseUnit, setPurchaseUnit] = useState<{ ingredientId: string; unit: Unit | "pacote" | "caixa" }>();
+  const [packageQty, setPackageQty] = useState("");
   const [unitCost, setUnitCost] = useState("");
   const [freightCost, setFreightCost] = useState("0,00");
   const [taxCost, setTaxCost] = useState("0,00");
@@ -105,8 +108,17 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
   const amount = quantity !== null && unitPrice !== null && freight !== null && taxes !== null ? quantity * unitPrice + freight + taxes : NaN;
   const supplierExists = suppliers.data?.some((supplier) => supplier.id === supplierId);
   const selected = ingredients.find((ingredient) => ingredient.id === ingredientId);
-  const quantityValid = quantity !== null && Math.round(quantity * 10000) > 0 &&
-    (selected?.unit !== "un" || Number.isInteger(quantity));
+  const inputUnit = purchaseUnit?.ingredientId === ingredientId ? purchaseUnit?.unit : selected?.unit;
+  const packaged = inputUnit === "pacote" || inputUnit === "caixa";
+  const packageContent = catalogNumber(packageQty);
+  const compatibleUnits = selected?.unit === "kg" || selected?.unit === "g" ? ["kg", "g"]
+    : selected?.unit === "L" || selected?.unit === "ml" ? ["L", "ml"] : ["un"];
+  let baseQuantity = quantity ?? 0;
+  if (packaged) baseQuantity *= packageContent ?? 0;
+  else if (inputUnit !== selected?.unit) baseQuantity *= inputUnit === "g" || inputUnit === "ml" ? 0.001 : 1000;
+  const quantityValid = quantity !== null && Number.isFinite(baseQuantity) && Math.round(baseQuantity * 10000) > 0 &&
+    (!packaged || (Number.isInteger(quantity) && packageContent !== null && packageContent > 0)) &&
+    (selected?.unit !== "un" || Number.isInteger(baseQuantity));
   const linkedProduct = products.find((product) => product.id === productId);
   const validLink = !productId || (!!selected && linkedProduct?.stock_ingredient_id === selected.id && linkedProduct.sale_unit === selected.unit);
   const validDates = !manufacturedOn || !expiryDate || manufacturedOn <= expiryDate;
@@ -118,6 +130,7 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
   const save = useMutation({
     mutationFn: (values: { qty: number; unit_cost: number }) => {
       const body = { supplier_id: supplierId, ingredient_id: ingredientId, product_id: productId || null, ...values,
+        input_unit: inputUnit !== selected?.unit ? inputUnit : undefined, package_qty: packaged ? packageContent : undefined,
         manufactured_on: manufacturedOn || null, expiry_date: expiryDate || null,
         freight_cost: freight, tax_cost: taxes, bill_due_date: billDueDate || null,
         lot_number: lotNumber.trim(), note: note.trim() };
@@ -156,8 +169,17 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
           </select>
         </label>
         <div><Label htmlFor="purchase-ingredient">Item de estoque</Label><Select disabled={!!productId} value={ingredientId} onValueChange={setIngredientId}><SelectTrigger id="purchase-ingredient" data-testid="purchase-ingredient"><SelectValue placeholder="Selecione insumo" /></SelectTrigger><SelectContent>{ingredients.map((i) => <SelectItem key={i.id} value={i.id}>{i.name} ({i.unit})</SelectItem>)}</SelectContent></Select></div>
-        <div><Label htmlFor="purchase-qty">Quantidade {selected ? "(" + selected.unit + ")" : ""}</Label><Input id="purchase-qty" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="20" /></div>
-        <div><Label htmlFor="purchase-cost">Preço por {selected?.unit ?? "unidade"} (R$)</Label><div className="relative"><span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span><Input id="purchase-cost" className="pl-10" inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(formatCurrencyTyping(e.target.value))} placeholder="32,00" /></div></div>
+        {selected && <label className="block text-sm">Unidade da compra
+          <select className="mt-1 block w-full rounded border border-white/15 bg-background p-2" value={inputUnit}
+            onChange={(event) => { setPurchaseUnit({ ingredientId, unit: event.target.value as Unit | "pacote" | "caixa" }); setPackageQty(""); }}>
+            {[...compatibleUnits, "pacote", "caixa"].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+          </select>
+        </label>}
+        {packaged && <div><Label htmlFor="purchase-package-qty">Conteúdo por {inputUnit} ({selected?.unit})</Label>
+          <Input id="purchase-package-qty" inputMode="decimal" value={packageQty} onChange={(event) => setPackageQty(event.target.value)} />
+        </div>}
+        <div><Label htmlFor="purchase-qty">Quantidade {inputUnit ? "(" + inputUnit + ")" : ""}</Label><Input id="purchase-qty" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="20" /></div>
+        <div><Label htmlFor="purchase-cost">Preço por {inputUnit ?? "unidade"} (R$)</Label><div className="relative"><span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span><Input id="purchase-cost" className="pl-10" inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(formatCurrencyTyping(e.target.value))} placeholder="32,00" /></div></div>
         <div><Label htmlFor="purchase-freight">Frete (R$)</Label><div className="relative"><span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span><Input id="purchase-freight" className="pl-10" data-testid="purchase-freight" inputMode="decimal" value={freightCost} onChange={(e) => setFreightCost(formatCurrencyTyping(e.target.value))} /></div></div>
         <div><Label htmlFor="purchase-taxes">Impostos (R$)</Label><div className="relative"><span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span><Input id="purchase-taxes" className="pl-10" data-testid="purchase-taxes" inputMode="decimal" value={taxCost} onChange={(e) => setTaxCost(formatCurrencyTyping(e.target.value))} /></div></div>
         <div><Label htmlFor="purchase-bill-due">Vencimento do boleto (dia/mês/ano, opcional)</Label><Input id="purchase-bill-due" data-testid="purchase-bill-due" type="date" value={billDueDate} onChange={(e) => setBillDueDate(e.target.value)} /></div>
@@ -176,7 +198,7 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
       {expiredLot && <p role="alert" data-testid="purchase-expired-warning" className="text-sm text-amber-800 dark:text-amber-300">A validade informada já passou. Esta compra não pode ser registrada com lote vencido. Corrija a data ou confira o fornecedor.</p>}
       {!validLink && <p role="status" className="text-sm text-muted-foreground">O produto selecionado precisa de um item de estoque na mesma unidade.</p>}
       <p className="text-xs text-muted-foreground">Frete e impostos são incorporados ao custo médio do estoque. O vencimento do boleto é apenas informativo; nenhuma cobrança é criada automaticamente.</p>
-      <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm">Custo total: <strong>{Number.isFinite(amount) ? brl(amount) : "—"}</strong></span><Button type="submit" className="h-11" disabled={!valid || save.isPending} data-testid="purchase-save">{save.isPending ? "Registrando…" : "Registrar compra"}</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm">{valid && inputUnit !== selected?.unit && <>Entrada no estoque: {Number(baseQuantity.toFixed(4))} {selected?.unit} · </>}Custo total: <strong>{Number.isFinite(amount) ? brl(amount) : "—"}</strong></span><Button type="submit" className="h-11" disabled={!valid || save.isPending} data-testid="purchase-save">{save.isPending ? "Registrando…" : "Registrar compra"}</Button></div>
     </form>
     <div className="rounded-2xl border border-amber-400/20 bg-panel p-4">
       <h3 className="mb-2 font-semibold text-amber-800 dark:text-amber-200">Validades próximas (até 7 dias) e vencidas</h3>
@@ -184,7 +206,7 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
       {expiry.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar a validade dos lotes.</p> : (expiry.data ?? []).length === 0 ? <p className="text-sm text-zinc-400">Nenhum lote com alerta.</p> : <ul className="space-y-2 text-sm">{(expiry.data ?? []).map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2"><span>{p.ingredient_name} · {p.supplier_name} · lote {p.lot_number || "não informado"}</span><strong className={p.days_to_expiry < 0 ? "text-red-700 dark:text-red-300" : "text-amber-800 dark:text-amber-200"}>{p.days_to_expiry < 0 ? "Vencido" : p.days_to_expiry === 0 ? "Vence hoje" : "Vence em " + p.days_to_expiry + " dias"} ({dateBR(p.expiry_date)})</strong></li>)}</ul>}
     </div>
     {purchases.isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar o histórico de compras.</p>}
-    <div className="rounded-2xl border border-white/5 bg-panel"><Table stacked><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Fornecedor</TableHead><TableHead>Insumo</TableHead><TableHead>Qtd.</TableHead><TableHead>Custo un.</TableHead><TableHead>Total</TableHead><TableHead>Validade</TableHead></TableRow></TableHeader><TableBody>{(purchases.data ?? []).map((p) => <TableRow key={p.id}><TableCell label="Data">{fmtDateTime(p.created_at)}</TableCell><TableCell label="Fornecedor">{p.supplier_name}</TableCell><TableCell label="Insumo">{p.product_name || p.ingredient_name}</TableCell><TableCell label="Quantidade">{p.qty} {p.unit}</TableCell><TableCell label="Custo unitário">{brl(p.unit_cost)}</TableCell><TableCell label="Total">{brl(p.total_cost)}</TableCell><TableCell label="Validade">{dateBR(p.expiry_date)}</TableCell></TableRow>)}</TableBody></Table></div>
+    <div className="rounded-2xl border border-white/5 bg-panel"><Table stacked><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Fornecedor</TableHead><TableHead>Insumo</TableHead><TableHead>Qtd.</TableHead><TableHead>Custo un.</TableHead><TableHead>Total</TableHead><TableHead>Validade</TableHead></TableRow></TableHeader><TableBody>{(purchases.data ?? []).map((p) => <TableRow key={p.id}><TableCell label="Data">{fmtDateTime(p.created_at)}</TableCell><TableCell label="Fornecedor">{p.supplier_name}</TableCell><TableCell label="Insumo">{p.product_name || p.ingredient_name}</TableCell><TableCell label="Quantidade">{p.qty} {p.unit}{p.input_unit && p.input_qty != null && <span className="block text-xs text-muted-foreground">Compra: {p.input_qty} {p.input_unit}</span>}</TableCell><TableCell label="Custo unitário">{brl(p.unit_cost)}</TableCell><TableCell label="Total">{brl(p.total_cost)}</TableCell><TableCell label="Validade">{dateBR(p.expiry_date)}</TableCell></TableRow>)}</TableBody></Table></div>
   </div>;
 }
 

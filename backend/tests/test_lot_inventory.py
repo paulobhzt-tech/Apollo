@@ -47,3 +47,39 @@ def test_purchase_accepts_additional_costs_and_bill_due_date():
 def test_purchase_rejects_invalid_additional_costs(field, value):
     with pytest.raises(ValidationError):
         PurchaseIn(supplier_id="s", ingredient_id="i", qty=1, unit_cost=2, **{field: value})
+
+
+@pytest.mark.parametrize(("entered", "stock", "qty", "price", "content", "expected"), [
+    ("g", "kg", 750, 0.04, None, (0.75, 40, 30)),
+    ("kg", "g", 1.25, 16, None, (1250, 0.016, 20)),
+    ("ml", "L", 1500, 0.02, None, (1.5, 20, 30)),
+    ("L", "ml", 2, 10, None, (2000, 0.01, 20)),
+    ("un", "un", 10, 2, None, (10, 2, 20)),
+    ("pacote", "un", 5, 6, 4, (20, 1.5, 30)),
+    ("caixa", "L", 3, 12, 1.5, (4.5, 8, 36)),
+])
+def test_purchase_normalizes_quantity_and_price_together(entered, stock, qty, price, content, expected):
+    from routers.catalog import purchase_quantity_and_cost
+
+    body = PurchaseIn(supplier_id="s", ingredient_id="i", input_unit=entered, qty=qty,
+                      unit_cost=price, package_qty=content)
+    assert purchase_quantity_and_cost(body, stock) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(("entered", "stock", "qty", "content"), [
+    ("g", "L", 500, None),
+    ("caixa", "un", 1.5, 2),
+    ("pacote", "un", 2, None),
+    ("un", "un", 1.1, None),
+    ("ml", "L", 0.01, None),
+    ("g", "kg", 500, 2),
+])
+def test_invalid_conversion_is_rejected(entered, stock, qty, content):
+    from fastapi import HTTPException
+    from routers.catalog import purchase_quantity_and_cost
+
+    body = PurchaseIn(supplier_id="s", ingredient_id="i", input_unit=entered, qty=qty,
+                      unit_cost=1, package_qty=content)
+    with pytest.raises(HTTPException) as failure:
+        purchase_quantity_and_cost(body, stock)
+    assert failure.value.status_code == 400

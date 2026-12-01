@@ -25,6 +25,8 @@ cat > "$APOLLO_BACKUP_COMPOSE_FILE" <<'YAML'
 services:
   mongo:
     image: mongo:7.0
+    ulimits:
+      nofile: 16384
     entrypoint:
       - /bin/bash
       - -ec

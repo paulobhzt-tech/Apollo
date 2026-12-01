@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 import math
 from uuid import NAMESPACE_URL, uuid5
 
@@ -224,10 +225,17 @@ async def register_purchase(body: PurchaseIn, user: dict = Depends(require("caix
     if not body.client_ref or not body.client_ref.strip():
         raise HTTPException(422, "Informe uma referência persistente para registrar a compra com segurança")
     purchase_id = str(uuid5(NAMESPACE_URL, f"apollo-purchase:{user['id']}:{body.client_ref}"))
-    expected = {**body.model_dump(), "qty": round(body.qty, 4)}
+    expected = body.model_dump(exclude={"input_unit", "package_qty"})
+    if body.input_unit is None and body.package_qty is None:
+        expected["qty"] = round(body.qty, 4)
+    else:
+        expected["input_qty"] = expected.pop("qty")
+        expected["input_unit_cost"] = expected.pop("unit_cost")
+        expected.update(input_unit=body.input_unit, package_qty=body.package_qty)
 
     def verify_replay(previous):
-        if any(previous.get(key) != value for key, value in expected.items()):
+        if previous.get("input_unit") != body.input_unit or any(
+                previous.get(key) != value for key, value in expected.items()):
             raise HTTPException(409, "Referência de compra já usada com outros dados")
         return previous
 
@@ -281,6 +289,39 @@ async def register_standalone_purchase(body, user, purchase_id, expected, verify
     return result
 
 
+def purchase_quantity_and_cost(body: PurchaseIn, stock_unit: str) -> tuple[float, float, float]:
+    input_unit = body.input_unit or stock_unit
+    if input_unit in ("pacote", "caixa"):
+        if body.package_qty is None or not body.qty.is_integer():
+            raise HTTPException(400, "Informe uma quantidade inteira de embalagens e o conteúdo por embalagem")
+        factor = Decimal(str(body.package_qty))
+    elif body.package_qty is not None:
+        raise HTTPException(400, "Conteúdo por embalagem exige pacote ou caixa")
+    elif input_unit == stock_unit:
+        factor = Decimal(1)
+    else:
+        ratios = {("g", "kg"): "0.001", ("kg", "g"): "1000",
+                  ("ml", "L"): "0.001", ("L", "ml"): "1000"}
+        ratio = ratios.get((input_unit, stock_unit))
+        if ratio is None:
+            raise HTTPException(400, "Unidade de compra incompatível com a unidade do insumo")
+        factor = Decimal(ratio)
+    converted = Decimal(str(body.qty)) * factor
+    qty = round(float(converted), 4)
+    if not math.isfinite(qty) or qty <= 0:
+        raise HTTPException(400, "Quantidade da compra fora do limite")
+    if body.input_unit is not None and Decimal(str(qty)) != converted:
+        raise HTTPException(400, "A quantidade convertida excede quatro casas decimais no estoque")
+    if stock_unit == "un" and not qty.is_integer():
+        raise HTTPException(400, "Compras por unidade exigem quantidades inteiras")
+    price = Decimal(str(body.unit_cost))
+    unit_cost = float(price / factor)
+    subtotal = float(Decimal(str(body.qty)) * price) if body.input_unit is not None else qty * body.unit_cost
+    if not math.isfinite(unit_cost) or not math.isfinite(subtotal):
+        raise HTTPException(400, "Custo da compra fora do limite")
+    return qty, unit_cost, subtotal
+
+
 async def apply_purchase(body: PurchaseIn, user: dict, *, purchase_id: str | None = None, session=None, reserve=None):
     options = {"session": session} if session is not None else {}
     supplier = await db.suppliers.find_one({"id": body.supplier_id}, {"_id": 0}, **options)
@@ -310,15 +351,13 @@ async def apply_purchase(body: PurchaseIn, user: dict, *, purchase_id: str | Non
                 raise ValueError("Formato não canônico")
         except ValueError:
             raise HTTPException(400, "Vencimento do boleto deve estar no formato AAAA-MM-DD") from None
-    qty = round(body.qty, 4)
-    if qty <= 0:
-        raise HTTPException(400, "Quantidade muito pequena")
-    if ing["unit"] == "un" and qty != int(qty):
-        raise HTTPException(400, "Compras por unidade exigem quantidades inteiras")
-    total_cost = qty * body.unit_cost + body.freight_cost + body.tax_cost
+    qty, unit_cost, subtotal = purchase_quantity_and_cost(body, ing["unit"])
+    total_cost = subtotal + body.freight_cost + body.tax_cost
     if not math.isfinite(total_cost):
         raise HTTPException(400, "Custo total da compra fora do limite")
-    purchase = Purchase(**{**body.model_dump(), "qty": qty}, supplier_name=supplier["name"],
+    purchase = Purchase(**{**body.model_dump(), "qty": qty, "unit_cost": unit_cost},
+                        input_qty=body.qty if body.input_unit else None,
+                        input_unit_cost=body.unit_cost if body.input_unit else None, supplier_name=supplier["name"],
                         ingredient_name=ing["name"], product_name=product["name"] if product else "", unit=ing["unit"],
                         total_cost=round(total_cost, 2),
                         by_name=user["name"]).model_dump()

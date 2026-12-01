@@ -2,6 +2,8 @@
 services:
   mongo:
     image: mongo:7.0
+    ulimits:
+      nofile: 16384
     command: ["mongod", "--replSet", "apollo", "--bind_ip_all", "--keyFile", "/run/apollo/mongo-key"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${APOLLO_MONGO_USER:?Configure o usuário exclusivo do laboratório}

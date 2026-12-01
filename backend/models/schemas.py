@@ -839,6 +839,8 @@ class SupplierIn(BaseModel):
 
 
 class PurchaseIn(BaseModel):
+    input_unit: Unit | Literal["pacote", "caixa"] | None = None
+    package_qty: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     supplier_id: str
     ingredient_id: str
     product_id: Optional[str] = None
@@ -855,6 +857,8 @@ class PurchaseIn(BaseModel):
 
 
 class Purchase(PurchaseIn):
+    input_qty: float | None = None
+    input_unit_cost: float | None = None
     id: str = Field(default_factory=_id)
     remaining_qty: float = 0
     supplier_name: str = ""

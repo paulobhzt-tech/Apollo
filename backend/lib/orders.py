@@ -2,6 +2,7 @@
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 from zoneinfo import ZoneInfo
 from uuid import uuid4
 
@@ -203,7 +204,6 @@ async def move_stock(items: list[OrderItem], by_name: str, note: str, sign: int 
     Aggregate all quantities before writing, and use Decimal to avoid floating
     point drift across combo products and repeated recipe components.
     """
-    from decimal import Decimal, ROUND_HALF_UP
 
     ids = list({i.product_id for i in items} | {x for i in items for x in i.option_products})
     prods = {p["id"]: p for p in await db.products.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "recipe": 1, "stock_ingredient_id": 1}, **_session_args(session)).to_list(500)}
@@ -357,6 +357,13 @@ def validate_payment_details(pay: PayIn) -> None:
         references.add(reference)
 
 
+def payment_service_fee(subtotal: float, percentage: float) -> float:
+    with localcontext() as context:
+        context.prec = 40
+        fee_cents = Decimal(str(subtotal)) * Decimal(str(percentage))
+        return float(fee_cents.to_integral_value(rounding=ROUND_HALF_UP) / 100)
+
+
 async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *, session=None) -> tuple[dict, dict | None]:
     if order["status"] != "aberto":
         raise HTTPException(400, "Este pedido já foi fechado")
@@ -369,7 +376,7 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     validate_payment_details(pay)
     if pay.discount > sub:
         raise HTTPException(400, "Desconto maior que o subtotal")
-    service = round(sub * pay.service_pct / 100, 2)
+    service = payment_service_fee(sub, pay.service_pct)
     total = round(sub - pay.discount + service + order.get("delivery_fee", 0), 2)
     paid = round(sum(p.amount for p in pay.payments), 2)
     if paid + 0.009 < total:

@@ -246,3 +246,15 @@ async def test_fractional_sales_validate_unit_and_snapshot_stock_recipe(monkeypa
     else:
         with pytest.raises(HTTPException, match="unidades inteiras"):
             await orders.build_items(items, channel="caixa")
+
+
+@pytest.mark.asyncio
+async def test_service_fee_rounds_half_cent_up_before_settlement(payment_context):
+    order, _, _, _ = payment_context
+    order["items"] = [{"qty": 1, "unit_price": 0.15}]
+    result, _ = await orders.finalize_payment(order, PayIn(
+        payments=[Payment(method="dinheiro", amount=0.17)], service_pct=10, emit_invoice=False,
+    ))
+    assert result["service_fee"] == 0.02
+    assert result["total"] == 0.17
+    assert result["change"] == 0
