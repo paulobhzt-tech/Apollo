@@ -7,3 +7,5 @@ A P64.19 apresentou rolagem horizontal em 390 × 844 a 175%. A P64.20 passou nas
 [Capturas reais](PREVIAS-INTERFACE.md) · [Verificações locais](evidencias/interface/pagamento-geometria.json) · [Matriz CI](https://github.com/paulobhzt-tech/Apollo/actions/runs/46656845113)
 
 O teste Chromium de venda com resposta perdida falhou na primeira rodada porque procurava a opção fiscal antes de abrir Consumo e ajustes. O roteiro passou a usar a nova navegação e o mesmo teste passou localmente em 6,4 segundos em banco separado. A bateria CI completa da nova revisão tem acompanhamento no link acima.
+
+O roteiro comparativo local passou em ambos os builds, com 15,7 s na P64.19 e 17,4 s na P64.20. Ele também registrou rotas administrativas, balcão e KDS. [Galeria estendida](PREVIAS-INTERFACE.md)

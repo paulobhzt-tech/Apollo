@@ -21,3 +21,18 @@ Aplicação compilada e executada em HTTPS local com dois bancos fictícios inde
 | Celular 390 × 844 | Escuro | [Abrir](evidencias/interface/pagamento-antes-390-dark.png) | [Abrir](evidencias/interface/pagamento-depois-390-dark.png) |
 
 [Medições do Chromium](evidencias/interface/pagamento-geometria.json)
+
+## Rotas adicionais executadas em laboratório
+
+As duas revisões passaram no roteiro de navegação Chromium. Estas capturas registram o estado dos módulos durante o teste de regressão.
+
+| Módulo | Antes | Depois |
+| --- | --- | --- |
+| Balcão | [Abrir](evidencias/interface/balcao-antes.png) | [Abrir](evidencias/interface/balcao-depois.png) |
+| Caixa | [Abrir](evidencias/interface/caixa-antes.png) | [Abrir](evidencias/interface/caixa-depois.png) |
+| Estoque | [Abrir](evidencias/interface/estoque-antes.png) | [Abrir](evidencias/interface/estoque-depois.png) |
+| Compras | [Abrir](evidencias/interface/compras-antes.png) | [Abrir](evidencias/interface/compras-depois.png) |
+| Divisão da conta | [Abrir](evidencias/interface/divisao-antes.png) | [Abrir](evidencias/interface/divisao-depois.png) |
+| KDS | [Abrir](evidencias/interface/kds-antes.png) | [Abrir](evidencias/interface/kds-depois.png) |
+| Painel gerencial | [Abrir](evidencias/interface/painel-gerencial-antes.png) | [Abrir](evidencias/interface/painel-gerencial-depois.png) |
+| Financeiro | [Abrir](evidencias/interface/financeiro-antes.png) | [Abrir](evidencias/interface/financeiro-depois.png) |
