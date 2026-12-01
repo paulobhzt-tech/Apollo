@@ -374,3 +374,9 @@
     border-left-width: 1px;
   }
 }
+
+/* Notifications remain visible above the station while its own controls receive input. */
+body:has(.apollo-station-window[data-open]) .toaster,
+body:has(.apollo-station-window[data-open]) .toaster [data-sonner-toast] {
+  pointer-events: none;
+}
