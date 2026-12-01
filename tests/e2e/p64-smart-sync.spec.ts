@@ -65,7 +65,14 @@ test("saves cash sale before dispatch and confirms the original receipt after a 
   await page.getByTestId("pdv-checkout-button").click();
   const payment = page.getByTestId("payment-dialog");
   await expect(payment).toBeVisible();
-  await page.getByTestId("payment-emit-invoice-checkbox").uncheck();
+  const invoice = payment.getByTestId("payment-emit-invoice-checkbox");
+  if (!await invoice.isVisible()) {
+    await payment.getByRole("button", { name: "Consumo e ajustes", exact: true }).click();
+    await invoice.uncheck();
+    await payment.getByRole("button", { name: "Pagamento", exact: true }).click();
+  } else {
+    await invoice.uncheck();
+  }
   await payment.getByRole("button", { name: /^R\$\s*10,00$/ }).click();
   await payment.getByTestId("payment-add-button").click();
   let attempts = 0;

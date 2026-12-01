@@ -22,9 +22,13 @@ async function pay(page:Page,mixed=false, beforeConfirm?: () => Promise<void>, a
   const dialog=page.getByTestId('payment-dialog');
   await expect(dialog).toBeVisible();
   const invoice=page.getByTestId('payment-emit-invoice-checkbox');
+  const adjustments=dialog.getByRole('button', {name:'Consumo e ajustes',exact:true});
+  const useAdjustments=await adjustments.isVisible();
+  if(useAdjustments) await adjustments.click();
   if(await invoice.isVisible()) await invoice.uncheck();
   const service=page.getByTestId('payment-service-checkbox');
   if(await service.isVisible()) await service.uncheck();
+  if(useAdjustments) await dialog.getByRole('button',{name:'Pagamento',exact:true}).click();
   if(mixed) {
     const amount = page.getByTestId('payment-amount-input');
     await dialog.getByRole('button', { name: /R\$\s*5,00/ }).click();
