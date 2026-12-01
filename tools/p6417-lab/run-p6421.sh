@@ -14,7 +14,7 @@ flock -n 9
 attempt=$(mktemp -d "$workspace/attempts/$mode.XXXXXXXX")
 ln -s "$workspace/venv" "$attempt/venv"
 export APOLLO_P6417_LAB_RUN_ID
-APOLLO_P6417_LAB_RUN_ID=$(basename "$attempt" | tr '[:upper:].' '[:lower:]_')
+APOLLO_P6417_LAB_RUN_ID=$(printf '%s' "${attempt##*.}" | tr '[:upper:]' '[:lower:]')
 export APOLLO_P6417_LAB_REPLICA=p6421
 export APOLLO_P6417_MONGO_NAME=apollo-p6421-mongo
 export APOLLO_P6417_REUSE_MONGO=1
