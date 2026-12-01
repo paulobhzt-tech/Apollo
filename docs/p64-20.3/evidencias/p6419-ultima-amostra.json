@@ -1,0 +1,26 @@
+{
+  "source_commit": "f15637c36b94d0f4fe3354ab91881386229b65d8",
+  "start": {
+    "utc": "2026-12-01T12:57:02.413220+00:00",
+    "event": "start",
+    "duration_target_s": 28800,
+    "sessions": 50,
+    "preflight": false
+  },
+  "last_sample": {
+    "utc": "2026-12-01T18:13:03.475808+00:00",
+    "event": "sample",
+    "elapsed_s": 18961.062,
+    "http_per_second": 120.55,
+    "reader_tasks": 50,
+    "authenticated_sessions": 50,
+    "http_p95_ms": 66,
+    "financial_p95_ms": 127,
+    "counts": {
+      "http": 2534288,
+      "financial_http": 384,
+      "planned_disconnects": 352
+    }
+  },
+  "finished": false
+}
