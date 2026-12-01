@@ -147,7 +147,7 @@ export default function Funcionarios() {
       <TimeClock />
       <ProductivityPanel />
       <Dialog open={!!editing} onOpenChange={(v) => !v && setEditing(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto border-white/10 bg-elevated" data-testid="employee-dialog">
+        <DialogContent className="flex max-h-[90dvh] min-w-0 flex-col gap-2 overflow-hidden border-white/10 bg-elevated sm:max-w-2xl" data-testid="employee-dialog">
           {editing && <EmployeeForm key={editing === "new" ? "n" : editing.id} editing={editing} onClose={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
@@ -182,7 +182,7 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
   return (
     <>
       <DialogHeader><DialogTitle className="font-heading text-white">{isNew ? "Novo funcionário" : "Editar funcionário"}</DialogTitle></DialogHeader>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto [&>div]:min-w-0">
         <div className="col-span-2"><Label className="text-xs text-zinc-400">Nome</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="mt-1" data-testid="employee-name-input" /></div>
         <div>
           <Label className="text-xs text-zinc-400">Perfil</Label>
@@ -205,7 +205,7 @@ function EmployeeForm({ editing, onClose }: { editing: Employee | "new"; onClose
         <WorkAccessFields value={f.policy} onChange={policy => setF({ ...f, policy })} />
         <label className="col-span-2 flex items-center gap-2 text-sm text-zinc-300"><Checkbox checked={f.active} onCheckedChange={(v) => setF({ ...f, active: !!v })} data-testid="employee-active-checkbox" /> Ativo (pode acessar o sistema)</label>
       </div>
-      <Button disabled={f.name.trim().length < 2 || !pinOk || !credentialsOk || save.isPending} onClick={() => save.mutate()} data-testid="employee-save-button">Salvar</Button>
+      <Button disabled={f.name.trim().length < 2 || !pinOk || !credentialsOk || save.isPending} onClick={() => save.mutate()} className="shrink-0" data-testid="employee-save-button">Salvar</Button>
     </>
   );
 }

@@ -24,6 +24,9 @@ const STATUS_BADGE: Record<Order["status"], { label: string; cls: string }> = {
   aberto: { label: "Em aberto", cls: "border-amber-400/30 text-amber-800 dark:text-amber-300" },
   cancelado: { label: "Estornado", cls: "border-red-400/30 text-red-700 dark:text-red-300" },
 };
+const orderBadge = (order: Order) => order.closed_by_partial_payments
+  ? { label: "Quitado em partes", cls: STATUS_BADGE.pago.cls }
+  : STATUS_BADGE[order.status];
 const origin = (o: Order) => o.table_label || (o.table_number ? `Mesa ${o.table_number}` : SOURCE_LABEL[o.source]);
 
 export default function Vendas() {
@@ -34,7 +37,7 @@ export default function Vendas() {
   const [statusFilter, setStatusFilter] = useState<Order["status"] | "todos">("todos");
   const [selectedSale, setSelectedSale] = useState<string>();
   const [target, setTarget] = useState<Target | null>(null);
-  const orders = q.isError ? [] : (q.data ?? []).filter((order) => statusFilter === "todos" || order.status === statusFilter);
+  const orders = q.isError ? [] : (q.data ?? []).filter((order) => statusFilter === "todos" || (order.status === statusFilter && !order.closed_by_partial_payments));
   const s = search.trim().toLowerCase();
 
   const items = useMemo(() => orders.flatMap((o) => o.items.map((i) => ({ o, i })))
@@ -96,7 +99,7 @@ export default function Vendas() {
                     <TableCell label="Quantidade" className="text-right font-mono">{i.qty}</TableCell>
                     <TableCell label="Valor" className="text-right font-mono">{brl(i.qty * i.unit_price)}</TableCell>
                     <TableCell label="Origem" className="text-foreground">{origin(o)}</TableCell>
-                    <TableCell label="Pedido"><span className="font-mono">#{o.number}</span> <Badge variant="outline" className={STATUS_BADGE[o.status].cls}>{STATUS_BADGE[o.status].label}</Badge></TableCell>
+                    <TableCell label="Pedido"><span className="font-mono">#{o.number}</span> <Badge variant="outline" className={orderBadge(o).cls}>{orderBadge(o).label}</Badge></TableCell>
                     <TableCell className="text-right">
                       {!i.cancelled && o.status !== "cancelado" && (
                         <Button size="xs" variant="outline" onClick={() => setTarget({ kind: "item", order: o, item: i })} data-testid={`history-cancel-item-${i.id}`}>
@@ -119,7 +122,7 @@ export default function Vendas() {
                 <span className="min-w-0 wrap-anywhere">#{order.number} · {origin(order)}
                   <small className="block text-muted-foreground">{fmtDateTime(order.paid_at ?? order.created_at)}</small>
                 </span>
-                <Badge variant="outline" className={STATUS_BADGE[order.status].cls}>{STATUS_BADGE[order.status].label}</Badge>
+                <Badge variant="outline" className={orderBadge(order).cls}>{orderBadge(order).label}</Badge>
               </button>
             ))}
             {sales.length === 0 && <p role="status" className="p-3 text-sm text-muted-foreground">Nenhuma venda para os filtros atuais.</p>}
@@ -141,7 +144,7 @@ function SaleDetails({ order: o, onRequest }: { order: Order; onRequest: (target
     <article className="min-w-0 rounded border border-border bg-panel p-3" data-testid={`history-sale-${o.number}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-foreground">#{o.number} <span className="text-xs text-zinc-500">· {origin(o)}</span></span>
-        <Badge variant="outline" className={STATUS_BADGE[o.status].cls}>{STATUS_BADGE[o.status].label}</Badge>
+        <Badge variant="outline" className={orderBadge(o).cls}>{orderBadge(o).label}</Badge>
       </div>
       <p className="text-xs text-zinc-500">{fmtDateTime(o.paid_at ?? o.created_at)}{o.waiter_name && ` · ${o.waiter_name}`}</p>
       <ul className="mt-2 space-y-0.5 text-sm">

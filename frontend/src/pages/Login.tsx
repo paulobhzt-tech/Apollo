@@ -157,14 +157,14 @@ export default function Login() {
               <DialogTitle className="text-base font-semibold text-foreground">Acesso do operador</DialogTitle>
             </div>
           </header>
-          <div className="grid gap-3 px-4 py-4 sm:px-6">
+          <div className="grid gap-2 px-4 py-3 sm:px-6">
             {mfa ? <AdminMfaLogin mode={mfa} onComplete={(emp) => void completeLogin(emp)}
               onCancel={() => void cancelMfa()} onEnroll={() => setMfa("enroll")} /> : <>
             {mode === "pin" && operators.length > 0 && operators.every((p) => p.pin_enabled === false)
               ? <p role="status" className="mt-3 text-sm text-amber-700 dark:text-amber-300">Nenhum operador ativo tem PIN neste servidor. Use usuário e senha.</p>
               : null}
             {mode === "pin" && (
-            <div className="mb-4 grid max-h-40 grid-cols-2 gap-2 overflow-y-auto" data-testid="profile-list">
+            <div className="grid max-h-28 grid-cols-2 gap-1.5 overflow-y-auto" data-testid="profile-list">
               {operators.filter((p) => p.pin_enabled !== false).map((p) => (
                 <button
                   key={p.id}
@@ -245,12 +245,12 @@ export default function Login() {
             </form> : <><p className="text-[11px] font-medium uppercase tracking-[0.15em] text-zinc-500">
               {selected ? `Olá, ${selected.name}` : "Acesso por PIN"}
             </p>
-            <div className="mt-4 flex justify-center gap-3" data-testid="pin-display">
+            <div className="flex justify-center gap-2" data-testid="pin-display">
               {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => (
                 <span key={i} className={cn("size-4 rounded-full border transition-colors duration-150", i < pin.length ? "border-primary bg-primary" : "border-white/20")} />
               ))}
             </div>
-            <div className="mt-6 grid grid-cols-3 gap-3">
+            <div className="mx-auto grid w-full max-w-xs grid-cols-3 gap-1.5">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
                 <Key key={d} onClick={() => press(d)} testid={`pin-digit-${d}`}>{d}</Key>
               ))}
@@ -280,7 +280,7 @@ export default function Login() {
               onClick={() => submit()}
               disabled={pin.length < 4 || login.isPending}
               data-testid="pin-submit"
-              className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-heading text-lg font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#EA580C] active:scale-[0.98] disabled:opacity-40"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-heading text-lg font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#EA580C] active:scale-[0.98] disabled:opacity-40"
             >
               <ShieldCheck className="size-5" /> {login.isPending ? "Entrando…" : "Entrar"}
             </button>}
@@ -304,7 +304,7 @@ function Key({ children, onClick, testid, muted }: { children: React.ReactNode; 
       onClick={onClick}
       data-testid={testid}
       className={cn(
-        "h-12 rounded-xl sm:h-14 border border-white/8 font-mono text-2xl transition-[background-color,transform] duration-100 active:scale-95",
+        "h-10 rounded-xl border border-white/8 font-mono text-2xl transition-[background-color,transform] duration-100 active:scale-95",
         muted ? "bg-transparent text-muted-foreground hover:bg-muted" : "bg-elevated text-foreground hover:bg-muted",
       )}
     >
