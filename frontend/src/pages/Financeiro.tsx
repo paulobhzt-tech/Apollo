@@ -419,19 +419,19 @@ export default function Financeiro() {
             <Stat label="Margem bruta em R$" value={brl(productProfit.data.profit)} testid="product-profit-gross" />
           </div>
           <Panel title="Produtos mais rentáveis">
-            <div className="overflow-x-auto"><Table><TableHeader><TableRow>
+            <Table stacked aria-label="Rentabilidade dos produtos"><TableHeader><TableRow>
               <TableHead>Produto</TableHead><TableHead className="text-right">Qtd.</TableHead>
               <TableHead className="text-right">Receita</TableHead><TableHead className="text-right">Custo</TableHead>
               <TableHead className="text-right">Lucro bruto</TableHead><TableHead className="text-right">Margem</TableHead>
             </TableRow></TableHeader><TableBody>
               {productProfit.data.products.map((p) => <TableRow key={p.product_id}>
-                <TableCell>{p.name}</TableCell><TableCell className="text-right">{p.qty}</TableCell>
-                <TableCell className="text-right">{brl(p.revenue)}</TableCell>
-                <TableCell className="text-right">{brl(p.cost)}</TableCell>
-                <TableCell className="text-right">{brl(p.profit)}</TableCell>
-                <TableCell className="text-right">{p.margin_pct}%</TableCell>
+                <TableCell label="Produto">{p.name}</TableCell><TableCell label="Quantidade" className="text-right">{p.qty}</TableCell>
+                <TableCell label="Receita" className="text-right">{brl(p.revenue)}</TableCell>
+                <TableCell label="Custo" className="text-right">{brl(p.cost)}</TableCell>
+                <TableCell label="Lucro bruto" className="text-right">{brl(p.profit)}</TableCell>
+                <TableCell label="Margem" className="text-right">{p.margin_pct}%</TableCell>
               </TableRow>)}
-            </TableBody></Table></div>
+            </TableBody></Table>
             {!productProfit.data.products.length && <p className="text-sm text-zinc-400">Nenhuma venda paga no período.</p>}
             <p className="mt-3 text-xs text-zinc-400">{productProfit.data.note}</p>
           </Panel>

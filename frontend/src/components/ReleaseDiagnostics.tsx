@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { lastSync, useOffline } from "@/lib/offline";
+import { desktop } from "@/lib/desktop";
 import { fmtDateTime } from "@/lib/format";
 
 async function readPublishedBuild() {
@@ -17,6 +18,14 @@ async function readPublishedBuild() {
 
 export default function ReleaseDiagnostics() {
   const connection = useOffline();
+  const bridge = desktop();
+  const terminal = useQuery({
+    queryKey: ["operator-terminal"],
+    queryFn: () => apiGet<{ authorized: boolean }>("/auth/operator-terminal"),
+    retry: false,
+  });
+  const address = window.location;
+  const port = address.port || (address.protocol === "https:" ? "443" : address.protocol === "http:" ? "80" : "Local");
   const manifest = useQuery({ queryKey: ["diagnostic-manifest"], queryFn: readPublishedBuild, retry: false });
   const api = useQuery({ queryKey: ["diagnostic-api"], queryFn: () => apiGet<{ message: string }>("/"), retry: false });
   const backup = useQuery({
@@ -32,6 +41,11 @@ export default function ReleaseDiagnostics() {
   const sync = lastSync();
   const values = {
     "Ambiente": window.location.hostname === "homologacao.apollo-pdv.com" ? "Homologação" : "Servidor configurado",
+    "Origem da aplicação": address.origin === "null" ? "Arquivo local" : address.origin,
+    "Porta": port,
+    "Cliente": bridge ? `Apollo Desktop ${bridge.version}` : "Navegador",
+    "Identificação do terminal": bridge?.deviceId || "Navegador local",
+    "Lista de operadores neste terminal": terminal.isPending ? "Verificando" : terminal.isError ? "Indisponível" : terminal.data?.authorized ? "Autorizada" : "Não autorizada",
     "Versão publicada": manifest.data?.version ?? "Indisponível",
     "SHA publicado": manifest.data?.commit ?? "Indisponível",
     "API": api.isPending ? "Verificando" : api.data?.message === "Apollo PDV API" ? "Disponível" : "Indisponível",
@@ -58,7 +72,10 @@ export default function ReleaseDiagnostics() {
     <section className="mb-4 rounded-xl border border-border bg-panel p-4" aria-labelledby="apollo-release-diagnostics">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="apollo-release-diagnostics" className="font-semibold">Diagnóstico técnico</h2>
-        <Button size="sm" variant="outline" onClick={download}>Exportar relatório</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => void Promise.all([manifest.refetch(), terminal.refetch(), api.refetch(), backup.refetch(), agents.refetch()])}>Verificar novamente</Button>
+          <Button size="sm" variant="outline" onClick={download}>Exportar relatório</Button>
+        </div>
       </div>
       <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3 text-sm">
         {Object.entries(values).map(([key, value]) => (

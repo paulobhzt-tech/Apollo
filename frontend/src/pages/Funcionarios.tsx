@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
 import { errMsg, ROLE_LABEL } from "@/lib/format";
 import { queryClient } from "@/lib/queryClient";
@@ -61,6 +62,7 @@ type StaffPerformance = {
 function ProductivityPanel() {
   const [start, setStart] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString("en-CA"));
   const [end, setEnd] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [orderBy, setOrderBy] = useState<"orders" | "sales" | "average_ticket">("sales");
   const q = useQuery({ queryKey: ["employee-performance", start, end], queryFn: () => apiGet<StaffPerformance>(`/reports/employee-performance?start=${start}&end=${end}`), enabled: !!start && !!end && start <= end });
   return <section className="mb-5 space-y-3 rounded-2xl border border-white/10 bg-panel p-4" data-testid="employee-productivity">
     <h2 className="text-lg font-semibold">Produtividade e comissões estimadas</h2>
@@ -71,9 +73,27 @@ function ProductivityPanel() {
     {q.isError && <p role="alert" className="text-red-400">{errMsg(q.error)}</p>}
     {q.data && <>
       <p className="text-sm">Vendas atribuídas: <strong>{q.data.total_sales.toLocaleString("pt-BR", {style:"currency",currency:"BRL"})}</strong> · Comissões estimadas: <strong>{q.data.total_estimated_commission.toLocaleString("pt-BR", {style:"currency",currency:"BRL"})}</strong></p>
-      <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-zinc-400"><th className="p-2">Garçom</th><th className="p-2">Pedidos</th><th className="p-2">Vendas</th><th className="p-2">Ticket médio</th><th className="p-2">Comissão estimada</th></tr></thead><tbody>
-        {q.data.employees.map(row => <tr key={row.employee_id} className="border-t border-white/10"><td className="p-2">{row.name}</td><td className="p-2">{row.orders}</td><td className="p-2">{row.sales.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</td><td className="p-2">{row.average_ticket.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</td><td className="p-2">{row.estimated_commission.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})} ({row.commission_pct}%)</td></tr>)}
-      </tbody></table></div>
+      <label className="flex flex-wrap items-center gap-2 text-sm">Ordenar desempenho
+        <select aria-label="Ordenar desempenho" value={orderBy} onChange={(event) => setOrderBy(event.target.value as typeof orderBy)}
+          className="rounded border border-border bg-elevated p-2">
+          <option value="sales">Vendas</option><option value="orders">Quantidade de pedidos</option><option value="average_ticket">Ticket médio</option>
+        </select>
+      </label>
+      <Table stacked aria-label="Desempenho por colaborador">
+        <TableHeader><TableRow>{["Garçom", "Pedidos", "Vendas", "Ticket médio", "Comissão estimada"].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>
+          {[...q.data.employees].sort((a, b) => b[orderBy] - a[orderBy] || a.name.localeCompare(b.name, "pt-BR")).map(row => (
+            <TableRow key={row.employee_id}>
+              <TableCell label="Garçom">{row.name}</TableCell>
+              <TableCell label="Pedidos">{row.orders}</TableCell>
+              <TableCell label="Vendas">{row.sales.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</TableCell>
+              <TableCell label="Ticket médio">{row.average_ticket.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</TableCell>
+              <TableCell label="Comissão estimada">{row.estimated_commission.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})} ({row.commission_pct}%)</TableCell>
+            </TableRow>
+          ))}
+          {!q.data.employees.length && <TableRow><TableCell colSpan={5}>Nenhum atendimento atribuído no período.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
       <p className="text-xs text-zinc-400">{q.data.note}</p>
     </>}
   </section>;
