@@ -12,7 +12,7 @@ on:
           - test
           - production
   push:
-    branches: ["fix/windows-production-server", "feat/apollo-3.0.1-caixa-offline-auditoria", "feat/p64-4-finalizacao-liberacao-operacional", "feat/p64-6-finalizacao-interface-homologacao-operacional","feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio", "feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-18-consolidacao-operacional-interface-impressao-smart-sync"]
+    branches: ["fix/windows-production-server", "feat/apollo-3.0.1-caixa-offline-auditoria", "feat/p64-4-finalizacao-liberacao-operacional", "feat/p64-6-finalizacao-interface-homologacao-operacional","feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio", "feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-18-consolidacao-operacional-interface-impressao-smart-sync", "feat/p64-19-homologacao-operacional-definitiva"]
     tags: ["v*"]
 
 jobs:
@@ -40,11 +40,11 @@ jobs:
         run: |
           $channel = if ($env:EVENT_NAME -eq "workflow_dispatch") { $env:REQUESTED_CHANNEL } else { "production" }
           if ($env:BUILD_REF -in @("feat/apollo-3.0.1-caixa-offline-auditoria", "feat/p64-4-finalizacao-liberacao-operacional", "feat/p64-6-finalizacao-interface-homologacao-operacional", "feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio")) { $channel = "test" }
-          if ($env:BUILD_REF -in @("feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-18-consolidacao-operacional-interface-impressao-smart-sync")) {
+          if ($env:BUILD_REF -in @("feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-18-consolidacao-operacional-interface-impressao-smart-sync", "feat/p64-19-homologacao-operacional-definitiva")) {
             $channel = "test"
           }
           if ($channel -eq "test") {
-            $target = if ($env:BUILD_REF -in @("feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-18-consolidacao-operacional-interface-impressao-smart-sync")) {
+            $target = if ($env:BUILD_REF -in @("feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-18-consolidacao-operacional-interface-impressao-smart-sync", "feat/p64-19-homologacao-operacional-definitiva")) {
               "https://127.0.0.1:8443"
             } else {
               "https://homologacao.apollo-pdv.com"

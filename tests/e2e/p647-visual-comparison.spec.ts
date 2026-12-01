@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
 const side = process.env.APOLLO_P647_SIDE;
-const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415"].includes(side ?? "");
-test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
+const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6419"].includes(side ?? "");
+test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6419"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
 
 test("captures the same populated screens in each version", async ({ page }, info) => {
   test.setTimeout(120_000);
@@ -96,7 +96,19 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await page.getByRole("button", { name: "Dividir por cliente ou itens" }).click();
   }
   const split = page.getByRole("dialog", { name: "Divisão da conta por itens" });
-  await split.getByRole("spinbutton").first().fill("1");
+  const quantity = split.getByRole("spinbutton").first();
+  if (side === "p6419") {
+    await quantity.fill("1");
+    await quantity.clear();
+    await expect(quantity).toHaveValue("");
+    await expect(split.getByRole("button", { name: "Calcular divisão" })).toBeDisabled();
+
+    await quantity.fill(String(Number(await quantity.getAttribute("max")) + 1));
+    await split.getByRole("button", { name: "Calcular divisão" }).click();
+    await expect(split.getByRole("button", { name: "Receber itens selecionados" })).toHaveCount(0);
+    expect(await quantity.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow)).toBe(true);
+  }
+  await quantity.fill("1");
   await split.getByRole("button", { name: "Calcular divisão" }).click();
   await expect(split.getByRole("button", { name: "Receber itens selecionados" })).toBeVisible();
   await capture("divisao");

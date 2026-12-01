@@ -196,13 +196,30 @@ function History({ events }: { events: Event[] }) {
 }
 
 function PolicyForm({ policy, busy, save }: {policy: Policy; busy: boolean; save: (policy: Policy) => void}) {
-  const [value, setValue] = useState(policy);
-  const fields = {interval_seconds: "Contato (s)", unstable_seconds: "Instável (s)", disconnected_seconds: "Offline (s)", backlog_threshold: "Alerta de pendências"} as const;
-  return <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save(value); }}>
-    <label className="basis-full text-sm"><input type="checkbox" checked={value.enforced} onChange={event => setValue({ ...value, enforced: event.target.checked })} /> Exigir dispositivo autorizado nas operações</label>
-    {(Object.keys(fields) as (keyof typeof fields)[]).map(field => <label key={field} className="max-w-32 text-xs">{fields[field]}
-      <Input type="number" required min={1} value={value[field]} onChange={event => setValue({ ...value, [field]: Number(event.target.value) })} />
-    </label>)}
+  const fields = {
+    interval_seconds: { label: "Contato (s)", min: 20, max: 120 },
+    unstable_seconds: { label: "Instável (s)", min: 45, max: 600 },
+    disconnected_seconds: { label: "Offline (s)", min: 90, max: 900 },
+    backlog_threshold: { label: "Alerta de pendências", min: 1, max: 10000 },
+  } as const;
+  return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    save({
+      enforced: values.has("enforced"),
+      interval_seconds: Number(values.get("interval_seconds")),
+      unstable_seconds: Number(values.get("unstable_seconds")),
+      disconnected_seconds: Number(values.get("disconnected_seconds")),
+      backlog_threshold: Number(values.get("backlog_threshold")),
+    });
+  }}>
+    <label className="basis-full text-sm"><input name="enforced" type="checkbox" defaultChecked={policy.enforced} /> Exigir dispositivo autorizado nas operações</label>
+    {(Object.keys(fields) as (keyof typeof fields)[]).map(field => {
+      const { label, min, max } = fields[field];
+      return <label key={field} className="max-w-32 text-xs">{label}
+        <Input name={field} type="number" required min={min} max={max} step={1} defaultValue={policy[field]} />
+      </label>;
+    })}
     <Button size="sm" type="submit" disabled={busy}>Salvar política</Button>
   </form>;
 }

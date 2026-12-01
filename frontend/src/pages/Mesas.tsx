@@ -1226,12 +1226,12 @@ interface PartialBillPreview {
 function PartialBillDialog({ table, items, open, onClose }: { table: Table; items: Order["items"]; open: boolean; onClose: () => void }) {
   const { offline } = useOffline();
   const tableId = table.id;
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [selectedCustomer, setSelectedCustomer] = useState("");
   const customers = table.customers ?? [];
   const selectCustomer = (name: string) => {
     setSelectedCustomer(name);
-    setQuantities(name ? Object.fromEntries(items.filter(i => !i.cancelled && i.customer_name === name).map(i => [i.id, i.qty])) : {});
+    setQuantities(name ? Object.fromEntries(items.filter(i => !i.cancelled && i.customer_name === name).map(i => [i.id, String(i.qty)])) : {});
     setPreview(null);
   };
   const [preview, setPreview] = useState<PartialBillPreview | null>(null);
@@ -1252,12 +1252,18 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
   const importRequest = () => {
     const q = request.data?.request?.quantities;
     if (!q) return;
-    const valid = Object.fromEntries(items.filter(i => !i.cancelled && q[i.id] > 0).map(i => [i.id, Math.min(i.qty, q[i.id])]));
+    const valid = Object.fromEntries(items.filter(i => !i.cancelled && q[i.id] > 0).map(i => [i.id, String(Math.min(i.qty, q[i.id]))]));
     if (!Object.keys(valid).length) { toast.error("Itens não estão mais disponíveis"); return; }
     setSelectedCustomer(""); setQuantities(valid); setPreview(null);
     toast.info("Itens carregados. Confira e calcule antes de receber.");
   };
   const available = items.filter((i) => !i.cancelled);
+  const eligible = (item: Order["items"][number]) =>
+    !selectedCustomer || !item.customer_name || item.customer_name === selectedCustomer;
+  const selection = Object.fromEntries(available
+    .filter(item => eligible(item) && Number(quantities[item.id]) > 0)
+    .map(item => [item.id, Number(quantities[item.id])]));
+
   const calculation = useMutation({
     mutationFn: (selection: Record<string, number>) => apiPost<PartialBillPreview>(
       `/tables/${tableId}/partial-bill/preview`, { quantities: selection }),
@@ -1312,7 +1318,8 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="@container flex max-h-[94dvh] flex-col gap-0 overflow-hidden border-border bg-elevated p-0 sm:max-w-4xl">
         <DialogHeader className="shrink-0 border-b border-border p-3 pr-12"><DialogTitle>Divisão da conta por itens</DialogTitle></DialogHeader>
-        <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] @min-[41rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @min-[41rem]:grid-rows-[minmax(0,1fr)]">
+        <form onSubmit={(event) => { event.preventDefault(); if (!calculation.isPending && !payOpen && Object.keys(selection).length) calculation.mutate(selection); }}
+          className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] @min-[41rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @min-[41rem]:grid-rows-[minmax(0,1fr)]">
         <section className="min-h-0 min-w-0 space-y-3 overflow-y-auto p-3" aria-label="Itens e clientes da divisão">
         <p className="text-sm text-zinc-400">Selecione um cliente para carregar automaticamente os itens dele. Confira os itens compartilhados antes de receber.</p>
         <div className="space-y-1">
@@ -1328,32 +1335,31 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
           <p className="mt-1 text-sm">Valor informado pelo cliente: {brl(request.data.request.subtotal)}</p>
           <p className="mt-1 text-xs text-zinc-400">Confira os itens e preços atuais antes de receber.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" className="h-auto min-h-8 whitespace-normal" disabled={calculation.isPending || payOpen} onClick={importRequest}>Carregar itens solicitados</Button>
-            <Button size="sm" variant="outline" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>Descartar</Button>
+            <Button type="button" size="sm" className="h-auto min-h-8 whitespace-normal" disabled={calculation.isPending || payOpen} onClick={importRequest}>Carregar itens solicitados</Button>
+            <Button type="button" size="sm" variant="outline" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>Descartar</Button>
           </div>
         </div>}
         <div className="space-y-2">
           {available.map((item) => (
             <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg bg-panel p-3">
               <span className="min-w-0 text-sm wrap-anywhere">{item.name} · {brl(item.unit_price)} (até {item.qty})<span className="block text-xs text-zinc-400">{item.customer_name || "Mesa inteira"}</span></span>
-              <Input aria-label={`Quantidade de ${item.name}`} className="w-20 shrink-0" type="number" min={0} max={item.qty} step={item.sale_unit === "kg" || item.sale_unit === "L" ? "0.0001" : "1"} disabled={calculation.isPending || payOpen || (!!selectedCustomer && !!item.customer_name && item.customer_name !== selectedCustomer)} value={quantities[item.id] ?? 0}
-                onChange={(e) => { setQuantities((old) => ({ ...old, [item.id]: Math.max(0, Math.min(item.qty, Number(e.target.value) || 0)) })); setPreview(null); }} />
+              <Input aria-label={`Quantidade de ${item.name}`} className="w-20 shrink-0" type="number" min={0} max={item.qty} step={item.sale_unit === "kg" || item.sale_unit === "L" ? "0.0001" : "1"} disabled={calculation.isPending || payOpen || (!eligible(item))} value={quantities[item.id] ?? ""} placeholder="0"
+                onChange={(e) => { setQuantities((old) => ({ ...old, [item.id]: e.target.value })); setPreview(null); }} />
             </div>
           ))}
         </div>
         </section>
         <section className="min-w-0 space-y-2 border-t border-border p-3 @min-[41rem]:min-h-0 @min-[41rem]:overflow-y-auto @min-[41rem]:border-t-0 @min-[41rem]:border-l" aria-label="Resumo da divisão">
         <h3 className="text-sm font-semibold">Resumo da divisão</h3>
-        <Button disabled={calculation.isPending || !Object.values(quantities).some((v) => v > 0)}
-          onClick={() => calculation.mutate(Object.fromEntries(Object.entries(quantities).filter(([, qty]) => qty > 0)))}>Calcular divisão</Button>
+        <Button type="submit" disabled={calculation.isPending || payOpen || !Object.keys(selection).length}>Calcular divisão</Button>
         {preview && <div className="rounded-xl border border-white/10 p-3 text-sm">
           <p>Selecionado: <strong>{brl(preview.subtotal)}</strong></p>
           <p>Restante na mesa: <strong>{brl(preview.remaining_subtotal)}</strong></p>
           <p className="mt-2 text-amber-300">Pagamento parcial com comprovante não fiscal.</p>
-          <Button className="mt-3 h-auto min-h-9 w-full whitespace-normal" onClick={() => setPayOpen(true)}>Receber itens selecionados</Button>
+          <Button type="button" className="mt-3 h-auto min-h-9 w-full whitespace-normal" onClick={() => setPayOpen(true)}>Receber itens selecionados</Button>
         </div>}
         </section>
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
     <PaymentDialog open={payOpen} onOpenChange={setPayOpen} subtotal={preview?.subtotal ?? 0} items={preview?.items} defaultService={10} partialMode title="Recebimento parcial (não fiscal)" pending={payment.isPending} connectionRequired={offline}
