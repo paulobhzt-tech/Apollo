@@ -109,7 +109,8 @@ async def reserve_print(id: str, body: TicketPrintedIn, user: dict = Depends(req
     attempt = PrintAttempt(id=uuid4().hex, station=body.station, actor_id=user["id"],
                            state="processing", started_at=now())
     result = await db.kitchen_tickets.update_one(
-        {"id": id, "printed": {"$ne": body.station}, "print_attempts.station": {"$ne": body.station},
+        {"id": id, "status": {"$ne": "entregue"}, "printed": {"$ne": body.station},
+         "print_attempts.station": {"$ne": body.station},
          "items": {"$elemMatch": {"station": body.station, "print_ticket": {"$ne": False}}}},
         {"$push": {"print_attempts": attempt.model_dump()}},
     )
@@ -174,6 +175,12 @@ async def authorize_reprint(id: str, body: TicketPrintedIn, user: dict = Depends
     ticket = await db.kitchen_tickets.find_one({"id": id}, {"_id": 0})
     if not ticket:
         raise HTTPException(404, "Ticket não encontrado")
+    # Older tickets recorded cancellation as delivery without a timestamp.
+    if ticket.get("cancelled_at") or (
+        ticket.get("status") == "entregue" and ticket.get("order_id")
+        and await db.orders.find_one({"id": ticket["order_id"], "status": "cancelado"}, {"_id": 1})
+    ):
+        raise HTTPException(409, "Pedido cancelado ou estornado. Reimpressão indisponível.")
     if not any(item.get("station") == body.station and item.get("print_ticket") is not False
                for item in ticket.get("items", [])):
         raise HTTPException(422, "Setor sem itens imprimíveis")

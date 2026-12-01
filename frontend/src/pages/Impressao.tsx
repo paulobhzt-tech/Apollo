@@ -182,6 +182,7 @@ export default function Impressao() {
                 return (
                   <div key={t.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/5 px-3 py-2" data-testid={`print-recent-${t.order_number}`}>
                     <span className="min-w-40 flex-1 text-sm text-white">{t.label} <span className="font-mono text-xs text-zinc-500">#{t.order_number} · {fmtTime(t.created_at)}</span></span>
+                    {t.cancelled_at && <Badge variant="outline">Cancelado ou estornado</Badge>}
                     {stations.map((s) => {
                       const attempt = t.print_attempts?.find((entry) => entry.station === s);
                       const needsReview = needsPrintReview(attempt);
@@ -195,7 +196,7 @@ export default function Impressao() {
                               <Button size="xs" variant="outline" onClick={() => void reviewAttempt(t, attempt, false)}>Liberar tentativa</Button>
                             </>
                           )}
-                          {(!attempt || t.printed.includes(s)) && (
+                          {!t.cancelled_at && (t.printed.includes(s) || (!attempt && t.status !== "entregue")) && (
                             <Button size="xs" variant={t.printed.includes(s) ? "outline" : "default"}
                               onClick={() => void printOne(t, s).catch((error: unknown) => toast.error(errMsg(error)))
                                 .finally(() => queryClient.invalidateQueries({ queryKey: ["print-recent"] }))}

@@ -222,7 +222,7 @@ async def apply_cancel_order(id: str, body: CancelIn, user: dict, auth: str, *, 
         await db.invoices.update_one({"id": o["invoice_id"]}, {"$set": {"status": "cancelada"}}, **options)
     if o.get("table_id") and o["status"] == "aberto":
         await free_table(o["table_id"], expected_order_id=o["id"], **options)
-    await db.kitchen_tickets.update_many({"order_id": id}, {"$set": {"status": "entregue"}}, **options)
+    await db.kitchen_tickets.update_many({"order_id": id}, {"$set": {"status": "entregue", "cancelled_at": now()}}, **options)
     return await db.orders.find_one({"id": id}, {"_id": 0}, **options)
 
 

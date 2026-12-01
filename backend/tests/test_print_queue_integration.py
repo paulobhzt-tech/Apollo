@@ -132,3 +132,32 @@ async def test_waiter_print_status_uses_the_active_order_and_printable_sectors()
     finally:
         await db.kitchen_tickets.delete_one({"id": ticket_id})
         await db.tables.delete_one({"id": table_id})
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_cancelled_ticket_cannot_be_printed_from_a_stale_list():
+    from fastapi import HTTPException
+
+    from models.schemas import TicketPrintedIn
+    from routers.production import authorize_reprint, reserve_print
+
+    if not db.name.startswith("apollo_restore_test_"):
+        pytest.skip("Requer um MongoDB descartável")
+    order_id, ticket_id, station = (uuid4().hex for _ in range(3))
+    await db.orders.insert_one({"id": order_id, "status": "cancelado"})
+    await db.kitchen_tickets.insert_one({
+        "id": ticket_id, "order_id": order_id, "status": "entregue",
+        "created_at": now(), "items": [{"station": station}],
+    })
+    try:
+        body = TicketPrintedIn(station=station)
+        assert await print_queue(station, {}) == []
+        with pytest.raises(HTTPException) as claim:
+            await reserve_print(ticket_id, body, {"id": "operator"})
+        assert claim.value.status_code == 409
+        with pytest.raises(HTTPException) as reprint:
+            await authorize_reprint(ticket_id, body, {"id": "admin"})
+        assert reprint.value.status_code == 409
+    finally:
+        await db.kitchen_tickets.delete_one({"id": ticket_id})
+        await db.orders.delete_one({"id": order_id})

@@ -487,6 +487,7 @@ class KitchenTicket(BaseModel):
     source: Source
     items: list[KitchenItem]
     status: Literal["novo", "preparo", "pronto", "entregue"] = "novo"
+    cancelled_at: datetime | None = None
     printed: list[str] = []  # terminal dispatch or operator confirmation, including legacy tickets
     print_attempts: list[PrintAttempt] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=_now)

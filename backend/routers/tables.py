@@ -219,7 +219,7 @@ async def release_table(id: str, user: dict = Depends(require(*STAFF)),
                               "cancelled_by": user["name"], "cancelled_at": now()}}, **options)
                 if not result.modified_count:
                     raise HTTPException(409, "Comanda alterada durante a liberação.")
-                await db.kitchen_tickets.update_many({"order_id": t["order_id"]}, {"$set": {"status": "entregue"}}, **options)
+                await db.kitchen_tickets.update_many({"order_id": t["order_id"]}, {"$set": {"status": "entregue", "cancelled_at": now()}}, **options)
         await free_table(id, expected_order_id=t.get("order_id"), **options)
         return await get_table(id, **options)
 

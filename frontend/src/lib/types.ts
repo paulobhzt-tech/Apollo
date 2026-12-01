@@ -203,6 +203,7 @@ export interface KitchenTicket {
   source: Source;
   items: KitchenItem[];
   status: "novo" | "preparo" | "pronto" | "entregue";
+  cancelled_at?: string | null;
   printed: string[];
   print_attempts?: PrintAttempt[];
   created_at: string;
