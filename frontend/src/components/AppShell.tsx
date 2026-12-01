@@ -430,7 +430,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
                 {groups.map(({ label }) => <option key={label}>{label}</option>)}
               </select>
             </label>
-            <div className="hidden items-stretch gap-1 @min-[46rem]:flex">
+            <div className="hidden min-w-0 flex-wrap items-stretch gap-1 @min-[46rem]:flex">
               {groups.map(({ label, icon: GroupIcon }) => (
                 <button key={label} type="button" onClick={() => setActiveRibbon(label)} aria-pressed={visibleGroup === label}
                   className="flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 text-xs font-semibold text-muted-foreground uppercase hover:bg-muted aria-pressed:border-[var(--apollo-menu-accent,var(--primary))] aria-pressed:bg-muted aria-pressed:text-foreground @min-[65rem]:px-3">
@@ -439,7 +439,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               ))}
             </div>
           </nav>}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 px-2">
+          <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-1 px-2 @min-[75rem]:basis-80">
             <div id="apollo-ribbon-shortcuts" className="min-w-0 flex-1" hidden={!shortcutsVisible}>
               <RibbonShortcuts items={shortcuts} available={availableShortcuts} settings={menu} principal={visibleGroup === "Principal"} />
             </div>

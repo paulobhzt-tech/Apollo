@@ -180,9 +180,11 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   }
   for (const [width, height] of [[1366, 768], [1920, 1080], [2560, 1440]]) {
     await page.setViewportSize({ width, height });
-    const catalog = await workspace.getByRole("region", { name: "Catálogo de produtos" }).boundingBox();
-    const order = await workspace.getByRole("region", { name: "Itens do pedido" }).boundingBox();
-    expect(catalog && order && order.x >= catalog.x + catalog.width - 1 && Math.abs(order.y - catalog.y) < 1).toBeTruthy();
+    await expect.poll(() => workspace.evaluate((element) => {
+      const catalog = element.querySelector(".apollo-station-catalog")?.getBoundingClientRect();
+      const order = element.querySelector(".apollo-station-order")?.getBoundingClientRect();
+      return Boolean(catalog && order && order.left >= catalog.right - 1 && Math.abs(order.top - catalog.top) < 1);
+    })).toBe(true);
     await expect(workspace.getByTestId("close-table-button")).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
   }
