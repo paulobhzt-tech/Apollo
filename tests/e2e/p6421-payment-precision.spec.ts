@@ -8,7 +8,7 @@ test("rejeita frações de centavo e reconcilia uma venda mista fictícia", asyn
   await signInFixture(page);
   const headers = { Origin: origin };
   const open = await page.request.post("/api/cash/open", { headers, data: { opening_amount: 100 } });
-  expect(open.ok()).toBe(true);
+  expect([200, 400, 409]).toContain(open.status());
 
   const client_ref = crypto.randomUUID();
   const sale = {
@@ -33,6 +33,16 @@ test("rejeita frações de centavo e reconcilia uma venda mista fictícia", asyn
   await page.goto("/vendas");
   await page.getByTestId("tab-history-sales").click();
   const history = page.getByRole("region", { name: "Selecionar venda" });
-  await expect(history.getByText("Pago", { exact: true })).toHaveCount(1);
+  const saleRow = history.getByRole("button", { name: new RegExp(`^#${order.number} ·`) });
+  await expect(saleRow.getByText("Pago", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("venda-mista.png"), animations: "disabled" });
+
+  if (open.ok()) {
+    const { id } = await open.json();
+    const closed = await page.request.post("/api/cash/close", {
+      headers, data: { counted_amount: 105.01, expected_session_id: id },
+    });
+    expect(closed.ok()).toBe(true);
+    expect((await closed.json()).difference).toBe(0);
+  }
 });

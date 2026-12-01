@@ -1,7 +1,7 @@
 name: P63 - Auditoria visual
 on:
   push:
-    branches: [feat/p63-interface-completa-consumer, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-9-reconstrucao-integral-interface-consumer, feat/p64-10-finalizacao-visual-operacional, feat/p64-11-finalizacao-homologacao-operacional, feat/p64-12-interface-interativa-mesas-cardapio, feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-17-consolidacao-operacional-definitiva, feat/p64-19-homologacao-operacional-definitiva, feat/p64-20-interface-consumer-finalizacao-operacional]
+    branches: [feat/p63-interface-completa-consumer, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-9-reconstrucao-integral-interface-consumer, feat/p64-10-finalizacao-visual-operacional, feat/p64-11-finalizacao-homologacao-operacional, feat/p64-12-interface-interativa-mesas-cardapio, feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-17-consolidacao-operacional-definitiva, feat/p64-19-homologacao-operacional-definitiva, feat/p64-20-interface-consumer-finalizacao-operacional, feat/p64-21-consolidacao-definitiva-operacional]
   workflow_dispatch:
 
 permissions:
@@ -106,6 +106,9 @@ jobs:
           fi
           if [[ "$P47_BROWSER" == chromium && ( ( "$GITHUB_REF_NAME" == feat/p64-10-finalizacao-visual-operacional || "$GITHUB_REF_NAME" == feat/p64-11-finalizacao-homologacao-operacional || ( "$GITHUB_REF_NAME" == feat/p64-12-interface-interativa-mesas-cardapio || ( "$GITHUB_REF_NAME" == feat/p64-13-smart-sync-homologacao-integral || "$GITHUB_REF_NAME" == feat/p64-12-smart-sync-consolidacao || "$GITHUB_REF_NAME" == feat/p64-14-consolidacao-operacional-definitiva || "$GITHUB_REF_NAME" == feat/p64-15-finalizacao-homologacao-operacional || "$GITHUB_REF_NAME" == feat/p64-16-consolidacao-homologacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-17-consolidacao-operacional-definitiva ) ) ) || "$GITHUB_REF_NAME" == feat/p64-9-reconstrucao-integral-interface-consumer || "$GITHUB_REF_NAME" == feat/p64-3-interface-impressao-final || "$GITHUB_REF_NAME" == feat/p64-4-liberacao-final-apollo || "$GITHUB_REF_NAME" == feat/p64-4-finalizacao-liberacao-operacional || "$GITHUB_REF_NAME" == feat/p64-5-interface-consumer-operacional || "$GITHUB_REF_NAME" == feat/p64-6-finalizacao-interface-homologacao-operacional || "$GITHUB_REF_NAME" == feat/p64-7-reconstrucao-completa-interface-consumer || "$GITHUB_REF_NAME" == feat/p64-8-correcao-final-homologacao ) ]]; then
             specs+=(p64-print-agent.spec.ts)
+          fi
+          if [[ "$GITHUB_REF_NAME" == feat/p64-21-consolidacao-definitiva-operacional ]]; then
+            specs=(p6421-payment-precision.spec.ts "${specs[@]}")
           fi
           npx playwright test --config=p47.config.ts "${specs[@]}" --trace retain-on-failure
       - name: Testar interrupção HTTPS com banco próprio

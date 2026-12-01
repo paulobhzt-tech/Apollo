@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 import ssl
 import time
 from collections import Counter
@@ -15,8 +16,8 @@ from pymongo import MongoClient
 
 database = os.environ["DB_NAME"]
 uri = os.environ["MONGO_URL"]
-assert database in {"apollo_p40_browser_load_p6414_p6417_preflight", "apollo_p40_browser_load_p6414_p6417_endurance"}
-assert uri == "mongodb://127.0.0.1:18658/?replicaSet=p6417&directConnection=true"
+assert re.fullmatch(r"apollo_p40_browser_load_p6414_p6417_(preflight|endurance)(_[a-z0-9_]{1,24})?", database)
+assert re.fullmatch(r"mongodb://127\.0\.0\.1:18658/\?replicaSet=[a-zA-Z0-9_]+&directConnection=true", uri)
 db = MongoClient(uri)[database]
 base = "https://127.0.0.1:18657"
 tls = ssl.create_default_context(cafile=os.environ["APOLLO_TEST_CA_PATH"])
