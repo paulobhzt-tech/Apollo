@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "application": "Apollo PDV 3.0.1",
-  "commit": "6290ffd12a49b62e833a16bc91e07e0415539744",
+  "commit": "01c029ed9ea022695ef8f0e22a54866886a4c3c6",
   "version": "3.0.1",
-  "artifact": "090cf74de89df667efed7decaff1052e9a08b496074d078a2d3543227301f5ef",
+  "artifact": "5d51e991ab3ea83bc2f8c491c39179e521dbe94c97812486f6a09f30cafcbbe1",
   "files": {
     "apple-touch-icon.png": "6b2f74545532888838de5fb1304c4ccaa05fea9197761453feb81daf51901627",
     "assets/ibm-plex-mono-cyrillic-400-normal-BSMlKf0J.woff2": "7635422bd10ddbbcb0e0caa1154b928298f5c8319b8c00b30978d4395f4783ce",
