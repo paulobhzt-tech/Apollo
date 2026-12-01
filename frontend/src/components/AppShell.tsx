@@ -383,17 +383,12 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {me.role === "admin" && backupChoice.data && !backupChoice.data.destination && loc.pathname !== "/config" && (
-          <Link to="/config?tab=backup" className="border-b border-amber-600/40 bg-amber-500/15 px-3 py-1 text-center text-xs font-semibold text-foreground" data-testid="backup-setup-required">
-            Configuração obrigatória: escolha backup no Google Drive ou no PC em Configurações → Backup.
-          </Link>
-        )}
-        <header className="relative z-30 lg:sticky lg:top-0 @container border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-border px-3 py-0.5">
+        <header className="relative z-30 @container border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-0.5">
             <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={() => setOpen(true)} aria-label="Abrir todas as funções (Ctrl+K)" title="Buscar funções (Ctrl+K)" data-testid="mobile-menu-button"><Menu className="size-5" /></Button>
             <Brand />
             <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setMenuSearch(""); setOpen(true); }}><Search className="size-4" /> Pesquisar</Button>
+              <Button variant="ghost" size="sm" onClick={() => { setMenuSearch(""); setOpen(true); }} className="hidden @min-[46rem]:inline-flex"><Search className="size-4" /> Pesquisar</Button>
               <OfflineBadge />
               <SyncControl />
               <details className="relative z-10">
@@ -426,7 +421,8 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               </div>
             </div>
           </div>
-          {visibleGroup && <nav aria-label="Seções do sistema" data-testid="top-menu-groups" className="px-2 sm:px-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1 border-t border-border bg-elevated">
+          {visibleGroup && <nav aria-label="Seções do sistema" data-testid="top-menu-groups" className="min-w-0 max-w-full px-2 py-1">
             <label className="flex items-center gap-2 @min-[46rem]:hidden">
               <span className="text-xs text-muted-foreground">Seção</span>
               <select aria-label="Seção do menu" value={visibleGroup} onChange={(event) => setActiveRibbon(groups.find(({ label }) => label === event.target.value)?.label ?? null)}
@@ -443,7 +439,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               ))}
             </div>
           </nav>}
-          <div className="flex min-w-0 items-center gap-1 border-t border-border bg-elevated px-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 px-2">
             <div id="apollo-ribbon-shortcuts" className="min-w-0 flex-1" hidden={!shortcutsVisible}>
               <RibbonShortcuts items={shortcuts} available={availableShortcuts} settings={menu} principal={visibleGroup === "Principal"} />
             </div>
@@ -453,8 +449,15 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               {shortcutsVisible ? "Recolher atalhos" : "Mostrar atalhos"}
             </button>
           </div>
+          </div>
         </header>
         <main className="apollo-workspace min-w-0 flex-1 px-3 py-2">
+        {me.role === "admin" && backupChoice.data && !backupChoice.data.destination && loc.pathname !== "/config" && (
+          <Link to="/config?tab=backup" className="border-b border-amber-600/40 bg-amber-500/15 px-3 py-1 text-center text-xs font-semibold text-foreground" data-testid="backup-setup-required">
+            Configuração obrigatória: escolha backup no Google Drive ou no PC em Configurações → Backup.
+          </Link>
+        )}
+
           {allowed ? children : (
             <div className="mx-auto mt-20 max-w-md text-center" data-testid="no-permission">
               <h2 className="text-2xl font-semibold text-white">Acesso restrito</h2>
@@ -463,10 +466,6 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
             </div>
           )}
         </main>
-        <footer className="flex min-w-0 flex-wrap justify-between gap-x-3 border-t border-border bg-panel px-3 py-1 text-xs text-muted-foreground">
-          <span>{currentItem?.label ?? visibleGroup}</span>
-          <span className="wrap-anywhere">{me.name} · {ROLE_LABEL[me.role]}</span>
-        </footer>
       </div>
       <OperatorDialog open={operatorOpen} onOpenChange={setOperatorOpen} name={me.name} role={me.role} />
       <Toaster richColors />

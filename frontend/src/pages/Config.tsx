@@ -33,11 +33,18 @@ import { Panel } from "./Dashboard";
 const invP = () => void queryClient.invalidateQueries({ queryKey: ["printers"] });
 
 export default function Config() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const tabs = ["impressoras", "empresa", "taxas", "backup", "autoteste", "sync", "interface", "seguranca", "sistema"];
+  const requestedTab = params.get("tab");
+  const selectedTab = requestedTab && tabs.includes(requestedTab) ? requestedTab : "impressoras";
   return (
     <AppShell roles={[]}>
       <PageHeader title="Configurações" subtitle="Impressoras, dados da empresa e PIX, taxas de cartão, backup e auto teste" />
-      <Tabs className="gap-x-5 lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start" defaultValue={params.get("tab") ?? "impressoras"}>
+      <Tabs className="gap-x-5 lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start" value={selectedTab} onValueChange={(tab) => {
+        const next = new URLSearchParams(params);
+        next.set("tab", tab);
+        setParams(next, { replace: true });
+      }}>
         <TabsList className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto lg:w-full lg:flex-col lg:items-stretch lg:gap-1 lg:border lg:border-border lg:bg-panel lg:p-2 [&>[data-slot=tabs-trigger]]:lg:justify-start">
           <TabsTrigger value="impressoras" data-testid="config-tab-printers">Impressoras</TabsTrigger>
           <TabsTrigger value="empresa" data-testid="config-tab-company">Empresa & PIX</TabsTrigger>

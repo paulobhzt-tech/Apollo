@@ -125,6 +125,10 @@ export default function Caixa() {
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <span className="rounded-md bg-emerald-500/15 px-3 py-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">Caixa aberto</span>
             <span className="text-sm text-muted-foreground">Turno {s.id.slice(0, 8)}</span>
+            <nav className="flex flex-wrap gap-2" aria-label="Operações do turno">
+              <Button variant="outline" size="sm" onClick={() => document.getElementById("cash-move-details")?.focus()}>Movimentar</Button>
+              <Button variant="outline" size="sm" onClick={() => document.getElementById("cash-close-details")?.focus()}>Fechamento</Button>
+            </nav>
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
             <Stat label="Aberto por" value={s.opened_by_name.split(" ")[0]} hint={fmtDateTime(s.opened_at)} testid="cash-opened-by" />
@@ -165,7 +169,7 @@ export default function Caixa() {
               </div>}
               <Button size="sm" variant="ghost" className="mt-3" onClick={() => setBlind(!blind)} data-testid="cash-toggle-blind">{blind ? "Revelar valores" : "Ocultar valores"}</Button>
             </Panel>
-            <Panel title="Sangria / Suprimento">
+            <Panel title="Sangria / Suprimento" id="cash-move-details">
               <div className="grid grid-cols-2 gap-2">
                 {(["sangria", "suprimento"] as const).map((t) => (
                   <Button key={t} variant={moveType === t ? "default" : "outline"} onClick={() => setMoveType(t)} aria-pressed={moveType === t} disabled={updating} data-testid={`cash-move-type-${t}`} className="h-11 capitalize">{t === "sangria" ? <ArrowUpFromLine /> : <ArrowDownToLine />}{t}</Button>
@@ -176,7 +180,7 @@ export default function Caixa() {
               <p className="mt-1 text-xs text-zinc-500">Informe um valor positivo e o motivo da movimentação.</p>
               <Button className="mt-3 h-11 w-full" disabled={offline || updating || movementAmount === null || movementAmount <= 0 || moveNote.trim().length < (moveType === "sangria" ? 3 : 1)} onClick={() => move.mutate()} data-testid="cash-move-button">Registrar</Button>
             </Panel>
-            <Panel title="Fechamento" actions={<Button size="xs" variant="outline" onClick={() => setPrinting(s)} data-testid="cash-print-partial"><Printer className="size-3" /> Imprimir parcial</Button>}>
+            <Panel title="Fechamento" id="cash-close-details" actions={<Button size="xs" variant="outline" onClick={() => setPrinting(s)} data-testid="cash-print-partial"><Printer className="size-3" /> Imprimir parcial</Button>}>
               <p className="text-sm text-zinc-400">Conte o dinheiro na gaveta e informe o valor.</p>
               {pendingSales > 0 && <p role="alert" className="text-sm">
                 Há {pendingSales} venda(s) deste caixa aguardando sincronização ou conciliação. Confira o painel SYNC antes de fechar.

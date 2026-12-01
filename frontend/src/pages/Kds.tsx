@@ -35,6 +35,7 @@ export default function Kds() {
   const [history, setHistory] = useState(false);
   const [sound, setSound] = useState(true);
   const [onlyLate, setOnlyLate] = useState(false);
+  const [phase, setPhase] = useState("all");
   const [oldestFirst, setOldestFirst] = useState(true);
   const [, tick] = useState(0);
   const tickets = useQuery({ queryKey: ["kds"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 5000 });
@@ -70,7 +71,7 @@ export default function Kds() {
   const historyTickets = delivered.data?.map((ticket) => ({
     ...ticket, items: ticket.items.filter((item) => station === "all" || item.station === station),
   })).filter((ticket) => ticket.items.length) ?? [];
-  const columns: typeof COLS = history ? [{ key: "entregue", label: "Entregues recentemente" }] : COLS;
+  const columns: typeof COLS = history ? [{ key: "entregue", label: "Entregues recentemente" }] : COLS.filter((column) => phase === "all" || column.key === phase);
 
   return (
     <AppShell roles={["cozinha", "garcom", "caixa"]}>
@@ -90,6 +91,12 @@ export default function Kds() {
       <div className="mb-3 flex flex-wrap gap-2" aria-label="Visualização da produção">
         <Button size="sm" variant={history ? "outline" : "default"} aria-pressed={!history} onClick={() => setHistory(false)}>Em andamento</Button>
         <Button size="sm" variant={history ? "default" : "outline"} aria-pressed={history} onClick={() => setHistory(true)}>Histórico de entregas</Button>
+        {!history && <label className="flex flex-wrap items-center gap-2 text-sm">Etapa
+          <select className="max-w-full rounded border border-border bg-elevated px-2 py-1" value={phase} onChange={(event) => setPhase(event.target.value)}>
+            <option value="all">Todas</option>
+            {COLS.map((column) => <option key={column.key} value={column.key}>{column.label}</option>)}
+          </select>
+        </label>}
       </div>
       {!history && tickets.isError && <p role="alert" className="py-4 text-sm text-destructive">Não foi possível atualizar os pedidos da produção.</p>}
       {history && delivered.isPending && <p role="status" className="py-4 text-sm text-muted-foreground">Carregando entregas…</p>}

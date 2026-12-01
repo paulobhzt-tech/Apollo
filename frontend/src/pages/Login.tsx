@@ -32,6 +32,10 @@ export default function Login() {
   const [confirmRemember, setConfirmRemember] = useState(false);
   const rememberInput = useRef<HTMLInputElement>(null);
   const [showOperators, setShowOperators] = useState(false);
+  const [operatorSearch, setOperatorSearch] = useState("");
+  const usernameInput = useRef<HTMLInputElement>(null);
+  const operatorToggle = useRef<HTMLButtonElement>(null);
+  const operatorFilter = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState("");
   const version = desktop()?.version ?? import.meta.env.VITE_APOLLO_VERSION;
@@ -48,6 +52,12 @@ export default function Login() {
   });
   const operators = terminal.data?.authorized && !profiles.isError ? profiles.data ?? [] : [];
   const namedOperators = operators.filter((operator) => operator.username);
+  const search = operatorSearch.trim().toLocaleLowerCase("pt-BR");
+  const matchingOperators = namedOperators.filter(({ name, username }) =>
+    !search || [name, username].some((value) => value?.toLocaleLowerCase("pt-BR").includes(search)));
+  useEffect(() => {
+    if (showOperators) operatorFilter.current?.focus();
+  }, [showOperators]);
 
   useEffect(() => {
     // The earlier implementation also stored a separate PIN operator ID.
@@ -138,7 +148,7 @@ export default function Login() {
         <button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-white" onClick={() => setOpen(true)}>Abrir login</button>
       </div>}
       <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }} disablePointerDismissal>
-        <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-panel p-0 shadow-xl sm:max-w-md"
+        <DialogContent initialFocus={usernameInput} className="max-h-[92dvh] gap-0 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-panel p-0 shadow-xl sm:max-w-md"
           overlayClassName="bg-black/60" data-testid="pin-panel">
           <header className="flex min-h-14 items-center gap-3 border-b border-border bg-elevated px-4 py-2 pr-12">
             <span className="grid size-8 shrink-0 place-items-center rounded bg-primary text-white"><Flame className="size-4" aria-hidden="true" /></span>
@@ -177,21 +187,34 @@ export default function Login() {
               <div>
                 <label htmlFor="login-username" className="block text-sm">Usuário</label>
                 <div className="mt-1 flex rounded-xl border border-border bg-elevated focus-within:ring-2 focus-within:ring-primary">
-                  <input id="login-username" className="min-w-0 flex-1 rounded bg-transparent px-3 py-2 text-foreground outline-none"
+                  <input id="login-username" ref={usernameInput} className="min-w-0 flex-1 rounded bg-transparent px-3 py-2 text-foreground outline-none"
                     value={username} autoComplete="username" onChange={(event) => { setUsername(event.target.value); setError(""); }} />
                   {namedOperators.length > 0 && <button type="button" className="grid w-11 shrink-0 place-items-center rounded-r-xl hover:bg-muted"
-                    aria-label="Selecionar usuário" aria-expanded={showOperators} aria-controls="login-operator-list"
-                    onClick={() => setShowOperators(!showOperators)}><ChevronDown className="size-4" /></button>}
+                    ref={operatorToggle} aria-label="Selecionar usuário" aria-expanded={showOperators} aria-controls="login-operator-list"
+                    onClick={() => { setOperatorSearch(""); setShowOperators(!showOperators); }}><ChevronDown className="size-4" /></button>}
                 </div>
-                {showOperators && namedOperators.length > 0 && <div id="login-operator-list" className="mt-1 max-h-40 overflow-y-auto rounded-md border border-border bg-elevated">
+                {showOperators && namedOperators.length > 0 && <div id="login-operator-list" className="mt-1 rounded-md border border-border bg-elevated"
+                  onKeyDown={(event) => {
+                    if (event.key !== "Escape") return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setShowOperators(false);
+                    operatorToggle.current?.focus();
+                  }}>
+                  <input ref={operatorFilter} type="search" aria-label="Filtrar operadores" value={operatorSearch}
+                    onChange={(event) => setOperatorSearch(event.target.value)}
+                    className="w-full border-b border-border bg-transparent px-3 py-2 text-sm focus-visible:outline-ring" />
+                  <div className="max-h-40 overflow-y-auto">
                   <div className="sticky top-0 grid grid-cols-2 gap-2 border-b border-border bg-elevated px-3 py-1.5 text-xs font-semibold text-muted-foreground"><span>Login</span><span>Nome</span></div>
-                  {namedOperators.map((operator) => <button key={operator.id} type="button" className="grid w-full grid-cols-2 gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted"
+                  {matchingOperators.map((operator) => <button key={operator.id} type="button" className="grid w-full grid-cols-2 gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted"
                     onClick={() => {
                       setUsername(operator.username ?? "");
                       setPassword("");
                       setShowOperators(false);
                       document.getElementById("login-password")?.focus();
                     }}><span className="wrap-anywhere">{operator.username}</span><span className="wrap-anywhere">{operator.name}</span></button>)}
+                  {!matchingOperators.length && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Nenhum operador encontrado.</p>}
+                  </div>
                 </div>}
               </div>
               <div>

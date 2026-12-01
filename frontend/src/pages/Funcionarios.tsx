@@ -82,6 +82,10 @@ function ProductivityPanel() {
 export default function Funcionarios() {
   const q = useQuery({ queryKey: ["employees"], queryFn: () => apiGet<Employee[]>("/employees") });
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLocaleLowerCase("pt-BR");
+  const employees = (q.data ?? []).filter((employee) =>
+    [employee.name, employee.username ?? "", ROLE_LABEL[employee.role]].some((value) => value.toLocaleLowerCase("pt-BR").includes(term)));
   const del = useMutation({
     mutationFn: (id: string) => apiDelete(`/employees/${id}`),
     onSuccess: () => { toast.success("Acesso do colaborador revogado"); inv(); },
@@ -91,11 +95,13 @@ export default function Funcionarios() {
     <AppShell roles={[]}>
       <PageHeader title="Funcionários" subtitle="Cadastro, perfis de acesso por PIN e comissão de garçons"
         actions={<Button onClick={() => setEditing("new")} data-testid="new-employee-button"><Plus className="size-4" /> Novo funcionário</Button>} />
-      <div className="mb-5"><AccessRecoveryCenter /></div>
-      <TimeClock />
-      <ProductivityPanel />
+      <label className="mb-3 block max-w-md text-sm">
+        Localizar colaborador
+        <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="mt-1" />
+      </label>
+      {q.isSuccess && !employees.length && <p role="status" className="mb-3 text-sm text-muted-foreground">Nenhum colaborador encontrado.</p>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {(q.data ?? []).map((e) => (
+        {employees.map((e) => (
           <article key={e.id} className="rounded-2xl border border-white/5 bg-panel p-4 transition-transform duration-200 hover:-translate-y-0.5" data-testid={`employee-card-${e.id}`}>
             <div className="flex items-start gap-3">
               <span className="grid size-11 place-items-center rounded-full bg-white/5 font-heading font-semibold text-white">{e.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}</span>
@@ -117,6 +123,9 @@ export default function Funcionarios() {
           </article>
         ))}
       </div>
+      <div className="my-3"><AccessRecoveryCenter /></div>
+      <TimeClock />
+      <ProductivityPanel />
       <Dialog open={!!editing} onOpenChange={(v) => !v && setEditing(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto border-white/10 bg-elevated" data-testid="employee-dialog">
           {editing && <EmployeeForm key={editing === "new" ? "n" : editing.id} editing={editing} onClose={() => setEditing(null)} />}

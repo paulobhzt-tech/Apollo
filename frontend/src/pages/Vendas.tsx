@@ -31,8 +31,9 @@ export default function Vendas() {
   const allowed = canCancel(me);
   const q = useQuery({ queryKey: ["orders-history"], queryFn: () => apiGet<Order[]>("/orders?limit=200"), refetchInterval: 15000 });
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<Order["status"] | "todos">("todos");
   const [target, setTarget] = useState<Target | null>(null);
-  const orders = q.isError ? [] : q.data ?? [];
+  const orders = q.isError ? [] : (q.data ?? []).filter((order) => statusFilter === "todos" || order.status === statusFilter);
   const s = search.trim().toLowerCase();
 
   const items = useMemo(() => orders.flatMap((o) => o.items.map((i) => ({ o, i })))
@@ -54,7 +55,13 @@ export default function Vendas() {
           <Input id="history-search" placeholder="Produto ou pedido" value={search} onChange={(e) => setSearch(e.target.value)}
             className="min-w-0 pl-7" data-testid="history-search-input" />
         </div>
-        {search && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setSearch("")}>Limpar busca</Button>}
+        <label htmlFor="history-status" className="mt-2 block text-xs font-semibold">Situação</label>
+        <select id="history-status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+          className="mt-1 w-full rounded border border-border bg-elevated px-2 py-1.5 text-sm">
+          <option value="todos">Todas</option>
+          {Object.entries(STATUS_BADGE).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        {(search || statusFilter !== "todos") && <Button size="sm" variant="ghost" className="mt-1" onClick={() => { setSearch(""); setStatusFilter("todos"); }}>Limpar filtros</Button>}
       </aside>
       <div className="min-w-0">
       {!allowed && (
@@ -75,20 +82,20 @@ export default function Vendas() {
         </TabsList>
         <TabsContent value="itens" className="mt-4">
           <div className="rounded-2xl border border-white/5 bg-panel">
-            <Table>
+            <Table stacked aria-label="Itens do histórico de vendas">
               <TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Produto</TableHead><TableHead className="text-right">Qtd</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Origem</TableHead><TableHead>Pedido</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
                 {items.slice(0, 300).map(({ o, i }) => (
                   <TableRow key={i.id} className={cn(i.cancelled && "opacity-50")} data-testid={`history-item-${i.id}`}>
-                    <TableCell className="text-xs text-zinc-400">{fmtDateTime(o.paid_at ?? o.created_at)}</TableCell>
-                    <TableCell className={cn("text-white", i.cancelled && "line-through")}>
+                    <TableCell label="Data" className="text-xs text-zinc-400">{fmtDateTime(o.paid_at ?? o.created_at)}</TableCell>
+                    <TableCell label="Produto" className={cn("text-white", i.cancelled && "line-through")}>
                       {i.name}{i.cancelled && <span className="block text-xs text-red-700 dark:text-red-300 no-underline">Cancelado: {i.cancel_reason}</span>}
                     </TableCell>
-                    <TableCell className="text-right font-mono">{i.qty}</TableCell>
-                    <TableCell className="text-right font-mono">{brl(i.qty * i.unit_price)}</TableCell>
-                    <TableCell className="text-foreground">{origin(o)}</TableCell>
+                    <TableCell label="Quantidade" className="text-right font-mono">{i.qty}</TableCell>
+                    <TableCell label="Valor" className="text-right font-mono">{brl(i.qty * i.unit_price)}</TableCell>
+                    <TableCell label="Origem" className="text-foreground">{origin(o)}</TableCell>
                     <TableCell><span className="font-mono">#{o.number}</span> <Badge variant="outline" className={STATUS_BADGE[o.status].cls}>{STATUS_BADGE[o.status].label}</Badge></TableCell>
-                    <TableCell className="text-right">
+                    <TableCell label="Pedido" className="text-right">
                       {!i.cancelled && o.status !== "cancelado" && (
                         <Button size="xs" variant="outline" onClick={() => setTarget({ kind: "item", order: o, item: i })} data-testid={`history-cancel-item-${i.id}`}>
                           <X className="size-3" /> Cancelar

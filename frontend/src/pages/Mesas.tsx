@@ -114,7 +114,7 @@ export default function Mesas() {
   });
   const pendingSplits = splitAlerts.data ?? [];
   const [showReady, setShowReady] = useState(true);
-  const readyTickets = useQuery({ queryKey: ["waiter-ready-tickets"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 5000, enabled: !mobileMode || showReady });
+  const readyTickets = useQuery({ queryKey: ["waiter-ready-tickets"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 5000 });
   const [selId, setSelId] = useState<string | null>(null);
   const [drafts, setDrafts] = useOperatorDraft<Record<string, Pending[]>>(`apollo-table-drafts:${me?.id}`, {});
   useEffect(() => {
@@ -126,7 +126,7 @@ export default function Mesas() {
   const [desktopSearch, setDesktopSearch] = useState("");
   const [desktopStatus, setDesktopStatus] = useState<"todas" | "prontas" | Table["status"]>("todas");
   const [desktopSort, setDesktopSort] = useState<"numero" | "tempo" | "valor">("numero");
-  const [mobileFilter, setMobileFilter] = useState<"todas" | "minhas" | "ocupadas" | "livres">(queueView ? "ocupadas" : "todas");
+  const [mobileFilter, setMobileFilter] = useState<"todas" | "minhas" | "ocupadas" | "livres" | "prontas">(queueView ? "ocupadas" : "todas");
   useEffect(() => { setMobileFilter(queueView ? "ocupadas" : "todas"); }, [queueView]);
   const [kind, setKind] = useState<Kind>("mesa");
   const [mobileSection, setMobileSection] = useState<"mesa" | "comanda" | "fechar">("mesa");
@@ -153,6 +153,7 @@ export default function Mesas() {
     if (mobileFilter === "minhas" && t.waiter_id !== me?.id) return false;
     if (mobileFilter === "ocupadas" && t.status !== "ocupada" && t.status !== "conta") return false;
     if (mobileFilter === "livres" && t.status !== "livre") return false;
+    if (mobileFilter === "prontas" && !readyTableIds.has(t.id)) return false;
     return true;
   });
   const sortedList = [...list].sort((a, b) => desktopSort === "valor" ? (b.total ?? 0) - (a.total ?? 0) || a.number - b.number : desktopSort === "tempo" ? (b.opened_at ? minutesSince(b.opened_at, clock) : 0) - (a.opened_at ? minutesSince(a.opened_at, clock) : 0) || a.number - b.number : a.number - b.number);
@@ -220,7 +221,7 @@ export default function Mesas() {
           <input type="checkbox" checked={showReady} onChange={(event) => setShowReady(event.target.checked)} /> Exibir avisos de pedidos prontos
         </label>
         <Input aria-label="Buscar mesa, comanda ou cliente" placeholder="Buscar número, mesa ou cliente..." value={mobileSearch} onChange={(e) => setMobileSearch(e.target.value)} data-testid="mobile-table-search" />
-        <div className="flex flex-wrap gap-2">{([["todas", "Todas"], ["minhas", "Minhas mesas"], ["ocupadas", "Em atendimento"], ["livres", "Livres"]] as const).map(([value, label]) => <Button key={value} size="sm" variant={mobileFilter === value ? "default" : "outline"} onClick={() => setMobileFilter(value)}>{label}</Button>)}</div>
+        <div className="flex flex-wrap gap-2">{([["todas", "Todas"], ["minhas", "Minhas mesas"], ["ocupadas", "Em atendimento"], ["livres", "Livres"], ["prontas", "Pedidos prontos"]] as const).map(([value, label]) => <Button key={value} size="sm" variant={mobileFilter === value ? "default" : "outline"} aria-pressed={mobileFilter === value} onClick={() => setMobileFilter(value)}>{label}</Button>)}</div>
       </div>}
       {!mobileMode && (
         <div className="mb-2 flex flex-wrap gap-1" data-testid="tables-summary">
@@ -486,7 +487,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
   const spoolerItems = new Set(printStatus.data?.flatMap((entry) =>
     entry.attempt?.state === "spooler_accepted" || entry.attempt?.state === "operator_confirmed" ? entry.item_ids ?? [] : [],
   ));
-  const [screenMode, setScreenMode] = useState<"wide" | "centered">("centered");
+  const [screenMode, setScreenMode] = useState<"wide" | "centered">("wide");
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const catalogSearchRef = useRef<HTMLInputElement>(null);
@@ -742,7 +743,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                   <DropdownMenuTrigger className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-xs font-medium hover:bg-muted">
                     <Ellipsis className="size-4" aria-hidden="true" /> Mais opções
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="grid w-[min(30rem,calc(100vw-1.5rem))] grid-cols-1 gap-1 rounded-md border border-border p-2 min-[30rem]:grid-cols-2" data-testid="table-more-options">
+                  <DropdownMenuContent align="end" className="grid w-[min(30rem,calc(100vw-1.5rem))] grid-cols-1 gap-1 overflow-y-auto overscroll-contain rounded-md border border-border p-2 min-[30rem]:grid-cols-2" data-testid="table-more-options">
                     <DropdownMenuGroup className="min-w-0">
                     <DropdownMenuLabel>Atendimento</DropdownMenuLabel>
                     <DropdownMenuItem disabled={offline || !transferTargets.length || pendingConfirmation || !!pending.length} onClick={() => setOrganization("transfer")}>Transferir mesa</DropdownMenuItem>

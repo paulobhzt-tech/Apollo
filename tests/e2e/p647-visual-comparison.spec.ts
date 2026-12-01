@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
 const side = process.env.APOLLO_P647_SIDE;
-const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420"].includes(side ?? "");
-test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
+const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420", "p64201"].includes(side ?? "");
+test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420", "p64201"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
 
 test("captures the same populated screens in each version", async ({ page }, info) => {
   test.setTimeout(120_000);
@@ -17,6 +17,7 @@ test("captures the same populated screens in each version", async ({ page }, inf
     expect(await login.evaluate((element) => element.scrollHeight <= element.clientHeight + 2)).toBe(true);
     await page.screenshot({ path: info.outputPath(`${side}-login.png`), animations: "disabled" });
   }
+  if (side === "p64201") await expect(page.getByLabel("Usuário", { exact: true })).toBeFocused();
   await signInFixture(page);
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
 
@@ -52,8 +53,25 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await page.goto(base + "/mesas");
   await expect(page.getByTestId("table-card-401")).toBeVisible();
   await capture("mesas");
+  if (side === "p64201") {
+    await page.getByRole("button", { name: "Recolher atalhos" }).click();
+    await expect(page.locator("#apollo-ribbon-shortcuts")).toBeHidden();
+    await page.getByRole("button", { name: "Mostrar atalhos" }).click();
+    await expect(page.locator("#apollo-ribbon-shortcuts")).toBeVisible();
+  }
   await page.getByTestId("table-card-401").click();
   await expect(page.getByTestId("table-order-total")).toContainText("40,00");
+  if (side === "p64201") {
+    const workspace = page.getByTestId("table-sheet");
+    await expect(workspace).toHaveAttribute("data-layout", "wide");
+    await page.getByRole("button", { name: "Centralizar área de atendimento" }).click();
+    await expect(workspace).toHaveAttribute("data-layout", "centered");
+    await page.getByRole("button", { name: "Expandir área de atendimento" }).click();
+    await expect(workspace).toHaveAttribute("data-layout", "wide");
+    await page.keyboard.press("F3");
+    await expect(workspace.getByTestId("table-product-search")).toBeFocused();
+    await capture("atendimento-amplo");
+  }
   await page.getByTestId("add-items-button").click();
   await expect(page.getByTestId("product-card-p40product")).toBeVisible();
   await capture("atendimento");
@@ -67,7 +85,7 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await popup.getByTestId("payment-add-button").click();
   await expect(popup.getByTestId("payment-confirm-button")).toBeEnabled();
   await capture("pagamento-misto");
-  if (side === "p6419" || side === "p6420") {
+  if (side === "p6419" || side === "p6420" || side === "p64201") {
     const themes = ["light", "dark"] as const;
     const screens = [
       { name: "desktop", width: 1366, height: 768 },
@@ -141,6 +159,10 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await capture("balcao");
   await page.goto(base + "/caixa");
   await expect(page.getByRole("table", { name: "Movimentações manuais do turno" })).toContainText("Conferência visual fictícia");
+  if (side === "p64201") {
+    await page.getByRole("button", { name: "Fechamento", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Fechamento", exact: true })).toBeFocused();
+  }
   await capture("caixa");
   await page.getByTestId("theme-toggle").click();
   await expect(page.locator("html")).toHaveClass(/(?:^| )light(?: |$)/);
@@ -155,12 +177,26 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await page.goto(base + "/cozinha");
   await expect(page.getByTestId("kds-column-novo").getByText("Espetinho P40", { exact: true }).first()).toBeVisible();
   await capture("kds");
+  if (side === "p64201") {
+    await page.getByLabel("Etapa", { exact: true }).selectOption("novo");
+    await expect(page.getByTestId("kds-column-preparo")).toHaveCount(0);
+    await capture("kds-etapa");
+    await page.getByLabel("Etapa", { exact: true }).selectOption("all");
+  }
   await page.goto(base + "/financeiro");
   await expect(page.getByTestId("dre-gross")).toContainText("10,00");
   await capture("financeiro");
   await page.goto(base + "/config");
   await expect(page.getByTestId("config-tab-printers")).toBeVisible();
   await capture("configuracoes");
+  if (side === "p64201") {
+    await page.getByTestId("config-tab-sync").click();
+    await expect(page).toHaveURL(/tab=sync/);
+    await page.reload();
+    await expect(page.getByTestId("config-tab-sync")).toHaveAttribute("aria-selected", "true");
+    await capture("configuracoes-sync");
+    await page.getByTestId("config-tab-printers").click();
+  }
   if (modern) {
     const printer = await post("/printers", { name: "Impressora fictícia", device_name: "Fila de laboratório", active: false });
     await page.reload();
@@ -180,11 +216,35 @@ test("captures the same populated screens in each version", async ({ page }, inf
     await product.getByRole("checkbox").check();
     await expect(product).toHaveAttribute("data-state", "selected");
     await capture("produtos-selecao");
+    if (side === "p64201") {
+      await product.getByRole("button", { name: "Editar Espetinho P40" }).click();
+      const dialog = page.getByTestId("product-dialog");
+      await dialog.getByRole("tab", { name: /Ficha técnica/ }).click();
+      await expect(dialog.getByTestId("product-save-button")).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByTestId("recipe-line-p40ing")).toBeVisible();
+      await capture("ficha-tecnica");
+      await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+    }
     await page.setViewportSize({ width: 1024, height: 640 });
     await capture("produtos-1024");
     await page.goto(base + "/vendas");
     await page.getByTestId("history-search-input").fill("Espetinho P40");
     await expect(page.getByRole("row").filter({ hasText: "Espetinho P40" }).first()).toBeVisible();
     await capture("historico-vendas");
+    if (side === "p64201") {
+      await page.getByLabel("Situação", { exact: true }).selectOption("cancelado");
+      await expect(page.getByText("Nenhum item encontrado.")).toBeVisible();
+      await page.getByRole("button", { name: "Limpar filtros" }).click();
+      await expect(page.getByTestId("history-search-input")).toHaveValue("");
+      await page.goto(base + "/impressao");
+      await page.getByLabel("Só pendentes de conferência").check();
+      await expect(page.getByText("Nenhum ticket pendente de conferência.")).toBeVisible();
+      await capture("impressao-filtro");
+      await page.goto(base + "/funcionarios");
+      await page.getByLabel("Localizar colaborador").fill("p40caixa1");
+      await expect(page.getByTestId("employee-card-p40caixa1")).toBeVisible();
+      await expect(page.getByTestId("employee-card-p40caixa2")).toHaveCount(0);
+      await capture("colaboradores-filtro");
+    }
   }
 });

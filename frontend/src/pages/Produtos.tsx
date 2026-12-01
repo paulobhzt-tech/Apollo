@@ -192,7 +192,7 @@ const EMPTY: ProductIn = { name: "", description: "", category_id: "", price: 0,
 function ProductDialog({ editing, copySource, onClose, cats, ings }: { editing: Product | "new" | null; copySource: Product | null; onClose: () => void; cats: Category[]; ings: Ingredient[] }) {
   return (
     <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto border-white/10 bg-elevated sm:max-w-5xl" data-testid="product-dialog">
+      <DialogContent className="grid max-h-[94dvh] min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-2 overflow-hidden border-border bg-elevated p-3 sm:max-w-5xl" data-testid="product-dialog">
         {editing && <ProductForm key={editing === "new" ? "new" : editing.id} editing={editing} copySource={copySource} onClose={onClose} cats={cats} ings={ings} />}
       </DialogContent>
     </Dialog>
@@ -257,7 +257,7 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
   return (
     <>
       <DialogHeader><DialogTitle className="font-heading text-white">{copySource ? `Duplicar ${copySource.name}` : editing === "new" ? "Novo produto" : `Editar ${editing.name}`}</DialogTitle></DialogHeader>
-      <Tabs defaultValue="principal" className="w-full" data-testid="product-editor-tabs">
+      <Tabs defaultValue="principal" className="min-h-0 min-w-0 overflow-y-auto overscroll-contain" data-testid="product-editor-tabs">
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
           <TabsTrigger value="principal"><Tags /> Principal</TabsTrigger>
           <TabsTrigger value="estoque"><Box /> Estoque</TabsTrigger>
@@ -405,6 +405,7 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
       </div>
         </TabsContent>
       </Tabs>
+      <footer className="min-w-0 space-y-1 border-t border-border pt-2">
       {!f.name.trim() && <p className="text-sm text-zinc-400">Informe o nome do produto.</p>}
       {!categoryExists && <p className="text-sm text-amber-800 dark:text-amber-300">{cats.length ? "Selecione uma categoria válida." : "Cadastre uma categoria na aba Categorias antes de salvar o produto."}</p>}
       {invalidAmounts && <p className="text-sm text-amber-800 dark:text-amber-300">Informe um preço válido. Preço e custo devem ser zero ou maiores.</p>}
@@ -412,6 +413,7 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
       {copySource && <p className="text-sm text-zinc-400">A cópia começa inativa e com o código em branco. Revise antes de salvar.</p>}
       {save.isError && <p role="alert" className="text-sm text-destructive">{errMsg(save.error)}</p>}
       <Button className="mt-2 h-11" disabled={!f.name.trim() || !categoryExists || invalidAmounts || invalidOptions || uploading || save.isPending} onClick={() => save.mutate({ ...f, category_id: categoryId, name: f.name.trim(), code: f.code.trim(), price, cost_price: manualCost })} data-testid="product-save-button">{save.isPending ? "Salvando…" : "Salvar produto"}</Button>
+      </footer>
     </>
   );
 }

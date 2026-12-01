@@ -110,10 +110,10 @@ export default function Dashboard() {
       )}
       {isError && <p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar o movimento de hoje.</p>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Faturamento hoje" value={brl(d?.revenue_today ?? 0)} testid="stat-revenue" accent="text-primary" />
-        <Stat label="Pedidos pagos" value={String(d?.orders_today ?? 0)} hint={`Ticket médio ${brl(d?.avg_ticket ?? 0)}`} testid="stat-orders" />
-        <Stat label="Mesas ocupadas" value={`${d?.open_tables ?? 0}/${d?.total_tables ?? 0}`} testid="stat-tables" />
-        <Stat label="Na cozinha" value={String(d?.kitchen_pending ?? 0)} hint={`${d?.delivery_pending ?? 0} delivery aguardando aceite`} testid="stat-kitchen" />
+        <Link to="/financeiro" aria-label="Consultar faturamento no Financeiro" className="min-w-0 rounded focus-visible:outline-2 focus-visible:outline-ring [&>div]:h-full hover:[&>div]:border-primary"><Stat label="Faturamento hoje" value={brl(d?.revenue_today ?? 0)} testid="stat-revenue" accent="text-primary" /></Link>
+        <Link to="/vendas" aria-label="Consultar pedidos pagos no Histórico de Vendas" className="min-w-0 rounded focus-visible:outline-2 focus-visible:outline-ring [&>div]:h-full hover:[&>div]:border-primary"><Stat label="Pedidos pagos" value={String(d?.orders_today ?? 0)} hint={`Ticket médio ${brl(d?.avg_ticket ?? 0)}`} testid="stat-orders" /></Link>
+        <Link to="/mesas" aria-label="Abrir mesas e comandas" className="min-w-0 rounded focus-visible:outline-2 focus-visible:outline-ring [&>div]:h-full hover:[&>div]:border-primary"><Stat label="Mesas ocupadas" value={`${d?.open_tables ?? 0}/${d?.total_tables ?? 0}`} testid="stat-tables" /></Link>
+        <Link to="/cozinha" aria-label="Abrir painel da cozinha" className="min-w-0 rounded focus-visible:outline-2 focus-visible:outline-ring [&>div]:h-full hover:[&>div]:border-primary"><Stat label="Na cozinha" value={String(d?.kitchen_pending ?? 0)} hint={`${d?.delivery_pending ?? 0} delivery aguardando aceite`} testid="stat-kitchen" /></Link>
       </div>
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -203,11 +203,11 @@ export default function Dashboard() {
   );
 }
 
-export function Panel({ title, children, className = "", actions }: { title: string; children: React.ReactNode; className?: string; actions?: React.ReactNode }) {
+export function Panel({ title, children, className = "", actions, id }: { title: string; children: React.ReactNode; className?: string; actions?: React.ReactNode; id?: string }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-border bg-panel p-5 animate-rise ${className}`}>
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-medium uppercase tracking-[0.15em] text-zinc-400">{title}</h3>
+    <section id={id} tabIndex={id ? -1 : undefined} aria-label={id ? title : undefined} className={`min-w-0 rounded-lg border border-border bg-panel p-3 focus-visible:outline-2 focus-visible:outline-ring ${className}`}>
+      <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+        <h3 className="min-w-0 text-sm font-semibold wrap-anywhere text-foreground">{title}</h3>
         {actions}
       </div>
       {children}

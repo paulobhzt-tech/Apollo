@@ -255,12 +255,15 @@ jobs:
             after=p6419
           fi
           if [[ "$GITHUB_REF_NAME" == feat/p64-20-interface-consumer-finalizacao-operacional ]]; then
-            baseline=f15637c36b94d0f4fe3354ab91881386229b65d8
-            before=p6419
-            after=p6420
+            baseline=bf74f921ea2012d8078b2dc0babb07eabd0d22d5
+            before=p6420
+            after=p64201
           fi
           git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
           previous="$RUNNER_TEMP/apollo-p646"
+          tls="$RUNNER_TEMP/apollo-comparison-tls"
+          python local-server/gerar-certificado.py "$tls" 127.0.0.1
+          export APOLLO_TEST_TLS_SPKI="$(openssl x509 -in "$tls/server.crt" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64)"
           mkdir -p "$previous"
           git archive "$baseline" frontend backend | tar -x -C "$previous"
           ln -s "$GITHUB_WORKSPACE/frontend/node_modules" "$previous/frontend/node_modules"
@@ -282,7 +285,7 @@ jobs:
             python "$backend_dir/p40_seed_ci.py"
             (
               cd "$backend_dir"
-              exec python -m uvicorn server:app --host 127.0.0.1 --port 8001 --ssl-keyfile /tmp/apollo-p41-tls/server.key --ssl-certfile /tmp/apollo-p41-tls/server.crt
+              exec python -m uvicorn server:app --host 127.0.0.1 --port 8001 --ssl-keyfile "$tls/server.key" --ssl-certfile "$tls/server.crt"
             ) > "evidence/$side-comparison-backend.log" 2>&1 &
             server_pid=$!
             stop_comparison() {
@@ -290,7 +293,10 @@ jobs:
               wait "$server_pid" 2>/dev/null || true
             }
             trap stop_comparison EXIT
-            curl --retry 15 --retry-connrefused --retry-delay 1 --cacert /tmp/apollo-p41-tls/apollo-local-ca.crt -fsS "$APOLLO_E2E_BASE_URL/api/" >/dev/null
+            if ! curl --retry 15 --retry-connrefused --retry-delay 1 --cacert "$tls/apollo-local-ca.crt" -fsS "$APOLLO_E2E_BASE_URL/api/" >/dev/null; then
+              cat "evidence/$side-comparison-backend.log"
+              exit 1
+            fi
             cd tests
             npx playwright test --config=p47.config.ts p647-visual-comparison.spec.ts --output="test-results/p647-comparison/$side" --reporter=list --trace retain-on-failure
           )

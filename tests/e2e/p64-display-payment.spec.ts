@@ -188,11 +188,11 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   }
   await page.keyboard.press("F3");
   await expect(page.getByTestId("table-product-search")).toBeFocused();
-  await expect(workspace).toHaveAttribute("data-layout", "centered");
-  await page.getByRole("button", { name: "Expandir área de atendimento" }).click();
   await expect(workspace).toHaveAttribute("data-layout", "wide");
   await page.getByRole("button", { name: "Centralizar área de atendimento" }).click();
   await expect(workspace).toHaveAttribute("data-layout", "centered");
+  await page.getByRole("button", { name: "Expandir área de atendimento" }).click();
+  await expect(workspace).toHaveAttribute("data-layout", "wide");
   await page.setViewportSize({ width: 1366, height: 768 });
   await workspace.getByTestId("open-table-catalog").click();
   const catalog = page.getByRole("dialog", { name: /Cardápio/ });

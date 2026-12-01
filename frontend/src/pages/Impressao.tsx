@@ -28,6 +28,7 @@ export default function Impressao() {
   const [cfg, setCfg] = useState<DeviceCfg>(loadCfg);
   const [log, setLog] = useState<{ id: string; text: string; at: string }[]>([]);
   const busy = useRef(false);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const autoKeys = cfg.stations.filter((k) => envs.data?.find((e) => e.key === k)?.auto_print !== false && printers.data?.some((p) => p.active && p.purpose === k && (isDesktop() ? !!p.device_name : true)));
 
   useEffect(() => { localStorage.setItem(LS, JSON.stringify(cfg)); }, [cfg]);
@@ -40,7 +41,10 @@ export default function Impressao() {
   const recent = useQuery({ queryKey: ["print-recent"], queryFn: () => apiGet<KitchenTicket[]>("/print/recent"), refetchInterval: 8000 });
 
   const unresolved = useQuery({ queryKey: ["print-unresolved"], queryFn: () => apiGet<KitchenTicket[]>("/print/unresolved"), refetchInterval: 8000 });
-  const displayedTickets = new Map([...unresolved.data ?? [], ...recent.data ?? []].map((ticket) => [ticket.id, ticket]));
+  const displayedTickets = new Map([...recent.data ?? [], ...unresolved.data ?? []].map((ticket) => [ticket.id, ticket]));
+  const requiresReview = (attempt: PrintAttempt) => attempt.state === "spooler_accepted" || needsPrintReview(attempt);
+  const visibleTickets = Array.from(displayedTickets.values()).filter((ticket) =>
+    !reviewOnly || ticket.print_attempts?.some(requiresReview));
 
   const printerFor = (station: string) => printers.data?.find((p) => p.active && p.purpose === station);
 
@@ -175,13 +179,19 @@ export default function Impressao() {
               {!log.length && <li className="text-sm text-zinc-500">Nada impresso ainda.</li>}
             </ul>
           </Panel>
-          <Panel title="Pedidos recentes e tentativas para conferência">
+          <Panel title="Pedidos recentes e tentativas para conferência" actions={
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={reviewOnly} onChange={(event) => setReviewOnly(event.target.checked)} />
+              Só pendentes de conferência
+            </label>
+          }>
             <div className="space-y-2">
-              {Array.from(displayedTickets.values(), (t) => {
+              {visibleTickets.length === 0 && <p role="status" className="text-sm text-muted-foreground">{reviewOnly ? "Nenhum ticket pendente de conferência." : "Nenhum ticket recente."}</p>}
+              {visibleTickets.map((t) => {
                 const stations = [...new Set(t.items.filter((i) => i.print_ticket !== false).map((i) => i.station))];
                 return (
                   <div key={t.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/5 px-3 py-2" data-testid={`print-recent-${t.order_number}`}>
-                    <span className="min-w-40 flex-1 text-sm text-white">{t.label} <span className="font-mono text-xs text-zinc-500">#{t.order_number} · {fmtTime(t.created_at)}</span></span>
+                    <span className="min-w-0 flex-1 basis-40 text-sm wrap-anywhere text-foreground">{t.label} <span className="font-mono text-xs text-zinc-500">#{t.order_number} · {fmtTime(t.created_at)}</span></span>
                     {t.cancelled_at && <Badge variant="outline">Cancelado ou estornado</Badge>}
                     {stations.map((s) => {
                       const attempt = t.print_attempts?.find((entry) => entry.station === s);

@@ -127,6 +127,14 @@ test("login, recuperação, memorização e troca entre perfis", async ({ page }
   await expect(password).toHaveValue("");
   await page.getByRole("button", { name: "Selecionar usuário" }).click();
   await expect(page.getByText("Login", { exact: true })).toBeVisible();
+  const operatorFilter = page.getByRole("searchbox", { name: "Filtrar operadores" });
+  await expect(operatorFilter).toBeFocused();
+  await operatorFilter.fill("sem resultado");
+  await expect(page.getByText("Nenhum operador encontrado.")).toBeVisible();
+  await operatorFilter.press("Escape");
+  await expect(page.getByRole("button", { name: "Selecionar usuário" })).toBeFocused();
+  await page.getByRole("button", { name: "Selecionar usuário" }).click();
+  await operatorFilter.fill("caixa");
   await page.getByRole("button", { name: /caixa-teste Caixa Teste/ }).click();
   await expect(page.getByLabel("Usuário", { exact: true })).toHaveValue("caixa-teste");
   await signIn(page, "caixa-teste");
