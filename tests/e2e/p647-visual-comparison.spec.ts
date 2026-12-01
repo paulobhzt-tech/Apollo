@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
 const side = process.env.APOLLO_P647_SIDE;
-const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419"].includes(side ?? "");
-test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
+const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420"].includes(side ?? "");
+test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419", "p6420"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
 
 test("captures the same populated screens in each version", async ({ page }, info) => {
   test.setTimeout(120_000);
@@ -67,6 +67,27 @@ test("captures the same populated screens in each version", async ({ page }, inf
   await popup.getByTestId("payment-add-button").click();
   await expect(popup.getByTestId("payment-confirm-button")).toBeEnabled();
   await capture("pagamento-misto");
+  if (side === "p6419" || side === "p6420") {
+    const themes = ["light", "dark"] as const;
+    const screens = [
+      { name: "desktop", width: 1366, height: 768 },
+      { name: "tablet", width: 800, height: 600 },
+      { name: "celular", width: 390, height: 844 },
+    ];
+    for (const theme of themes) {
+      await page.evaluate((theme) => {
+        document.documentElement.classList.toggle("dark", theme === "dark");
+        document.documentElement.classList.toggle("light", theme === "light");
+        document.documentElement.style.colorScheme = theme;
+      }, theme);
+      for (const { name, width, height } of screens) {
+        await page.setViewportSize({ width, height });
+        await expect(popup.getByTestId("payment-confirm-button")).toBeInViewport({ ratio: 1 });
+        await capture(`pagamento-${name}-${theme}`);
+      }
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+  }
   await popup.getByRole("button", { name: "Cancelar", exact: true }).click();
 
   if (side !== "p646") {

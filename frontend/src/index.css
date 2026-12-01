@@ -321,13 +321,53 @@
   .apollo-station-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
 
-@container (min-width: 30rem) {
-  .apollo-payment-editor[data-panel="pay"] {
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-  }
+.apollo-payment-workspace {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  grid-template: "methods" auto "content" minmax(0, 1fr) "summary" auto / minmax(0, 1fr);
 }
-@container (min-width: 66rem) {
-  .apollo-payment-editor[data-panel] {
-    grid-template-columns: 8rem minmax(0, 1.15fr) minmax(0, 1fr);
+
+.apollo-payment-methods {
+  grid-area: methods;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  padding: .5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.apollo-payment-content {
+  grid-area: content;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .5rem;
+}
+
+.apollo-payment-summary {
+  grid-area: summary;
+  border-top-width: 1px;
+}
+
+@container (min-width: 43rem) {
+  .apollo-payment-workspace {
+    grid-template: "methods content summary" minmax(0, 1fr) / 8.5rem minmax(0, 1fr) 14rem;
+  }
+
+  .apollo-payment-methods {
+    display: grid;
+    align-content: start;
+    overflow-y: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .apollo-payment-summary {
+    overflow-y: auto;
+    border-top-width: 0;
+    border-left-width: 1px;
   }
 }

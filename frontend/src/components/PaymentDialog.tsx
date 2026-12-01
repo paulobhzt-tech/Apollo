@@ -166,20 +166,13 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
       <DialogHeader className="shrink-0 border-b border-border px-3 py-2 pr-12">
         <DialogTitle className="font-heading text-base text-foreground">{title}</DialogTitle>
       </DialogHeader>
-      <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] @min-[50rem]:grid-cols-[minmax(0,1fr)_15rem] @min-[50rem]:grid-rows-[minmax(0,1fr)]">
-      <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-2 sm:p-3">
-        <div role="group" aria-label="Seções do pagamento" className="mb-2 grid grid-cols-2 gap-1 @min-[66rem]:hidden">
-          <Button size="sm" variant={panel === "pay" ? "default" : "outline"} aria-pressed={panel === "pay"} onClick={() => setPanel("pay")}>Pagamento</Button>
-          <Button size="sm" variant={panel === "order" ? "default" : "outline"} aria-pressed={panel === "order"} onClick={() => setPanel("order")}>Consumo e ajustes</Button>
-        </div>
-        <div className="apollo-payment-editor grid min-w-0 gap-2" data-panel={panel}>
-          <nav aria-label="Formas de pagamento" className={cn("grid content-start grid-cols-2 gap-1 @min-[30rem]:grid-cols-1", panel === "order" && "hidden @min-[66rem]:grid")}>
-            <p className="col-span-full text-xs font-semibold text-muted-foreground">Formas de pagamento</p>
+      <div className="apollo-payment-workspace" data-panel={panel}>
+          <nav aria-label="Formas de pagamento" className="apollo-payment-methods" data-testid="payment-methods">
             {METHODS.map(({ m, label, icon: Icon }) => (
               <button
                 key={m}
                 type="button"
-                onClick={() => selectMethod(m)}
+                onClick={() => { selectMethod(m); setPanel("pay"); }}
                 disabled={pending}
                 aria-pressed={method === m}
                 data-testid={`payment-method-${m}`}
@@ -193,7 +186,12 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
               </button>
             ))}
           </nav>
-          <section className={cn("min-w-0 space-y-2 rounded border border-border bg-panel p-2", panel === "order" && "hidden @min-[66rem]:block")} aria-label="Lançar pagamento">
+          <div className="apollo-payment-content" data-testid="payment-content">
+          <div role="group" aria-label="Seções do pagamento" className="sticky top-0 z-10 mb-2 grid grid-cols-2 gap-1 bg-elevated pb-2">
+            <Button size="sm" variant={panel === "pay" ? "default" : "outline"} aria-pressed={panel === "pay"} onClick={() => setPanel("pay")}>Pagamento</Button>
+            <Button size="sm" variant={panel === "order" ? "default" : "outline"} aria-pressed={panel === "order"} onClick={() => setPanel("order")}>Consumo e ajustes</Button>
+          </div>
+          <section hidden={panel !== "pay"} className="min-w-0 space-y-2 rounded border border-border bg-panel p-2" aria-label="Lançar pagamento">
           <h3 className="text-base font-semibold">Lançar {payLabel(method)}</h3>
           {isCard && (
             <div className="space-y-1.5" data-testid="card-brand-picker">
@@ -319,24 +317,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           <Button className="w-full" disabled={!canAdd} onClick={add} data-testid="payment-add-button">{method === "fiado" ? "Adicionar fiado para o cliente" : "Adicionar pagamento"}</Button>
           </section>
 
-          <section className={cn("min-w-0 space-y-2 rounded border border-border bg-panel p-2", panel === "pay" && "hidden @min-[66rem]:block")} aria-label="Resumo do pedido">
-            <h3 className="text-base font-semibold">Consumo e ajustes</h3>
-            {items.length > 0 && <details className="rounded-md border border-border p-2 text-sm">
-              <summary className="cursor-pointer">Itens do pedido ({items.length})</summary>
-              <ul className="mt-2 space-y-1 break-words">
-                {items.slice(visibleItemPage * 6, (visibleItemPage + 1) * 6).map((item, index) => <li key={index} className="flex flex-wrap justify-between gap-x-2 border-b border-border py-1">
-                  <span className="min-w-0 break-words">{item.qty} × {item.name}</span>
-                  {item.unit_price !== undefined && <span className="font-mono text-xs text-muted-foreground">
-                    {brl(item.unit_price)} un. · <strong className="text-foreground">{brl(item.qty * item.unit_price)}</strong>
-                  </span>}
-                </li>)}
-              </ul>
-              {lastItemPage > 0 && <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button size="xs" variant="outline" disabled={visibleItemPage === 0} onClick={() => setItemPage(visibleItemPage - 1)}>Anterior</Button>
-                <span>{visibleItemPage + 1}/{lastItemPage + 1}</span>
-                <Button size="xs" variant="outline" disabled={visibleItemPage === lastItemPage} onClick={() => setItemPage(visibleItemPage + 1)}>Próxima</Button>
-              </div>}
-            </details>}
+          <section aria-label="Pagamentos lançados" className="my-2 min-w-0 rounded border border-border bg-panel p-2">
             <h4 className="text-sm font-medium">Pagamentos lançados ({payments.length})</h4>
           <div className="space-y-2">
             {payments.map((p, i) => (
@@ -358,6 +339,25 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
               </div>
             ))}
           </div>
+          </section>
+          <section hidden={panel !== "order"} className="min-w-0 space-y-2 rounded border border-border bg-panel p-2" aria-label="Resumo do pedido">
+            <h3 className="text-base font-semibold">Consumo e ajustes</h3>
+            {items.length > 0 && <details className="rounded-md border border-border p-2 text-sm">
+              <summary className="cursor-pointer">Itens do pedido ({items.length})</summary>
+              <ul className="mt-2 space-y-1 break-words">
+                {items.slice(visibleItemPage * 6, (visibleItemPage + 1) * 6).map((item, index) => <li key={index} className="flex flex-wrap justify-between gap-x-2 border-b border-border py-1">
+                  <span className="min-w-0 break-words">{item.qty} × {item.name}</span>
+                  {item.unit_price !== undefined && <span className="font-mono text-xs text-muted-foreground">
+                    {brl(item.unit_price)} un. · <strong className="text-foreground">{brl(item.qty * item.unit_price)}</strong>
+                  </span>}
+                </li>)}
+              </ul>
+              {lastItemPage > 0 && <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button size="xs" variant="outline" disabled={visibleItemPage === 0} onClick={() => setItemPage(visibleItemPage - 1)}>Anterior</Button>
+                <span>{visibleItemPage + 1}/{lastItemPage + 1}</span>
+                <Button size="xs" variant="outline" disabled={visibleItemPage === lastItemPage} onClick={() => setItemPage(visibleItemPage + 1)}>Próxima</Button>
+              </div>}
+            </details>}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="payment-discount" className="text-xs text-muted-foreground">Desconto (R$)</Label>
@@ -415,15 +415,15 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
             )}
           </div>}
           </section>
-        </div>
-      </div>
-      <footer data-testid="payment-footer" className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 border-t border-border bg-elevated px-2 py-2 sm:px-4 @min-[50rem]:content-start @min-[50rem]:items-start @min-[50rem]:border-t-0 @min-[50rem]:border-l">
+          </div>
+      <footer data-testid="payment-footer" className="apollo-payment-summary flex min-w-0 flex-wrap content-start items-center justify-end gap-1.5 border-border bg-elevated px-2 py-2">
         <div className="grid min-w-0 basis-full gap-2">
           <h3 className="hidden font-semibold @min-[50rem]:block">Resumo do recebimento</h3>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] gap-1.5 rounded-md border border-border bg-panel p-1.5 text-xs @min-[50rem]:grid-cols-2">
             <Row k="Total a pagar" v={brl(total)} testid="payment-total" />
             <Row k="Falta pagar" v={brl(remaining)} testid="payment-remaining" accent={remaining > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"} />
-            <Row k="Total pago" v={brl(paid)} />
+            <Row k="Total recebido" v={brl(paid)} />
+            <Row k="Total pago" v={brl(paid - change)} />
             <Row k="Troco" v={brl(change)} testid="payment-change" />
           </dl>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] gap-x-2 gap-y-1 text-xs @min-[50rem]:grid-cols-2">

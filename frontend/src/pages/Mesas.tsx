@@ -124,7 +124,7 @@ export default function Mesas() {
   }, [drafts]);
   const [mobileSearch, setMobileSearch] = useState("");
   const [desktopSearch, setDesktopSearch] = useState("");
-  const [desktopStatus, setDesktopStatus] = useState<"todas" | Table["status"]>("todas");
+  const [desktopStatus, setDesktopStatus] = useState<"todas" | "prontas" | Table["status"]>("todas");
   const [desktopSort, setDesktopSort] = useState<"numero" | "tempo" | "valor">("numero");
   const [mobileFilter, setMobileFilter] = useState<"todas" | "minhas" | "ocupadas" | "livres">(queueView ? "ocupadas" : "todas");
   useEffect(() => { setMobileFilter(queueView ? "ocupadas" : "todas"); }, [queueView]);
@@ -144,7 +144,8 @@ export default function Mesas() {
     if (mobileMode && mobileSection === "fechar" && t.status !== "ocupada" && t.status !== "conta") return false;
     if (!mobileMode) {
       const term = desktopSearch.trim().toLocaleLowerCase("pt-BR");
-      if (desktopStatus !== "todas" && t.status !== desktopStatus) return false;
+      if (desktopStatus === "prontas" && !readyTableIds.has(t.id)) return false;
+      if (desktopStatus !== "todas" && desktopStatus !== "prontas" && t.status !== desktopStatus) return false;
       return !term || [String(t.number), t.name ?? "", t.customer_name ?? ""].some((v) => v.toLocaleLowerCase("pt-BR").includes(term));
     }
     const term = mobileSearch.trim().toLocaleLowerCase("pt-BR");
@@ -174,7 +175,7 @@ export default function Mesas() {
 
   return (
     <AppShell roles={["caixa", "garcom"]}>
-      <PageHeader title={queueView ? "Fila de Atendimento" : mobileMode ? "Comanda Mobile" : "Mesas & Comandas"} subtitle={mobileMode ? "Atendimento do garçom · selecione a mesa para lançar pedidos e acompanhar o consumo" : "Toque em uma mesa ou comanda para lançar itens no celular ou tablet"} actions={
+      <PageHeader title={queueView ? "Fila de Atendimento" : mobileMode ? "Comanda Mobile" : "Mesas & Comandas"} actions={
         <>
           {mobileMode ? <nav aria-label="Atendimento do garçom" className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border p-1" data-testid="waiter-mobile-navigation">
             {([["mesa", "Mesas"], ["comanda", "Comandas"], ["fechar", "Fechar conta"]] as const).map(([section, label]) => <button key={section} type="button" aria-current={mobileSection === section ? "page" : undefined} className={cn("min-h-12 rounded-lg px-2 text-sm font-semibold", mobileSection === section ? "bg-primary text-white" : "bg-muted text-foreground")} onClick={() => { setMobileSection(section); setKind(section === "comanda" ? "comanda" : "mesa"); setMobileFilter("todas"); setMobileSearch(""); }} data-testid={`waiter-tab-${section}`}>{label}</button>)}
@@ -225,6 +226,7 @@ export default function Mesas() {
         <div className="mb-2 flex flex-wrap gap-1" data-testid="tables-summary">
           {([
             { label: "Em andamento", status: "ocupada", color: "border-emerald-500/40 text-emerald-700 dark:text-emerald-300" },
+            { label: "Pedidos prontos", status: "prontas", color: "border-primary/40 text-primary" },
             { label: "Contas solicitadas", status: "conta", color: "border-amber-500/40 text-amber-700 dark:text-amber-300" },
             { label: "Livres", status: "livre", color: "border-zinc-500/40 text-muted-foreground" },
             { label: "Reservadas", status: "reservada", color: "border-violet-500/40 text-violet-700 dark:text-violet-300" },
@@ -232,7 +234,7 @@ export default function Mesas() {
             <button key={item.status} type="button" onClick={() => setDesktopStatus(desktopStatus === item.status ? "todas" : item.status)}
               aria-pressed={desktopStatus === item.status} className={cn("flex items-center gap-2 rounded border bg-panel px-2 py-1 text-left text-foreground transition-colors hover:bg-muted", item.color, desktopStatus === item.status && "ring-2 ring-primary")}>
               <span className="block text-xs">{item.label}</span>
-              <span className="font-semibold tabular-nums">{all.filter(t => t.kind === kind && t.status === item.status).length}</span>
+              <span className="font-semibold tabular-nums">{all.filter(t => t.kind === kind && (item.status === "prontas" ? readyTableIds.has(t.id) : t.status === item.status)).length}</span>
             </button>
           ))}
         </div>
@@ -289,8 +291,8 @@ export default function Mesas() {
       {([
         { title: "Pedidos em andamento", items: sortedList.filter(t => t.status === "ocupada"), color: "bg-[#298858]" },
         { title: "Contas solicitadas", items: sortedList.filter(t => t.status === "conta"), color: "bg-[#a87322]" },
-        { title: "Mesas reservadas", items: list.filter(t => t.status === "reservada"), color: "bg-[#62518d]" },
-        { title: kind === "mesa" ? "Mesas livres" : "Comandas livres", items: list.filter(t => t.status === "livre"), color: "bg-[#656565]" },
+        { title: "Mesas reservadas", items: sortedList.filter(t => t.status === "reservada"), color: "bg-[#62518d]" },
+        { title: kind === "mesa" ? "Mesas livres" : "Comandas livres", items: sortedList.filter(t => t.status === "livre"), color: "bg-[#656565]" },
       ]).filter(group => group.items.length > 0).map(group => (
         <section key={group.title} className="mb-3" aria-label={group.title}>
           <h2 className="mb-1.5 text-sm font-semibold text-foreground">{group.title} ({group.items.length})</h2>

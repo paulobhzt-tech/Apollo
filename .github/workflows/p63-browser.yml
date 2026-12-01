@@ -1,7 +1,7 @@
 name: P63 - Auditoria visual
 on:
   push:
-    branches: [feat/p63-interface-completa-consumer, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-9-reconstrucao-integral-interface-consumer, feat/p64-10-finalizacao-visual-operacional, feat/p64-11-finalizacao-homologacao-operacional, feat/p64-12-interface-interativa-mesas-cardapio, feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-17-consolidacao-operacional-definitiva, feat/p64-19-homologacao-operacional-definitiva]
+    branches: [feat/p63-interface-completa-consumer, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-9-reconstrucao-integral-interface-consumer, feat/p64-10-finalizacao-visual-operacional, feat/p64-11-finalizacao-homologacao-operacional, feat/p64-12-interface-interativa-mesas-cardapio, feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-17-consolidacao-operacional-definitiva, feat/p64-19-homologacao-operacional-definitiva, feat/p64-20-interface-consumer-finalizacao-operacional]
   workflow_dispatch:
 
 permissions:
@@ -199,7 +199,7 @@ jobs:
           cat evidence/p6413-restaurant.json
           python tools/p6413-cash-pairs.py | tee evidence/p6413-cash-pairs.json
       - name: Compare with the previous interface
-        if: ((github.ref_name == 'feat/p64-19-homologacao-operacional-definitiva' || github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva"]'), github.ref_name))))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao') && matrix.browser == 'chromium'
+        if: ((github.ref_name == 'feat/p64-20-interface-consumer-finalizacao-operacional' || github.ref_name == 'feat/p64-19-homologacao-operacional-definitiva' || github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva"]'), github.ref_name))))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao') && matrix.browser == 'chromium'
         run: |
           set -euo pipefail
           baseline=e02b17f6c5183e78700c23d0f97f099720a6e567
@@ -254,6 +254,11 @@ jobs:
             before=p6418
             after=p6419
           fi
+          if [[ "$GITHUB_REF_NAME" == feat/p64-20-interface-consumer-finalizacao-operacional ]]; then
+            baseline=f15637c36b94d0f4fe3354ab91881386229b65d8
+            before=p6419
+            after=p6420
+          fi
           git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
           previous="$RUNNER_TEMP/apollo-p646"
           mkdir -p "$previous"
@@ -270,7 +275,7 @@ jobs:
             if [[ "$side" == "$before" ]]; then
               backend_dir="$previous/backend"
               # P64.12 already requires MFA. Keep the fictitious key on both sides of this comparison.
-              if [[ "$GITHUB_REF_NAME" != feat/p64-13-smart-sync-homologacao-integral && "$GITHUB_REF_NAME" != feat/p64-12-smart-sync-consolidacao && "$GITHUB_REF_NAME" != feat/p64-14-consolidacao-operacional-definitiva && "$GITHUB_REF_NAME" != feat/p64-15-finalizacao-homologacao-operacional && "$GITHUB_REF_NAME" != feat/p64-16-consolidacao-homologacao-definitiva && "$GITHUB_REF_NAME" != feat/p64-19-homologacao-operacional-definitiva ]]; then
+              if [[ "$GITHUB_REF_NAME" != feat/p64-13-smart-sync-homologacao-integral && "$GITHUB_REF_NAME" != feat/p64-12-smart-sync-consolidacao && "$GITHUB_REF_NAME" != feat/p64-14-consolidacao-operacional-definitiva && "$GITHUB_REF_NAME" != feat/p64-15-finalizacao-homologacao-operacional && "$GITHUB_REF_NAME" != feat/p64-16-consolidacao-homologacao-definitiva && "$GITHUB_REF_NAME" != feat/p64-19-homologacao-operacional-definitiva && "$GITHUB_REF_NAME" != feat/p64-20-interface-consumer-finalizacao-operacional ]]; then
                 unset APOLLO_MFA_KEY
               fi
             fi
