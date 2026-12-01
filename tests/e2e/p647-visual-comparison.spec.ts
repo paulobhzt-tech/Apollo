@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
 const side = process.env.APOLLO_P647_SIDE;
-const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6419"].includes(side ?? "");
-test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6419"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
+const modern = ["p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419"].includes(side ?? "");
+test.skip(!["p646", "p647", "p648", "p649", "p6410", "p6411", "p6412", "p6413", "p6412sync", "p6414", "p6415", "p6418", "p6419"].includes(side ?? ""), "Executar somente na comparação com banco descartável.");
 
 test("captures the same populated screens in each version", async ({ page }, info) => {
   test.setTimeout(120_000);

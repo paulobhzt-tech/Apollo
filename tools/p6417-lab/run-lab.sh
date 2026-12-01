@@ -2,6 +2,8 @@
 set -euo pipefail
 root=$(realpath "${1:?Informe um diretório de evidências e seu venv}")
 repo=$(realpath "${2:?Informe o checkout limpo da candidata}")
+expected_sha=${3:-a051ee41f49d1f330c9a03f1728c8290bede59b0}
+[[ "$expected_sha" =~ ^[0-9a-f]{40}$ ]]
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 py=$root/venv/bin/python
 mongo_name=${APOLLO_P6417_MONGO_NAME:-apollo-p6417-mongo}
@@ -16,8 +18,9 @@ APOLLO_MFA_KEY=$("$py" -c 'from cryptography.fernet import Fernet; print(Fernet.
 mkdir -p "$root/ensaio/evidence"
 cd "$root/ensaio"
 echo "$BASHPID" > "$root/supervisor.pid"
-test "$(git -C "$repo" rev-parse HEAD)" = a051ee41f49d1f330c9a03f1728c8290bede59b0
+test "$(git -C "$repo" rev-parse HEAD)" = "$expected_sha"
 test -z "$(git -C "$repo" status --porcelain --untracked-files=no)"
+printf '%s\n' "$expected_sha" > "$root/ensaio/source-commit.txt"
 "$py" "$repo/local-server/gerar-certificado.py" "$root/tls" 127.0.0.1
 if [[ "${APOLLO_P6417_REUSE_MONGO:-0}" == 1 ]]; then
     test "$(docker inspect -f '{{.State.Running}}' "$mongo_name")" = true
