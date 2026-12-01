@@ -1,0 +1,11 @@
+{
+  "source_commit": "6315ff73fed682a19bb7dfd0026fcd953ffb5700",
+  "modo": "itens associados a clientes em réplica MongoDB fictícia",
+  "total_inicial_centavos": 15000,
+  "recebimentos_centavos": {"pix": 5000, "credito": 5000, "dinheiro": 5000},
+  "saldos_centavos": [10000, 5000, 0],
+  "recebimentos_unicos": 3,
+  "reenvios_confirmados_sem_duplicacao": 3,
+  "diferenca_caixa_centavos": 0,
+  "status_comanda_apos_ultimo_recebimento": "aberto"
+}
