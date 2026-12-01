@@ -331,6 +331,8 @@
 
 .apollo-payment-methods {
   grid-area: methods;
+  max-height: 22dvh;
+  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   gap: .25rem;
@@ -349,6 +351,7 @@
 
 .apollo-payment-summary {
   grid-area: summary;
+  max-height: 42dvh;
   border-top-width: 1px;
 }
 
@@ -359,14 +362,14 @@
 
   .apollo-payment-methods {
     display: grid;
+    max-height: none;
     align-content: start;
-    overflow-y: auto;
     border-bottom: 0;
     border-right: 1px solid var(--border);
   }
 
   .apollo-payment-summary {
-    overflow-y: auto;
+    max-height: none;
     border-top-width: 0;
     border-left-width: 1px;
   }

@@ -416,8 +416,8 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           </div>}
           </section>
           </div>
-      <footer data-testid="payment-footer" className="apollo-payment-summary flex min-w-0 flex-wrap content-start items-center justify-end gap-1.5 border-border bg-elevated px-2 py-2">
-        <div className="grid min-w-0 basis-full gap-2">
+      <footer data-testid="payment-footer" className="apollo-payment-summary grid min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-1.5 border-border bg-elevated px-2 py-2">
+        <div className="min-h-0 min-w-0 space-y-1.5 overflow-y-auto overscroll-contain">
           <h3 className="hidden font-semibold @min-[50rem]:block">Resumo do recebimento</h3>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] gap-1.5 rounded-md border border-border bg-panel p-1.5 text-xs @min-[50rem]:grid-cols-2">
             <Row k="Total a pagar" v={brl(total)} testid="payment-total" />
@@ -431,17 +431,19 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
             <Row k="Desconto" v={brl(disc)} />
             <Row k="Serviço" v={brl(serviceFee)} />
           </dl>
-        </div>
-        <p role="status" className="basis-full text-xs text-muted-foreground">
+        <p role="status" className="text-xs text-muted-foreground">
           {connectionRequired ? "Reconecte para confirmar o pagamento." : review ? "Resultado incerto. Consulte o servidor antes de confirmar novamente." : pending ? "Aguardando confirmação do servidor." : canConfirm ? "Valores conferidos. Confirme para registrar o pagamento." :
             remaining > 0 ? `Falta lançar ${brl(remaining)}.` : "Confira os lançamentos e a justificativa do desconto, quando aplicável."}
         </p>
+        </div>
+        <div className="flex min-w-0 flex-wrap justify-end gap-1.5">
         {review && <Button variant="outline" disabled={connectionRequired || review.pending} onClick={review.consult}>Consultar servidor</Button>}
         <Button variant="ghost" size="sm" disabled={pending} onClick={() => onOpenChange(false)}>Cancelar</Button>
         <Button variant="outline" size="sm" disabled={!canConfirm} onClick={() => finish(true)}>Finalizar e imprimir</Button>
         <Button size="sm" disabled={!canConfirm} data-testid="payment-confirm-button" onClick={() => finish(false)}>
           {pending ? "Processando…" : "Finalizar pedido"}
         </Button>
+        </div>
       </footer>
       </div>
     </>
