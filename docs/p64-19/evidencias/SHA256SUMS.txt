@@ -1,0 +1,4 @@
+d9552e67c32a69c28a1f61bab6868d947cccc75f9a7eb7ff2e959d53dc78c903  inicio-oito-horas.json
+3e90b7c7cd04ef542f4b9ebf1515b11e8a23c474dfe5f55e70ae3974b9443365  manifesto-web.json
+5c4377d612a2554cc5e140487ac6f38c7c11b7fac444d9893c6d28edfdc0efad  pre-teste.json
+6c03c4b80179b2e3f2183b7cd80dafe6415c031cd7f8da19cf41a326b50ac5a0  SHA256SUMS-C0.txt

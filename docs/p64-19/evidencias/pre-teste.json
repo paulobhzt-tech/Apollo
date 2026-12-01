@@ -1,0 +1,73 @@
+{
+  "duration_s": 120.41625105399999,
+  "preflight": true,
+  "counts": {
+    "http": 15893,
+    "financial_http": 48,
+    "planned_disconnects": 160
+  },
+  "errors": [],
+  "source_commit": "f15637c36b94d0f4fe3354ab91881386229b65d8",
+  "exit_code": 0,
+  "http_latency_ms": {
+    "p50": 17,
+    "p95": 76,
+    "p99": 154
+  },
+  "financial_latency_ms": {
+    "p50": 48,
+    "p95": 242,
+    "p99": 257
+  },
+  "sessions": 50,
+  "cycles": [
+    {
+      "cycle": 1,
+      "stock_expected": 99,
+      "lots": {
+        "p6417-early": 9.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "cycle": 2,
+      "stock_expected": 98,
+      "lots": {
+        "p6417-early": 8.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "cycle": 3,
+      "stock_expected": 97,
+      "lots": {
+        "p6417-early": 7.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    },
+    {
+      "cycle": 4,
+      "stock_expected": 96,
+      "lots": {
+        "p6417-early": 6.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ]
+    }
+  ]
+}

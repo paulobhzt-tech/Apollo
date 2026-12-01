@@ -1,0 +1,8 @@
+{
+  "source_commit": "f15637c36b94d0f4fe3354ab91881386229b65d8",
+  "utc": "2026-12-01T12:57:02.413220+00:00",
+  "event": "start",
+  "duration_target_s": 28800,
+  "sessions": 50,
+  "preflight": false
+}
