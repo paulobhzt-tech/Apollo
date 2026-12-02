@@ -119,7 +119,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == feat/p64-24-apollo-auto-fit && "$P47_BROWSER" == chromium ]]; then
             specs+=(p6424-auto-fit.spec.ts)
           fi
-          if [[ "$GITHUB_REF_NAME" == feat/p64-22-reconstrucao-visual-definitiva || "$GITHUB_REF_NAME" == feat/p64-23-interface-aprovada-implementacao-definitiva ]]; then
+          if [[ "$GITHUB_REF_NAME" == feat/p64-22-reconstrucao-visual-definitiva || "$GITHUB_REF_NAME" == feat/p64-23-interface-aprovada-implementacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-24-interfaces-referencias-validadas ]]; then
             specs=(p6421-payment-precision.spec.ts "${specs[@]}" p6422-purchase-conversion.spec.ts p6422-desktop-mobile.spec.ts)
             if [[ "$P47_BROWSER" == chromium ]]; then
               specs+=(p6422-critical-geometry.spec.ts p6423-ribbon.spec.ts p6424-auto-fit.spec.ts)
@@ -127,6 +127,9 @@ jobs:
           fi
           if [[ "$GITHUB_REF_NAME" == feat/p64-23-interface-aprovada-implementacao-definitiva && "$P47_BROWSER" == chromium ]]; then
             specs+=(p6423-approved-interface.spec.ts)
+          fi
+          if [[ "$GITHUB_REF_NAME" == feat/p64-24-interfaces-referencias-validadas && "$P47_BROWSER" == chromium ]]; then
+            specs+=(p6424-reference-workflows.spec.ts)
           fi
           npx playwright test --config=p47.config.ts "${specs[@]}" --trace retain-on-failure
       - name: Testar interrupção HTTPS com banco próprio
