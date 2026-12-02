@@ -1,0 +1,15 @@
+{
+  "source_commit": "adfa9b2e2b9bfdba78015087693db0901b9b9de9",
+  "workflow_run": 46919295867,
+  "artifact_id": 15627677055,
+  "chromium_tests": 24,
+  "failures": 0,
+  "reported_capture_case": {
+    "name": "captura doze módulos com banco fictício",
+    "classname": "p6424-module-captures.spec.ts",
+    "time": "38.628"
+  },
+  "global_width_checks": 2184,
+  "backend_tests": 502,
+  "backend_subtests": 3
+}
