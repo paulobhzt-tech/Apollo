@@ -1,0 +1,72 @@
+{
+  "run": 46951620531,
+  "code_commit": "3162be2b7cd3994b12060c47659283e1efe97daa",
+  "ci_commit": "14a2ae8d4290baa511ee2d75cedcdfcaad8a5782",
+  "phases": [
+    {
+      "sessions": 10,
+      "duration_seconds": 30,
+      "requests": 2723,
+      "throughput_rps": 90.42293325672122,
+      "p50_seconds": 0.009364215999994485,
+      "p99_seconds": 0.03661782200001085,
+      "p95_seconds": 0.01957965100001502,
+      "max_seconds": 0.06901086700000292,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 30,
+      "duration_seconds": 30,
+      "requests": 6344,
+      "throughput_rps": 210.18250963425317,
+      "p50_seconds": 0.046271594999979015,
+      "p99_seconds": 0.12916887199997973,
+      "p95_seconds": 0.0927796590000014,
+      "max_seconds": 0.14335080000000744,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 50,
+      "duration_seconds": 30,
+      "requests": 7788,
+      "throughput_rps": 258.0652341042505,
+      "p50_seconds": 0.09976353100000779,
+      "p99_seconds": 0.1862552320000077,
+      "p95_seconds": 0.17058600300001103,
+      "max_seconds": 0.20539436600000727,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 100,
+      "duration_seconds": 30,
+      "requests": 9462,
+      "throughput_rps": 312.10209532982145,
+      "p50_seconds": 0.2283962080000208,
+      "p99_seconds": 0.36006487800000286,
+      "p95_seconds": 0.321336070000001,
+      "max_seconds": 0.4197505019999994,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    }
+  ],
+  "financial_burst": {
+    "financial_p95_seconds": 0.6507524840000087,
+    "financial_p50_seconds": 0.5121471569999869,
+    "financial_p99_seconds": 0.6576192130000038,
+    "replays": 25,
+    "financial_http_errors": 0,
+    "concurrent_requests": 50,
+    "unique_sales": 25,
+    "stock_before": 100.0,
+    "stock_after": 75.0,
+    "cash_expected": 125,
+    "cash_difference": 0.0
+  }
+}
