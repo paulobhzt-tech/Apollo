@@ -1,5 +1,6 @@
 """Order domain helpers shared by PDV, tables, delivery and public routers."""
 import json
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP, localcontext
@@ -8,10 +9,11 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from lib.audit import audit_event
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
-from lib.db import db
+from lib.db import PIX_REFERENCE_INDEX, db
 from models.schemas import CustomerMove, Invoice, InvoiceItem, KitchenItem, KitchenTicket, OrderItem, OrderItemIn, PayIn, PRODUCT_CHANNELS, ProductChannel, StockMove
 
 TZ = ZoneInfo("America/Sao_Paulo")
@@ -339,22 +341,59 @@ def card_payment_audit(pay: PayIn) -> dict:
     return {"card_transactions": json.dumps(entries, ensure_ascii=False, separators=(",", ":"))} if entries else {}
 
 
-def validate_payment_details(pay: PayIn) -> None:
+def validate_payment_details(pay: PayIn) -> list[str]:
     if pay.discount != round(pay.discount, 2):
         raise HTTPException(400, "Informe o desconto em reais e centavos")
-    references = set()
+    references = {}
     for payment in pay.payments:
         if payment.amount != round(payment.amount, 2):
             raise HTTPException(400, "Informe cada pagamento em reais e centavos")
-        if payment.method != "pix" or payment.details is None:
+        if payment.method != "pix":
             continue
         details = payment.details
-        reference = details.reference.strip().casefold()
-        if not details.pix_received or not reference:
+        if details is None or not details.pix_received or not details.reference.strip():
             raise HTTPException(400, "Confirme o recebimento e informe a referência do PIX manual")
+        reference = details.reference.strip().casefold()
         if reference in references:
             raise HTTPException(400, "Referência PIX repetida neste pagamento")
-        references.add(reference)
+        references[reference] = details.reference.strip()
+    return list(references.values())
+
+
+async def manual_pix_fields(references: list[str], *, session=None) -> dict:
+    if not references:
+        return {}
+    # Startup builds indexes in the background. Do not settle until MongoDB can enforce exclusivity.
+    index = (await db.orders.index_information()).get(PIX_REFERENCE_INDEX, {})
+    if not index.get("unique") or index.get("key") != [("manual_pix_references", 1)]:
+        raise HTTPException(503, "Proteção de referências PIX indisponível. Aguarde e tente novamente.")
+    historical_match = await db.orders.find_one({
+        "manual_pix_references": {"$exists": False},
+        "payments": {"$elemMatch": {
+            "method": "pix",
+            "details.reference": {"$in": [re.compile(r"^\s*" + re.escape(ref) + r"\s*$", re.IGNORECASE)
+                                          for ref in references]},
+        }},
+    }, {"_id": 1}, **_session_args(session))
+    if historical_match:
+        raise HTTPException(409, "Referência PIX já registrada. Confira o comprovante.")
+    return {"manual_pix_references": [ref.casefold() for ref in references]}
+
+
+def reject_duplicate_pix(error: DuplicateKeyError) -> None:
+    details = error.details or {}
+    if (details.get("keyPattern") == {"manual_pix_references": 1}
+            or f"index: {PIX_REFERENCE_INDEX} " in details.get("errmsg", "")):
+        raise HTTPException(409, "Referência PIX já registrada. Confira o comprovante.") from error
+
+
+async def insert_payment_receipt(receipt: dict, references: list[str], *, session) -> None:
+    fields = await manual_pix_fields(references, session=session)
+    try:
+        await db.orders.insert_one({**receipt, **fields}, session=session)
+    except DuplicateKeyError as error:
+        reject_duplicate_pix(error)
+        raise
 
 
 def payment_service_fee(subtotal: float, percentage: float) -> float:
@@ -373,7 +412,7 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
     sub = compute_subtotal(order)
     if sub <= 0:
         raise HTTPException(400, "Pedido sem itens")
-    validate_payment_details(pay)
+    references = validate_payment_details(pay)
     if pay.discount > sub:
         raise HTTPException(400, "Desconto maior que o subtotal")
     service = payment_service_fee(sub, pay.service_pct)
@@ -400,15 +439,20 @@ async def finalize_payment(order: dict, pay: PayIn, actor: dict | None = None, *
         upd["customer.cpf"] = pay.customer_cpf
     if customer_id:
         upd["fiado_customer_id"] = customer_id
-    result = await db.orders.update_one(
-        {"id": order["id"], "status": "aberto", "items": order["items"]},
-        {"$set": upd, "$push": {"audit_events": audit_event(
-            "payment_recorded", actor or {}, correlation=order.get("client_ref") or "",
-            reason=pay.discount_reason.strip(),
-            values={**{k: upd[k] for k in ("total", "discount", "service_fee", "change")},
-                    "payment_methods": [payment.method for payment in pay.payments], **card_payment_audit(pay)},
-        )}}, **_session_args(session),
-    )
+    upd.update(await manual_pix_fields(references, session=session))
+    try:
+        result = await db.orders.update_one(
+            {"id": order["id"], "status": "aberto", "items": order["items"]},
+            {"$set": upd, "$push": {"audit_events": audit_event(
+                "payment_recorded", actor or {}, correlation=order.get("client_ref") or "",
+                reason=pay.discount_reason.strip(),
+                values={**{k: upd[k] for k in ("total", "discount", "service_fee", "change")},
+                        "payment_methods": [payment.method for payment in pay.payments], **card_payment_audit(pay)},
+            )}}, **_session_args(session),
+        )
+    except DuplicateKeyError as error:
+        reject_duplicate_pix(error)
+        raise
     if result.modified_count != 1:
         raise HTTPException(409, "Pedido alterado ou já pago. Confira o histórico antes de tentar novamente.")
     if customer_id:

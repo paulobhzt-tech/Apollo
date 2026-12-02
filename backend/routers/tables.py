@@ -18,7 +18,7 @@ from lib.auth import authenticated_identity, cancel_authorizer, current_user, re
 from lib.db import db
 from lib.sync_identity import sync_context, validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
-from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table,
+from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table, insert_payment_receipt,
                         move_stock, new_order, next_seq, now, order_for_operator, payment_service_fee, record_fiado_payment, refresh_totals,
                         validate_fiado_payment, validate_methods, validate_payment_details)
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
@@ -1021,7 +1021,7 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
             return {"order": previous, "invoice": None}
         if body.payment.emit_invoice:
             raise HTTPException(400, "Emissão fiscal parcial ainda não habilitada. Use comprovante não fiscal.")
-        validate_payment_details(body.payment)
+        references = validate_payment_details(body.payment)
         await validate_methods([p.method for p in body.payment.payments])
         if any(p.method in ("credito", "debito") and not p.brand for p in body.payment.payments):
             raise HTTPException(400, "Informe a bandeira do cartão")
@@ -1098,7 +1098,7 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
             cmv=round(sum(i["qty"] * i.get("unit_cost", 0) for i in chosen), 2)).model_dump()
         receipt["parent_order_id"] = order["id"]
         receipt["partial_table_id"] = id
-        await db.orders.insert_one(dict(receipt), session=session)
+        await insert_payment_receipt(receipt, references, session=session)
         close_table = (remaining_sub == 0 and not any(not item.get("cancelled") for item in remaining)
                        and not await has_pending_table_tickets(order["id"], session=session))
         update = partial_settlement_closure(user) if close_table else {"$set": {}}

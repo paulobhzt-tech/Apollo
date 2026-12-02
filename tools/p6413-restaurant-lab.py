@@ -142,7 +142,9 @@ async def main():
         async def pay(index, table, payment):
             path = "/tables/" + table["id"] + "/pay"
             reference = uuid4().hex
-            body = {"expected_order_id": table["order_id"], "payments": payment, "emit_invoice": False}
+            methods = [{**entry, "details": {"reference": reference, "pix_received": True}}
+                       if entry["method"] == "pix" else entry for entry in payment]
+            body = {"expected_order_id": table["order_id"], "payments": methods, "emit_invoice": False}
             first, second = await asyncio.gather(
                 call(cashiers[index % 2], path, body, reference),
                 call(cashiers[index % 2], path, body, reference),

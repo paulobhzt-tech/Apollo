@@ -122,7 +122,8 @@ test('P58 two cashiers reconcile 25 sales while a disconnected waiter retains an
         client_ref: `${salePrefix}-${index}`,
         expected_cash_session_id: sessions[cashier].id,
         items: [{ product_id: 'p40product', qty: 1 }],
-        payments: [{ method: 'dinheiro', amount: 6 }, { method: 'pix', amount: 4 }],
+        payments: [{ method: 'dinheiro', amount: 6 },
+          { method: 'pix', amount: 4, details: { reference: salePrefix + '-' + index, pix_received: true } }],
         emit_invoice: false, send_to_kitchen: false,
       };
       return Promise.all([

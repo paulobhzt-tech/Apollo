@@ -51,7 +51,7 @@ test('real API: two cashiers and waiter, shared table, mixed payments and replay
     expect(replay.items).toEqual(first.items);
     expect(replay.total).toBe(60);
     const sale = {client_ref:'p40-sale-'+suffix,items:[{product_id:'p40product',qty:1}],
-      payments:[{method:'pix',amount:3},{method:'credito',brand:'visa',amount:2},{method:'dinheiro',amount:5}],emit_invoice:false};
+      payments:[{method:'pix',amount:3,details:{reference:'p40-sale-'+suffix,pix_received:true}},{method:'credito',brand:'visa',amount:2},{method:'dinheiro',amount:5}],emit_invoice:false};
     const [paid, moved] = await Promise.all([
       call(c2,'POST','/pdv/sale',sale),
       call(c1,'POST','/tables/'+t1.id+'/transfer',{target_table_id:t2.id})
@@ -67,7 +67,7 @@ test('real API: two cashiers and waiter, shared table, mixed payments and replay
     expect(partialReplay.order.id).toBe(partialPaid.order.id);
     const remaining = await call(c2,'GET','/tables/'+t2.id+'/order');
     expect(remaining.total).toBe(50);
-    await call(c2,'POST','/tables/'+t2.id+'/pay',{payments:[{method:'pix',amount:50}],emit_invoice:false});
+    await call(c2,'POST','/tables/'+t2.id+'/pay',{payments:[{method:'pix',amount:50,details:{reference:'p40-table-payment-'+suffix,pix_received:true}}],emit_invoice:false});
     await call(admin,'POST','/orders/'+paid.order.id+'/cancel',{reason:'P40 estorno ficticio'});
     const tables = await call(c1,'GET','/tables');
     expect(tables.find((t:any)=>t.id===t2.id).status).toBe('livre');

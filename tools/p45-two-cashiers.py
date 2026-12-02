@@ -42,7 +42,8 @@ try:
         c=a if i%2==0 else b
         payload={"client_ref":prefix+"-sale-"+str(i//2)+"-"+str(i%2),
             "items":[{"product_id":"p40product","qty":1}],
-            "payments":[{"method":"dinheiro","amount":8},{"method":"pix","amount":4}],
+            "payments":[{"method":"dinheiro","amount":8},{"method":"pix","amount":4,
+                         "details":{"reference":prefix+"-sale-"+str(i//2)+"-"+str(i%2),"pix_received":True}}],
             "emit_invoice":False,"send_to_kitchen":False}
         result=call(c,"/pdv/sale",payload)
         assert result["order"]["change"]==2
@@ -77,7 +78,8 @@ try:
     assert changed.status_code==409,changed.text
     other=b.post("/api/pdv/sale",json={"client_ref":prefix+"-sale-0-0",
         "items":[{"product_id":"p40product","qty":1}],
-        "payments":[{"method":"dinheiro","amount":8},{"method":"pix","amount":4}],
+        "payments":[{"method":"dinheiro","amount":8},{"method":"pix","amount":4,
+                         "details":{"reference":prefix+"-sale-0-0","pix_received":True}}],
         "emit_invoice":False,"send_to_kitchen":False})
     assert other.status_code==403,other.text
     admin=connect("p40admin")
@@ -135,7 +137,8 @@ try:
     assert unbound_response.status_code==422,unbound_response.text
     assert db.orders.count_documents({"client_ref":{"$in":[stale_payload["client_ref"],unbound["client_ref"]]}})==0
     last_sale=call(a,"/pdv/sale",{"client_ref":prefix+"-last-item","items":[{"product_id":"p40product","qty":1}],
-        "payments":[{"method":"dinheiro","amount":8},{"method":"pix","amount":4}],
+        "payments":[{"method":"dinheiro","amount":8},{"method":"pix","amount":4,
+                         "details":{"reference":prefix+"-last-item","pix_received":True}}],
         "emit_invoice":False,"send_to_kitchen":False})["order"]
     call(admin,"/orders/"+last_sale["id"]+"/items/"+last_sale["items"][0]["id"]+"/refund",
         {"reason":"P45 ultimo item de pagamento misto"})

@@ -15,6 +15,7 @@ client = AsyncIOMotorClient(mongo_url, tz_aware=True)
 db = client[os.environ["DB_NAME"]]
 
 logger = logging.getLogger(__name__)
+PIX_REFERENCE_INDEX = "manual_pix_reference"
 
 
 def _id_idx() -> IndexModel:
@@ -51,6 +52,7 @@ INDEXES: dict[str, list[IndexModel]] = {
                IndexModel([("channel", ASCENDING), ("created_at", DESCENDING)], name="channel_created"),
                IndexModel([("cash_session_id", ASCENDING)], name="cash_session"),
                IndexModel([("parent_order_id", ASCENDING)], name="partial_parent", sparse=True),
+               IndexModel([("manual_pix_references", ASCENDING)], name=PIX_REFERENCE_INDEX, unique=True, sparse=True),
                IndexModel([("client_ref", ASCENDING)], name="client_ref", unique=True,
                           partialFilterExpression={"client_ref": {"$type": "string"}})],
     "kitchen_tickets": [_id_idx(), IndexModel([("order_id", ASCENDING), ("created_at", DESCENDING)], name="order_created"),

@@ -58,7 +58,8 @@ try:
     stock=db.ingredients.find_one({"id":"p40ing"})["stock"]
     def sale(i):
         payload={"client_ref":f"p43-financial-{i//2}","items":[{"product_id":"p40product","qty":1}],
-                 "payments":[{"method":"dinheiro","amount":5},{"method":"pix","amount":5}],
+                 "payments":[{"method":"dinheiro","amount":5},{"method":"pix","amount":5,
+                              "details":{"reference":f"p43-financial-{i//2}","pix_received":True}}],
                  "emit_invoice":False,"send_to_kitchen":False}
         return post(clients[0],"/pdv/sale",payload)["order"]["id"]
     # Distinct connections with the SAME authenticated operator: duplicate pairs must

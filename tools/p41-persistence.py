@@ -107,7 +107,8 @@ try:
         stock_before = db.ingredients.find_one({"id": "p40ing"})["stock"]
         cash = post(old, "/cash/open", {"opening_amount": 0, "note": "P41 fictitious rollback"})
         payload = {"client_ref": "p41-rollback-reference", "items": [{"product_id": "p40product", "qty": 1}],
-                   "payments": [{"method": "pix", "amount": 10}], "emit_invoice": False, "send_to_kitchen": False}
+                   "payments": [{"method": "pix", "amount": 10,
+                                 "details": {"reference": "p41-rollback-reference", "pix_received": True}}], "emit_invoice": False, "send_to_kitchen": False}
         paid = post(old, "/pdv/sale", payload)
         assert post(old, "/pdv/sale", payload)["order"]["id"] == paid["order"]["id"]
         post(old, "/cash/close", {"expected_session_id": cash["id"], "counted_amount": 0,

@@ -12,7 +12,7 @@ from lib.cash_register_gate import cash_register_gate
 from lib.cash_scope import cash_scope, claim_cash
 from lib.db import db
 from lib.operation_receipts import operation_device, run_operation
-from lib.orders import (card_payment_audit, current_cash, free_table, method_totals, next_seq,
+from lib.orders import (card_payment_audit, current_cash, free_table, insert_payment_receipt, method_totals, next_seq,
                         now, validate_methods, validate_payment_details)
 from models.schemas import Order, PayIn, Refund
 from routers.operations import record_refund_adjustment
@@ -163,13 +163,11 @@ async def pay_share(order_id: str, share_id: str, body: SharePayment, request: R
         division = order["bill_division"]
         share = share_at(division, share_id, body.share_revision)
         pay = body.payment
-        validate_payment_details(pay)
+        references = validate_payment_details(pay)
         if pay.discount or pay.service_pct or pay.emit_invoice or any(p.method == "fiado" for p in pay.payments):
             raise HTTPException(400, "Use pagamento não fiscal sem desconto, serviço ou fiado nesta cota.")
         if any(p.method in ("credito", "debito") and not p.brand for p in pay.payments):
             raise HTTPException(400, "Informe a bandeira do cartão.")
-        if any(p.method == "pix" and p.details is None for p in pay.payments):
-            raise HTTPException(400, "Confirme o PIX manual e informe a referência.")
         if len(pay.payments) > 20:
             raise HTTPException(400, "Use até 20 lançamentos em cada recebimento.")
         await validate_methods([p.method for p in pay.payments])
@@ -201,7 +199,7 @@ async def pay_share(order_id: str, share_id: str, body: SharePayment, request: R
             waiter_id=order.get("waiter_id"), waiter_name=order.get("waiter_name", ""),
             cash_session_id=cash["id"], audit_events=[event], bill_share_id=share_id, parent_order_id=order_id).model_dump()
         receipt["bill_terminal_id"] = operation_device(request)
-        await db.orders.insert_one(dict(receipt), session=session)
+        await insert_payment_receipt(receipt, references, session=session)
         share["confirmed_cents"] += body.amount_cents
         share["revision"] += 1
         share["payments"].append({"id": receipt["id"], "number": number, "amount_cents": body.amount_cents,

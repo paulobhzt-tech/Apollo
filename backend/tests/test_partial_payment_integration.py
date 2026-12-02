@@ -7,7 +7,7 @@ import pytest
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 from fastapi import HTTPException
 
-from lib.db import db
+from lib.db import PIX_REFERENCE_INDEX, db
 from lib.orders import allocate_item_refund, method_totals
 from models.schemas import CancelIn, Order, OrderItem, PayIn, Payment, Table
 from routers.operations import refund_item
@@ -141,7 +141,9 @@ async def test_partial_payment_replay_and_cash_reconciliation(scenario):
         # Attempt to pay more than the remaining quantity: no new sale.
         body2 = PartialPaymentIn(quantities={order["items"][0]["id"]: 4},
                                  client_ref="partial-" + uuid.uuid4().hex,
-                                 payment=PayIn(payments=[Payment(method="pix", amount=40)], emit_invoice=False))
+                                 payment=PayIn(payments=[Payment(method="pix", amount=40, details={
+                                     "reference": uuid.uuid4().hex, "pix_received": True,
+                                 })], emit_invoice=False))
         with pytest.raises(HTTPException) as err:
             await pay_partial_bill(table["id"], body2, {})
         assert err.value.status_code == 400
@@ -238,6 +240,7 @@ async def test_partial_payment_rejects_stale_preview_and_records_shared_payer(sc
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_concurrent_partial_payments_cannot_oversell(scenario):
+    await db.orders.create_index("manual_pix_references", name=PIX_REFERENCE_INDEX, unique=True, sparse=True)
     table, order = scenario
     cash_id = "cash-" + uuid.uuid4().hex
     await db.tables.insert_one(table)
@@ -247,7 +250,9 @@ async def test_concurrent_partial_payments_cannot_oversell(scenario):
         def request():
             return PartialPaymentIn(quantities={order["items"][0]["id"]: 4},
                                     client_ref="partial-" + uuid.uuid4().hex,
-                                    payment=PayIn(payments=[Payment(method="pix", amount=40)], emit_invoice=False))
+                                    payment=PayIn(payments=[Payment(method="pix", amount=40, details={
+                                        "reference": uuid.uuid4().hex, "pix_received": True,
+                                    })], emit_invoice=False))
         results = await asyncio.gather(pay_partial_bill(table["id"], request(), {}),
                                        pay_partial_bill(table["id"], request(), {}),
                                        return_exceptions=True)
@@ -261,6 +266,73 @@ async def test_concurrent_partial_payments_cannot_oversell(scenario):
         await db.orders.delete_many({"$or": [{"id": order["id"]}, {"parent_order_id": order["id"]}]})
         await db.tables.delete_one({"id": table["id"]})
         await db.cash_sessions.delete_one({"id": cash_id})
+
+
+async def test_pix_reference_is_unique_across_cashiers_and_survives_replay(monkeypatch):
+    from fastapi import FastAPI, Header
+    from httpx import ASGITransport, AsyncClient
+    from lib.auth import current_user
+    from routers.operations import router
+
+    if not db.name.startswith("apollo_partial_ci"):
+        pytest.skip("O cenário usa um banco descartável")
+    monkeypatch.setenv("APOLLO_CASH_MODE", "operator")
+    prefix = "pix-" + uuid.uuid4().hex
+    product = {"id": prefix, "name": "Espetinho fictício", "active": True,
+               "category_id": prefix, "price": 10}
+    actor_ids = [prefix + "-a", prefix + "-b"]
+    cash_ids = [actor + "-cash" for actor in actor_ids]
+    legacy_id = prefix + "-legacy"
+    await db.orders.create_index("manual_pix_references", name=PIX_REFERENCE_INDEX, unique=True, sparse=True)
+    await db.products.insert_one(product)
+    await db.cash_sessions.insert_many([
+        {"id": cash_id, "opened_by_id": actor, "status": "aberto"}
+        for cash_id, actor in zip(cash_ids, actor_ids)
+    ])
+    await db.orders.insert_one({"id": legacy_id, "status": "cancelado", "payments": [
+        {"method": "pix", "amount": 10, "details": {"reference": " " + legacy_id.upper() + " ", "pix_received": True}},
+    ]})
+    app = FastAPI()
+    app.include_router(router)
+
+    async def fixture_actor(x_actor: str = Header()):
+        return {"id": x_actor, "name": "Operador fictício", "role": "caixa"}
+
+    app.dependency_overrides[current_user] = fixture_actor
+
+    def payload(client_ref, reference):
+        return {"client_ref": client_ref, "items": [{"product_id": prefix, "qty": 1}],
+                "payments": [{"method": "pix", "amount": 10, "details": {
+                    "reference": reference, "pix_received": True,
+                }}], "emit_invoice": False, "send_to_kitchen": False}
+
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            attempts = [payload(actor_ids[0], prefix), payload(actor_ids[1], " " + prefix.upper() + " ")]
+
+            async def pay(index, body):
+                return await client.post("/pdv/sale", json=body, headers={"X-Actor": actor_ids[index]})
+
+            results = await asyncio.gather(*(pay(index, body) for index, body in enumerate(attempts)))
+            assert sorted(result.status_code for result in results) == [200, 409]
+            winner = next(index for index, result in enumerate(results) if result.status_code == 200)
+            receipt_id = results[winner].json()["order"]["id"]
+            replay = await pay(winner, attempts[winner])
+            assert replay.status_code == 200
+            assert replay.json()["order"]["id"] == receipt_id
+            changed = await pay(winner, payload(actor_ids[winner], prefix + "-changed"))
+            assert changed.status_code == 422
+            assert await db.orders.count_documents({"manual_pix_references": prefix}) == 1
+            assert await db.orders.count_documents({"client_ref": {"$in": actor_ids}}) == 1
+
+            historical = await pay(0, payload(prefix + "-history-attempt", legacy_id))
+            assert historical.status_code == 409
+            independent = await pay(1, payload(prefix + "-second", prefix + "-second"))
+            assert independent.status_code == 200
+    finally:
+        await db.orders.delete_many({"$or": [{"id": legacy_id}, {"client_ref": {"$regex": "^" + prefix}}]})
+        await db.products.delete_one({"id": prefix})
+        await db.cash_sessions.delete_many({"id": {"$in": cash_ids}})
 
 
 async def test_two_cashiers_settle_separate_shares_after_requoting(scenario, monkeypatch):

@@ -8,7 +8,12 @@ from fastapi import HTTPException
 
 from lib import orders
 from lib.auth import require
-from models.schemas import PayIn, Payment
+from models.schemas import PayIn, Payment, PaymentDetails
+
+
+def confirmed_pix(amount):
+    return Payment(method="pix", amount=amount,
+                   details=PaymentDetails(reference="TESTE-PIX", pix_received=True))
 
 
 @pytest.fixture
@@ -25,8 +30,13 @@ def payment_context(monkeypatch):
         saved.update(change["$set"])
         return SimpleNamespace(modified_count=1)
 
-    collection = SimpleNamespace(update_one=AsyncMock(side_effect=update),
-                                 find_one=AsyncMock(side_effect=lambda *_a, **_k: deepcopy(saved)))
+    collection = SimpleNamespace(
+        update_one=AsyncMock(side_effect=update),
+        find_one=AsyncMock(side_effect=lambda query, *_a, **_k: deepcopy(saved) if "id" in query else None),
+        index_information=AsyncMock(return_value={orders.PIX_REFERENCE_INDEX: {
+            "unique": True, "key": [("manual_pix_references", 1)],
+        }}),
+    )
     methods = Mock()
     methods.find.return_value.to_list = AsyncMock(return_value=[])
     monkeypatch.setattr(orders, "db", SimpleNamespace(orders=collection, payment_methods=methods))
@@ -59,7 +69,7 @@ async def test_cash_payment_reconciles_change_discount_service_and_cost(payment_
 async def test_split_simulated_payment_preserves_methods_and_brand(payment_context):
     order, _, _, _ = payment_context
     paid, _ = await orders.finalize_payment(order, PayIn(payments=[
-        Payment(method="pix", amount=5),
+        confirmed_pix(5),
         Payment(method="credito", amount=15, brand="visa"),
     ], emit_invoice=False))
     assert orders.method_totals([paid], with_brand=True) == {"pix": 5, "credito:visa": 15}
@@ -69,7 +79,7 @@ async def test_split_simulated_payment_preserves_methods_and_brand(payment_conte
 @pytest.mark.asyncio
 @pytest.mark.parametrize("payments,discount,expected", [
     ([Payment(method="dinheiro", amount=19)], 0, "insuficiente"),
-    ([Payment(method="pix", amount=30)], 0, "Troco"),
+    ([confirmed_pix(30)], 0, "Troco"),
     ([Payment(method="credito", amount=20)], 0, "bandeira"),
     ([Payment(method="dinheiro", amount=30)], 21, "Desconto"),
 ])
@@ -104,7 +114,7 @@ async def test_disabled_method_never_settles(payment_context):
     order, collection, methods, _ = payment_context
     methods.find.return_value.to_list.return_value = [{"key": "pix", "active": False, "name": "PIX"}]
     with pytest.raises(HTTPException) as exc:
-        await orders.finalize_payment(order, PayIn(payments=[Payment(method="pix", amount=20)], emit_invoice=False))
+        await orders.finalize_payment(order, PayIn(payments=[confirmed_pix(20)], emit_invoice=False))
     assert exc.value.status_code == 400
     assert "desativada" in exc.value.detail
     collection.update_one.assert_not_awaited()
@@ -195,8 +205,8 @@ async def test_catalog_availability_is_enforced_at_order_entry(monkeypatch, chan
 
 
 def test_manual_pix_requires_explicit_receipt_and_distinct_transaction_references():
-    from models.schemas import PaymentDetails
-
+    with pytest.raises(HTTPException, match="Confirme o recebimento"):
+        orders.validate_payment_details(PayIn(payments=[Payment(method="pix", amount=10)]))
     details = PaymentDetails(reference="TEST-PIX-001")
     payment = Payment(method="pix", amount=10, details=details)
     with pytest.raises(HTTPException, match="Confirme o recebimento"):

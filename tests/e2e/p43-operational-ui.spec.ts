@@ -464,7 +464,8 @@ async function runConcurrentCashiers() {
       const payload = {
         client_ref: prefix + '-' + sale,
         items: [{ product_id: 'p41portion', qty: 1 }],
-        payments: [{ method: 'dinheiro', amount: 5 }, { method: 'pix', amount: 10 }],
+        payments: [{ method: 'dinheiro', amount: 5 },
+          { method: 'pix', amount: 10, details: { reference: prefix + '-' + sale, pix_received: true } }],
         emit_invoice: false,
         send_to_kitchen: false,
       };
