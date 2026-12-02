@@ -112,14 +112,17 @@ try:
     call(admin,"/orders/"+ids[1]+"/items/"+historical["items"][0]["id"]+"/refund",
         {"reason":"P45 estorno de item de turno anterior"})
     refund_summary=call(admin,"/cash/current")
-    assert refund_summary["expected_cash"]==84,refund_summary
+    # Each R$10 receipt applied R$6 cash (R$8 tendered less R$2 change) and R$4 PIX.
+    # Reversing two receipts withdraws R$12 from the drawer and reverses R$8 PIX.
+    assert refund_summary["expected_cash"]==88,refund_summary
+    assert refund_summary["totals_by_method"]=={"dinheiro":-12,"pix":-8},refund_summary
     assert len(refund_summary["refund_adjustments"])==2,refund_summary
     assert db.cash_sessions.find_one({"id":ca["id"]})["expected_cash"]==140
     assert db.cash_sessions.find_one({"id":cb["id"]})["expected_cash"]==90
-    refund_closed=call(admin,"/cash/close",{"counted_amount":84,"expected_session_id":refund_cash["id"],
+    refund_closed=call(admin,"/cash/close",{"counted_amount":88,"expected_session_id":refund_cash["id"],
         "expected_financial_revision":refund_summary["financial_revision"]})
     assert refund_closed["difference"]==0
-    # Refunding the last item must retain the actual cash outflow of a mixed receipt.
+    # Refunding the last item reverses the net amounts applied by both methods.
     last_cash=call(a,"/cash/open",{"opening_amount":100})
     stale_payload={"client_ref":prefix+"-stale-shift","sync_context":identity,"expected_cash_session_id":ca["id"],
         "items":[{"product_id":"p40product","qty":1}],"payments":[{"method":"dinheiro","amount":10}],
@@ -137,9 +140,9 @@ try:
     call(admin,"/orders/"+last_sale["id"]+"/items/"+last_sale["items"][0]["id"]+"/refund",
         {"reason":"P45 ultimo item de pagamento misto"})
     last_summary=call(a,"/cash/current")
-    assert last_summary["expected_cash"]==96,last_summary
-    assert last_summary["totals_by_method"]=={"dinheiro":-4,"pix":4},last_summary
-    last_closed=call(a,"/cash/close",{"counted_amount":96,"expected_session_id":last_cash["id"],
+    assert last_summary["expected_cash"]==100,last_summary
+    assert last_summary["totals_by_method"]=={"dinheiro":0,"pix":0},last_summary
+    last_closed=call(a,"/cash/close",{"counted_amount":100,"expected_session_id":last_cash["id"],
         "expected_financial_revision":last_summary["financial_revision"]})
     assert last_closed["difference"]==0
     # A new sale racing a reviewed closing is either rolled back or forces a recount.
