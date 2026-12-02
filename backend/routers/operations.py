@@ -19,7 +19,7 @@ from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.db import db
 from lib.operation_receipts import operation_device, run_operation, with_device_transaction
 from lib.operation_receipts import with_order_transaction as order_transaction
-from lib.orders import (MARKET_FEES, allocate_item_refund, build_items, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
+from lib.orders import (MARKET_FEES, allocate_item_refund, build_items, commercial_sales_count, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
                         fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, refresh_totals)
 from models.schemas import (CancelIn, CashCloseIn, CashMovement, CashMoveIn, CashOpenIn, CashSession,
                             DeliveryStatusIn, EmitInvoiceIn, Invoice, KitchenTicket, Order, OrderItem,
@@ -483,7 +483,7 @@ async def cash_summary(s: dict, *, session=None) -> dict:
         {"status": "pago"},
         {"status": "cancelado", "total": 0, "refunds.0": {"$exists": True},
          "cancellation_kind": {"$ne": "full"}},
-    ]}, {"_id": 0, "status": 1, "payments": 1, "change": 1, "total": 1, "refunds": 1}, **options).to_list(None)
+    ]}, {"_id": 0, "status": 1, "payments": 1, "change": 1, "total": 1, "refunds": 1, "bill_share_id": 1, "parent_order_id": 1}, **options).to_list(None)
     totals = method_totals(orders, with_brand=True)
     receipts = {}
     async for receipt in db.customer_moves.find({"cash_session_id": s["id"], "type": "pagamento"}, {"_id": 0}, **options):
@@ -509,7 +509,7 @@ async def cash_summary(s: dict, *, session=None) -> dict:
     sup = sum(m["amount"] for m in s.get("movements", []) if m["type"] == "suprimento")
     san = sum(m["amount"] for m in s.get("movements", []) if m["type"] == "sangria")
     s["totals_by_method"] = totals
-    s["sales_count"] = sum(o.get("status", "pago") == "pago" for o in orders)
+    s["sales_count"] = commercial_sales_count(orders)
     s["sales_total"] = round(sum(o["total"] for o in orders), 2)
     s["expected_cash"] = round(s["opening_amount"] + totals.get("dinheiro", 0) + sup - san, 2)
     if s.get("counted_amount") is not None:

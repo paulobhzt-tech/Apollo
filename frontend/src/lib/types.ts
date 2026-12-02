@@ -142,6 +142,7 @@ export interface Order {
   status: "aberto" | "em_quitacao" | "pago" | "cancelado";
   parent_order_id?: string | null;
   bill_share_id?: string | null;
+  bill_balance_cents?: number | null;
   closed_by_partial_payments?: boolean;
   delivery_status: DeliveryStatus | null;
   subtotal: number;

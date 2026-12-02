@@ -82,7 +82,7 @@ async def update_division(order, division, user, event, session):
     closure = None
     if table and balance == 0 and not await has_pending_table_tickets(order["id"], session=session):
         closure = partial_settlement_closure(user)
-    values = {"bill_division": division}
+    values = {"bill_division": division, "bill_balance_cents": balance}
     events = [event]
     if closure:
         values.update(closure["$set"])
@@ -136,7 +136,7 @@ async def create_division(table_id: str, body: CreateDivision, request: Request,
                                 "refunded_cents": 0, "revision": 0, "payments": []}
                                for name, amount in zip(names, amounts)]}
         result = await db.orders.update_one({"id": order["id"], "status": "aberto", "items": order["items"]},
-            {"$set": {"status": "em_quitacao", "bill_division": division},
+            {"$set": {"status": "em_quitacao", "bill_division": division, "bill_balance_cents": total},
              "$push": {"audit_events": audit_event("bill_division_created", user,
                                                    correlation=division["id"], values={"cents": total})}}, session=session)
         if not result.modified_count:
@@ -303,7 +303,7 @@ async def cancel_division(order_id: str, request: Request, user: dict = Depends(
         if any(share["payments"] for share in division["shares"]):
             raise HTTPException(409, "Divisão com histórico financeiro não pode ser desfeita.")
         result = await db.orders.update_one({"id": order_id, "status": "em_quitacao", "bill_division.version": division["version"]},
-            {"$set": {"status": "aberto"}, "$unset": {"bill_division": ""}, "$push": {
+            {"$set": {"status": "aberto"}, "$unset": {"bill_division": "", "bill_balance_cents": ""}, "$push": {
                 "audit_events": audit_event("bill_division_cancelled", user, correlation=division["id"])
             }}, session=session)
         if not result.modified_count:

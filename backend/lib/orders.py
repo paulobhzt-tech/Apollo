@@ -463,6 +463,20 @@ def pay_key(p: dict) -> str:
     return f"{p['method']}:{p['brand']}" if p.get("brand") else p["method"]
 
 
+def commercial_sales_count(orders) -> int:
+    """Count an attendance once even when several receipts contribute to it."""
+    count = 0
+    split_orders = set()
+    for order in orders:
+        if order.get("status", "pago") != "pago":
+            continue
+        if not order.get("bill_share_id"):
+            count += 1
+        elif order.get("total", 0) > 0:
+            split_orders.add(order["parent_order_id"])
+    return count + len(split_orders)
+
+
 def method_totals(orders: list[dict], with_brand: bool = False) -> dict[str, float]:
     """Net received per payment method (minus change and refunds)."""
     out: dict[str, float] = {}

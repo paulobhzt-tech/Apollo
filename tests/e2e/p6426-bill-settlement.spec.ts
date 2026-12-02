@@ -30,7 +30,7 @@ test("confirma e estorna cotas independentes com reenvio e estoque único", asyn
       await actor.goto("/login");
       await signInFixture(actor, ["p40caixa1", "p40caixa2", "p40garcom"][index]);
       await expect(actor.getByTestId("apollo-ribbon")).toBeVisible();
-      return make(actor.request);
+      return { ...make(actor.request), page: actor };
     }));
     for (const actor of [cashierA, cashierB]) {
       if (!await actor.get("/cash/current")) await success(actor.send("/cash/open", { opening_amount: 100 }));
@@ -81,7 +81,17 @@ test("confirma e estorna cotas independentes com reenvio e estoque único", asyn
     })).status()).toBe(409);
     expect((await waiter.get(route + "/order")).status).toBe("em_quitacao");
     expect((await cashierB.send(orderRoute + "/release", {})).status()).toBe(409);
-    await success(cashierA.send(payRoute(third.id), cash(100)));
+    await cashierA.page.goto("/mesas?numero=88261");
+    await cashierA.page.getByTestId("table-card-88261").click();
+    await cashierA.page.getByRole("button", { name: "Mais opções", exact: true }).click();
+    await cashierA.page.getByRole("menuitem", { name: "Abrir quitação de cotas" }).click();
+    const thirdShare = cashierA.page.getByRole("region", { name: "Pessoa 3" });
+    await thirdShare.getByLabel("Valor a receber").fill("1,00");
+    await thirdShare.getByRole("button", { name: "Receber cota" }).click();
+    await cashierA.page.getByTestId("payment-add-button").click();
+    await cashierA.page.getByTestId("payment-confirm-button").click();
+    await expect(thirdShare).toContainText("Parcial");
+    await expect(thirdShare).toContainText("1,50");
     await success(cashierA.send(payRoute(third.id), cash(150, 1)));
     const settled = await success(cashierB.send(payRoute(fourth.id), cash(250, 0, initialB.id)));
     expect(settled.division.balance_cents).toBe(0);
@@ -107,6 +117,17 @@ test("confirma e estorna cotas independentes com reenvio e estoque único", asyn
     const a = await success(cashierA.send("/cash/close", { counted_amount: initialA.expected_cash + 5, expected_session_id: initialA.id }));
     const b = await success(cashierB.send("/cash/close", { counted_amount: initialB.expected_cash + 3.5, expected_session_id: initialB.id }));
     expect([a.difference, b.difference]).toEqual([0, 0]);
+    if (!await admin.get("/cash/current")) await success(admin.send("/cash/open", { opening_amount: 100 }));
+    const adminCash = await admin.get("/cash/current");
+    const closedShiftRefund = await success(admin.send(reverse, {
+      amount_cents: 150, share_revision: 3, method: "debito:visa", reason: "Estorno de turno fictício encerrado",
+    }));
+    expect(closedShiftRefund.refund.cash_session_id).toBe(adminCash.id);
+    expect(closedShiftRefund.refund.source_cash_session_id).toBe(initialB.id);
+    expect(closedShiftRefund.division.balance_cents).toBe(150);
+    expect((await admin.get("/cash/current")).expected_cash).toBe(adminCash.expected_cash);
+    expect((await cashierB.get("/cash/history")).find((drawer: { id: string }) => drawer.id === initialB.id).difference).toBe(0);
+    expect(await stock()).toBe(initialStock - 1);
     await page.goto("/vendas");
     await page.getByTestId("tab-history-sales").click();
     await page.getByRole("button", { name: new RegExp(`^#${paidA.receipt.number} ·`) }).click();

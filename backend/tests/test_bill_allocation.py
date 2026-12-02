@@ -23,3 +23,15 @@ def test_allocation_reconciles_to_cent(total, mode, values, shares):
 def test_allocation_rejects_invalid_values(total, mode, values):
     with pytest.raises(ValueError):
         allocate_cents(total, mode, values)
+
+
+def test_commercial_count_does_not_duplicate_shared_receipts():
+    from lib.orders import commercial_sales_count
+
+    assert commercial_sales_count([
+        {"status": "pago", "total": 42},
+        {"status": "pago", "total": 7, "bill_share_id": "a", "parent_order_id": "table"},
+        {"status": "pago", "total": 7, "bill_share_id": "b", "parent_order_id": "table"},
+        {"status": "pago", "total": 0, "bill_share_id": "c", "parent_order_id": "refunded"},
+        {"status": "cancelado", "total": 28},
+    ]) == 2

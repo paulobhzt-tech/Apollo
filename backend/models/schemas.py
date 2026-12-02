@@ -404,6 +404,7 @@ class Order(BaseModel):
     closed_by_partial_payments: bool = False
     parent_order_id: str | None = None
     bill_share_id: str | None = None
+    bill_balance_cents: int | None = None
     audit_events: list[dict] = Field(default_factory=list)
     client_ref: Optional[str] = None
     created_at: datetime = Field(default_factory=_now)

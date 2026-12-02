@@ -26,9 +26,15 @@ const STATUS_BADGE: Record<Order["status"], { label: string; cls: string }> = {
   aberto: { label: "Em aberto", cls: "border-amber-400/30 text-amber-800 dark:text-amber-300" },
   cancelado: { label: "Estornado", cls: "border-red-400/30 text-red-700 dark:text-red-300" },
 };
-const orderBadge = (order: Order) => order.closed_by_partial_payments
-  ? { label: "Quitado em partes", cls: STATUS_BADGE.pago.cls }
-  : STATUS_BADGE[order.status];
+const orderBadge = (order: Order) => {
+  if (order.bill_share_id) return { label: "Recibo de cota", cls: STATUS_BADGE.pago.cls };
+  if (order.closed_by_partial_payments) {
+    return (order.bill_balance_cents ?? 0) > 0
+      ? { label: "Saldo reaberto", cls: STATUS_BADGE.em_quitacao.cls }
+      : { label: "Quitado em partes", cls: STATUS_BADGE.pago.cls };
+  }
+  return STATUS_BADGE[order.status];
+};
 const origin = (o: Order) => o.table_label || (o.table_number ? `Mesa ${o.table_number}` : SOURCE_LABEL[o.source]);
 
 export default function Vendas() {
@@ -41,7 +47,7 @@ export default function Vendas() {
   const [target, setTarget] = useState<Target | null>(null);
   const orders = q.isError ? [] : (q.data ?? []).filter(order => {
     if (statusFilter === "todos") return true;
-    if (order.closed_by_partial_payments) return statusFilter === "quitado";
+    if (order.closed_by_partial_payments) return (order.bill_balance_cents ?? 0) > 0 ? statusFilter === "em_quitacao" : statusFilter === "quitado";
     return order.status === statusFilter;
   });
   const s = search.trim().toLowerCase();
@@ -71,6 +77,7 @@ export default function Vendas() {
           className="mt-1 w-full rounded border border-border bg-elevated px-2 py-1.5 text-sm">
           <option value="todos">Todas</option>
           {Object.entries(STATUS_BADGE).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+          <option value="em_quitacao">Cotas ou saldo reaberto</option>
           <option value="quitado">Quitado em partes</option>
         </select>
         {(search || statusFilter !== "todos") && <Button size="sm" variant="ghost" className="mt-1" onClick={() => { setSearch(""); setStatusFilter("todos"); }}>Limpar filtros</Button>}
@@ -175,14 +182,14 @@ function SaleDetails({ order: o, onRequest }: { order: Order; onRequest: (target
         {o.status === "pago" && (
           <Button size="sm" variant="outline" onClick={() => void printSimpleReceipt(o)} data-testid={`history-receipt-${o.number}`}><Printer className="size-3.5" /> Cupom</Button>
         )}
-        {o.bill_share_id && o.parent_order_id && <Button size="sm" variant="outline" onClick={() => setSettlementOpen(true)}>Consultar cotas e estornos</Button>}
+        {(o.bill_share_id || o.bill_balance_cents != null) && <Button size="sm" variant="outline" onClick={() => setSettlementOpen(true)}>Consultar cotas e estornos</Button>}
         {!o.bill_share_id && o.status !== "cancelado" && o.status !== "em_quitacao" && (
           <Button size="sm" variant="destructive" onClick={() => onRequest({ kind: "order", order: o })} data-testid={`history-refund-order-${o.number}`}>
             <RotateCcw className="size-3.5" /> {o.status === "pago" ? "Estornar venda" : "Cancelar pedido"}
           </Button>
         )}
       </div>
-      {settlementOpen && o.parent_order_id && <BillSettlementDialog orderId={o.parent_order_id} onClose={() => setSettlementOpen(false)} />}
+      {settlementOpen && <BillSettlementDialog orderId={o.parent_order_id ?? o.id} onClose={() => setSettlementOpen(false)} />}
     </article>
   );
 }

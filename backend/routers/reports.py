@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from lib.auth import require
 from lib.db import db
 from lib.cash_scope import cash_scope
-from lib.orders import TAX_RATE, TZ, card_fee_table, current_cash, day_bounds, local_today, method_totals
+from lib.orders import commercial_sales_count, TAX_RATE, TZ, card_fee_table, current_cash, day_bounds, local_today, method_totals
 from models.schemas import CardFees, Dashboard, Dre, Expense, ExpenseIn, OkOut, OptionRank
 
 router = APIRouter()
@@ -135,6 +135,7 @@ async def dashboard(_: dict = Depends(require("caixa"))):
     start, end = day_bounds(today)
     orders = await paid_between(start, end)
     revenue = round(sum(o["total"] for o in orders), 2)
+    sales_count = commercial_sales_count(orders)
     hours: dict[str, float] = {f"{h:02d}h": 0 for h in range(10, 24)}
     for o in orders:
         k = f"{o['paid_at'].astimezone(TZ).hour:02d}h"
@@ -151,8 +152,8 @@ async def dashboard(_: dict = Depends(require("caixa"))):
         last7.append({"name": day[8:10] + "/" + day[5:7], "value": round(agg[0]["t"], 2) if agg else 0})
     low = await db.ingredients.find({"min_stock": {"$gt": 0}, "$expr": {"$lte": ["$stock", "$min_stock"]}}, {"_id": 0}).to_list(100)
     return {
-        "date": today, "revenue_today": revenue, "orders_today": len(orders),
-        "avg_ticket": round(revenue / len(orders), 2) if orders else 0,
+        "date": today, "revenue_today": revenue, "orders_today": sales_count,
+        "avg_ticket": round(revenue / sales_count, 2) if sales_count else 0,
         "open_tables": await db.tables.count_documents({"status": {"$in": ["ocupada", "conta"]}}),
         "total_tables": await db.tables.count_documents({}),
         "kitchen_pending": await db.kitchen_tickets.count_documents({"status": {"$in": ["novo", "preparo"]}}),
@@ -276,7 +277,7 @@ async def dre(start: Optional[str] = None, end: Optional[str] = None, _: dict = 
         "start": start, "end": end, "gross_revenue": gross, "discounts": discounts, "marketplace_fees": mfees, "card_fees": card_fees,
         "taxes": taxes, "net_revenue": net_rev, "cmv": cmv, "gross_profit": gross_profit, "commissions": commissions,
         "expenses": expenses, "expenses_by_category": nv(exp_cat), "net_profit": net,
-        "margin_pct": round(net / gross * 100, 1) if gross else 0, "orders": len(orders),
+        "margin_pct": round(net / gross * 100, 1) if gross else 0, "orders": commercial_sales_count(orders),
         "by_payment": nv(payment_totals(orders), {**PAY_LABEL, **{m["key"]: m["name"] for m in await db.payment_methods.find({}, {"_id": 0, "key": 1, "name": 1}).to_list(200)}}), "by_source": nv(by_source, SRC_LABEL),
         "daily": [{"name": k, "value": v} for k, v in sorted(daily.items(), key=lambda x: (x[0][3:], x[0][:2]))],
         "top_products": top_products(orders, 10), "commission_list": commission_list,
