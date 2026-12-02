@@ -957,6 +957,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
         </div>
         {table.order_id && <footer className="apollo-station-footer">
           <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs">
+            {pending.length > 0 && <div><dt className="text-muted-foreground">Rascunho</dt><dd className="font-mono font-semibold" data-testid="table-draft-total">{brl(draftTotal)}</dd></div>}
             <div><dt className="text-muted-foreground">Enviados</dt><dd className="font-semibold">{confirmedCount}</dd></div>
             <div><dt className="text-muted-foreground">Subtotal</dt><dd className="font-semibold">{brl(o?.subtotal ?? table.total)}</dd></div>
             {!!o?.discount && <div><dt className="text-muted-foreground">Desconto</dt><dd>{brl(o.discount)}</dd></div>}

@@ -6,7 +6,7 @@ import { apiGet, apiPut } from "@/lib/api";
 import { Link, NavLink, Navigate, useLocation } from "react-router-dom";
 import {
   Bot, Armchair, Bike, Boxes, ChefHat, LayoutDashboard, LineChart, LogOut, Menu, Music, QrCode, Receipt, ShoppingCart,
-  Users, UtensilsCrossed, Wallet, WifiOff, Wifi, Flame, History, HandCoins, Settings, Printer, Contact, ArrowUpCircle, ArrowDownCircle, Tags, CreditCard, Smartphone, LockKeyhole, Search, Megaphone, ListOrdered, Ellipsis,
+  Users, UtensilsCrossed, Wallet, WifiOff, Wifi, Flame, History, HandCoins, Settings, Printer, Contact, ArrowUpCircle, ArrowDownCircle, Tags, CreditCard, Smartphone, LockKeyhole, Search, Megaphone, ListOrdered, Ellipsis, PanelLeft,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -17,7 +17,7 @@ import { queryClient } from "@/lib/queryClient";
 import { endSession } from "@/lib/session";
 import { errMsg, ROLE_LABEL } from "@/lib/format";
 import { setForcedOffline, syncQueue, useOffline } from "@/lib/offline";
-import type { Role } from "@/lib/types";
+import type { GeneralSettings, Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
@@ -74,6 +74,7 @@ interface MenuSettings {
   buttonSize: MenuSize;
   accent: MenuAccent;
   theme: MenuTheme | null;
+  navigation?: "sidebar" | "ribbon";
 }
 
 const DEFAULT_MENU: MenuSettings = { shortcuts: null, iconSize: "medium", buttonSize: "medium", accent: "apollo", theme: null };
@@ -92,6 +93,7 @@ function readMenu(id: string): MenuSettings {
       iconSize: isSize(saved.iconSize) ? saved.iconSize : DEFAULT_MENU.iconSize,
       buttonSize: isSize(saved.buttonSize) ? saved.buttonSize : DEFAULT_MENU.buttonSize,
       accent: isAccent(saved.accent) ? saved.accent : DEFAULT_MENU.accent,
+      navigation: saved.navigation === "sidebar" || saved.navigation === "ribbon" ? saved.navigation : undefined,
       theme: saved.theme === "light" || saved.theme === "dark" ? saved.theme : null,
     };
   } catch {
@@ -200,13 +202,13 @@ const normalizeMenuSearch = (value: string) =>
 function NavList({ role, onNavigate, search = "" }: { role: Role; onNavigate?: () => void; search?: string }) {
   const normalizedSearch = normalizeMenuSearch(search.trim());
   return (
-    <nav className="flex flex-col gap-1">
+    <nav aria-label="Todas as funções" className="flex flex-col gap-0.5">
       {RIBBON_GROUPS.flatMap(({ label }) => NAV.filter((n) => ribbonGroup(n) === label && n.roles.includes(role) && (!normalizedSearch || normalizeMenuSearch(`${n.label} ${label} ${PRINCIPAL_LABELS[n.to] ?? ""}`).includes(normalizedSearch)))).map((n, idx, arr) => {
         const Icon = ICONS[n.icon];
         const header = idx === 0 || ribbonGroup(arr[idx - 1]) !== ribbonGroup(n);
         return (
           <div key={n.to}>
-          {header && <p className="mb-1 mt-4 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-600 first:mt-0" data-testid={`nav-group-${n.group}`}>{ribbonGroup(n)}</p>}
+          {header && <p className="mb-1 mt-4 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground first:mt-0" data-testid={`nav-group-${n.group}`}>{ribbonGroup(n)}</p>}
           <NavLink
             to={n.to}
             end={n.to === "/"}
@@ -214,8 +216,8 @@ function NavList({ role, onNavigate, search = "" }: { role: Role; onNavigate?: (
             data-testid={`nav-${n.to === "/" ? "painel" : n.to.slice(1)}`}
             className={({ isActive }) =>
               cn(
-                "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-200",
-                isActive ? "bg-primary/12 text-primary" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100",
+                "group flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors duration-200",
+                isActive ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )
             }
           >
@@ -230,13 +232,20 @@ function NavList({ role, onNavigate, search = "" }: { role: Role; onNavigate?: (
 }
 
 function Brand() {
+  const { data } = useQuery({
+    queryKey: ["settings-general"],
+    queryFn: () => apiGet<GeneralSettings>("/settings/general"),
+    staleTime: 60_000,
+  });
+  const businessName = data?.trade_name || data?.company_name;
   return (
-    <Link to="/" className="flex items-center gap-2.5" data-testid="brand-link">
-      <span className="grid size-7 place-items-center rounded bg-primary text-white">
+    <Link to="/" className="flex min-w-0 items-center gap-2" data-testid="brand-link">
+      <span className="grid size-7 shrink-0 place-items-center rounded bg-primary text-primary-foreground">
         <Flame className="size-4" />
       </span>
-      <span className="leading-tight">
+      <span className="min-w-0 leading-tight">
         <span className="block font-heading text-sm font-semibold text-foreground" data-testid="brand-name">Apollo PDV</span>
+        {businessName && <span className="block max-w-40 truncate text-xs text-muted-foreground" title={businessName}>{businessName}</span>}
       </span>
     </Link>
   );
@@ -383,7 +392,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
         </SheetContent>
       </Sheet>
 
-      <div className="apollo-shell-body flex min-w-0 flex-1 flex-col">
+      <div className="apollo-shell-body apollo-navigation flex min-w-0 flex-1 flex-col" data-navigation={menu.navigation ?? "ribbon"}>
         <header className="relative z-30 @container shrink-0 border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
           <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-2 py-0.5 @min-[56rem]:gap-x-2">
             <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={() => setOpen(true)} aria-label="Abrir todas as funções (Ctrl+K)" title="Buscar funções (Ctrl+K)" data-testid="mobile-menu-button"><Menu className="size-5" /></Button>
@@ -394,6 +403,11 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               <OfflineBadge />
               <SyncControl />
               <DisplayMenu testId="display-controls-trigger" />
+              <Button variant="ghost" size="sm" className="apollo-navigation-switch" aria-controls="apollo-navigation-sidebar"
+                aria-label="Alternar menu lateral" aria-expanded={menu.navigation === "sidebar"} data-testid="navigation-sidebar-toggle"
+                onClick={() => saveMenu({ ...menu, navigation: menu.navigation === "sidebar" ? "ribbon" : "sidebar" })}>
+                <PanelLeft className="size-4" />
+              </Button>
               <MenuPreferences key={me.id} items={items} settings={menu} defaults={defaultOrder} theme={menuTheme}
                 onChange={saveMenu} onReset={() => {
                   try {
@@ -417,7 +431,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               </div>
             </div>
           </div>
-          <div className="grid min-w-0 border-t border-border bg-elevated">
+          <div className="apollo-navigation-ribbon grid min-w-0 border-t border-border bg-elevated">
           {visibleGroup && <nav aria-label="Seções do sistema" data-testid="top-menu-groups" className="min-w-0 max-w-full px-2 py-1">
             <label className="flex items-center gap-2 @min-[46rem]:hidden">
               <span className="text-xs text-muted-foreground">Seção</span>
@@ -447,6 +461,9 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
           </div>
           </div>
         </header>
+        <aside id="apollo-navigation-sidebar" className="apollo-navigation-sidebar border-r border-border bg-shell px-2 py-2">
+          <NavList role={me.role} />
+        </aside>
         <main tabIndex={0} aria-label="Área de trabalho" className="apollo-workspace min-w-0 flex-1 px-3 py-2">
         {me.role === "admin" && backupChoice.data && !backupChoice.data.destination && loc.pathname !== "/config" && (
           <Link to="/config?tab=backup" className="border-b border-amber-600/40 bg-amber-500/15 px-3 py-1 text-center text-xs font-semibold text-foreground" data-testid="backup-setup-required">

@@ -11,10 +11,10 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Res
 import AppShell, { PageHeader, Stat } from "@/components/AppShell";
 import { apiGet } from "@/lib/api";
 import { brl } from "@/lib/format";
-import type { Dashboard as D } from "@/lib/types";
+import type { Dashboard as D, Table } from "@/lib/types";
 
-export const CHART_COLORS = ["#F97316", "#38BDF8", "#34D399", "#FBBF24", "#A78BFA", "#F472B6", "#94A3B8"];
-export const tooltipStyle = { background: "#181C2B", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#fff" };
+export const CHART_COLORS = ["var(--primary)", "#2196F3", "#16A34A", "#A16207", "#A78BFA", "#F472B6", "#94A3B8"];
+export const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--popover-foreground)" };
 
 
 type Executive = {
@@ -96,6 +96,38 @@ function DailyGoalPanel() {
   </section>;
 }
 
+const tableStatus: Record<Table["status"], string> = {
+  livre: "Livre",
+  ocupada: "Ocupada",
+  conta: "Aguardando pagamento",
+  reservada: "Reservada",
+};
+
+function DashboardTables() {
+  const { data, isError } = useQuery({
+    queryKey: ["tables"],
+    queryFn: () => apiGet<Table[]>("/tables"),
+    refetchInterval: 20_000,
+  });
+  const active = (data ?? []).filter(table => table.status !== "livre");
+  return (
+    <Panel title="Atendimento" actions={<Link to="/mesas" className="text-xs font-semibold text-primary">Ver mesas e comandas</Link>}>
+      {isError ? <p role="alert" className="text-sm text-destructive">Não foi possível atualizar o atendimento.</p> :
+        !data ? <p role="status" className="text-sm text-muted-foreground">Carregando atendimento…</p> :
+        active.length === 0 ? <Empty text="Nenhuma mesa ou comanda em atendimento." /> :
+        <ul className="divide-y divide-border" data-testid="dashboard-active-tables">
+          {active.slice(0, 6).map(table => (
+            <li key={table.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+              <span className="min-w-0 wrap-anywhere font-medium">{table.kind === "mesa" ? "Mesa" : "Comanda"} {table.number}{table.name && ` · ${table.name}`}</span>
+              <span className="text-xs text-muted-foreground">{table.call === "garcom" ? "Chamou o garçom" : tableStatus[table.status]}</span>
+              {table.order_id && <span className="font-mono tabular-nums">{brl(table.total)}</span>}
+            </li>
+          ))}
+        </ul>}
+    </Panel>
+  );
+}
+
 export default function Dashboard() {
   const { data, isError } = useQuery({ queryKey: ["dashboard"], queryFn: () => apiGet<D>("/reports/dashboard"), refetchInterval: 20000 });
   const d = isError ? undefined : data;
@@ -123,15 +155,15 @@ export default function Dashboard() {
               <AreaChart data={d?.last7 ?? []}>
                 <defs>
                   <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#F97316" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#F97316" stopOpacity={0} />
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.4} />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} />
+                <CartesianGrid stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="name" stroke="#71717a" fontSize={12} />
                 <YAxis stroke="#71717a" fontSize={12} width={60} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => brl(v)} />
-                <Area type="monotone" dataKey="value" stroke="#F97316" strokeWidth={2} fill="url(#g1)" />
+                <Area type="monotone" dataKey="value" stroke="var(--primary)" strokeWidth={2} fill="url(#g1)" />
               </AreaChart>
             </ResponsiveContainer>
           </Panel>
@@ -158,7 +190,7 @@ export default function Dashboard() {
           <Panel title="Vendas por hora (hoje)" className="md:col-span-2">
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={d?.sales_by_hour ?? []}>
-                <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} />
+                <CartesianGrid stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="name" stroke="#71717a" fontSize={11} />
                 <YAxis stroke="#71717a" fontSize={11} width={60} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => brl(v)} />
@@ -180,7 +212,8 @@ export default function Dashboard() {
             </ul>
           </Panel>
         </section>
-        <section aria-label="Metas e alertas" className="grid min-w-0 gap-3">
+        <section aria-label="Operação, metas e alertas" className="grid min-w-0 gap-3">
+          <DashboardTables />
           <DailyGoalPanel />
           <Panel title="Estoque crítico">
             <ul className="space-y-2" data-testid="dashboard-low-stock">

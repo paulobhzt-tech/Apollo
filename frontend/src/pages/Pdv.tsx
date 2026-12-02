@@ -158,7 +158,10 @@ export default function Pdv() {
                 <div key={l.key} className="min-w-0 px-1 py-2" data-testid={`cart-line-${i}`}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="min-w-0 wrap-anywhere text-sm font-medium text-foreground">{l.product.name}{l.labels.length > 0 && <span className="block text-xs text-primary">{l.labels.join(" · ")}</span>}</p>
-                    <p className="font-mono text-sm text-foreground">{brl(l.qty * (l.product.price + l.extra))}</p>
+                    <div className="shrink-0 text-right font-mono">
+                      <p className="text-sm text-foreground">{brl(l.qty * (l.product.price + l.extra))}</p>
+                      <p className="text-xs text-muted-foreground">{brl(l.product.price + l.extra)} / {l.product.sale_unit || "un"}</p>
+                    </div>
                   </div>
                   <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
                     <Button size="icon-xs" variant="outline" onClick={() => setQty(i, -1)} data-testid={`cart-dec-${i}`}><Minus /></Button>
@@ -171,7 +174,7 @@ export default function Pdv() {
                   </div>
                 </div>
               ))}
-              {cart.length === 0 && <p className="py-12 text-center text-sm text-zinc-500">Toque nos produtos para adicionar.</p>}
+              {cart.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">Toque nos produtos para adicionar.</p>}
             </div>
             <label className="mt-3 flex items-center gap-2 text-xs text-zinc-400">
               <Checkbox checked={kitchen} onCheckedChange={(v) => setKitchen(!!v)} data-testid="pdv-send-kitchen-checkbox" /> Enviar itens para a cozinha (KDS)
