@@ -1,0 +1,16 @@
+
+Running 2 tests using 1 worker
+
+(node:17491) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  1 e2e/p6423-approved-interface.spec.ts:4:5 › persiste menu lateral e apresenta o atendimento real no painel (17.6s)
+
+  ✓  2 e2e/p6423-approved-interface.spec.ts:40:5 › recebe R$ 100,00 por R$ 79,00 e grava R$ 21,00 de troco (18.5s)
+
+  2 passed (40.8s)
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

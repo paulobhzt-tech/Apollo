@@ -1,0 +1,5 @@
+{"utc": "2026-12-02T14:51:01.816962+00:00", "event": "start", "duration_target_s": 28800, "sessions": 10, "preflight": false}
+{"utc": "2026-12-02T14:51:07.443642+00:00", "cycle": 1, "stock_expected": 99, "lots": {"p6417-early": 9.0, "p40lot": 90}, "cash_differences": [0, 0], "table_order": "0f7f1371-7b95-4247-ba10-186b110920f0", "refunded_sale": "61e1d208-e5af-4d2e-908e-fb4de082ee7b"}
+{"utc": "2026-12-02T14:52:01.828797+00:00", "event": "sample", "elapsed_s": 60.012, "http_per_second": 19.95, "reader_tasks": 10, "authenticated_sessions": 10, "http_p95_ms": 591, "financial_p95_ms": 1260, "counts": {"http": 1197, "financial_http": 12}}
+{"utc": "2026-12-02T14:53:01.842342+00:00", "event": "sample", "elapsed_s": 120.025, "http_per_second": 24.06, "reader_tasks": 10, "authenticated_sessions": 10, "http_p95_ms": 365, "financial_p95_ms": 1260, "counts": {"http": 2641, "financial_http": 12}}
+{"utc": "2026-12-02T14:54:01.883612+00:00", "event": "sample", "elapsed_s": 180.066, "http_per_second": 21.27, "reader_tasks": 10, "authenticated_sessions": 10, "http_p95_ms": 338, "financial_p95_ms": 1260, "counts": {"http": 3918, "financial_http": 12}}

@@ -1,0 +1,44 @@
+
+Running 5 tests using 1 worker
+
+(node:15539) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  1 e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom (1.5m)
+
+  ✓  2 e2e/p6422-desktop-mobile.spec.ts:4:5 › preserva catálogo, rascunho e ações nas cinco larguras de atendimento (30.3s)
+  ✓  3 e2e/p6422-desktop-mobile.spec.ts:55:5 › garçom envia uma comanda pelo celular sem acesso a custos (11.3s)
+
+  ✘  4 e2e/p6423-approved-interface.spec.ts:4:5 › persiste menu lateral e apresenta o atendimento real no painel (6.8s)
+(node:17133) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  5 e2e/p6423-approved-interface.spec.ts:34:5 › recebe R$ 100,00 por R$ 79,00 e grava R$ 21,00 de troco (10.1s)
+
+
+  1) e2e/p6423-approved-interface.spec.ts:4:5 › persiste menu lateral e apresenta o atendimento real no painel
+
+    Error: expect(received).toContain(expected) // indexOf
+
+    Expected value: 400
+    Received array: [200, 409]
+
+       8 |   const headers = { Origin: new URL(baseURL!).origin };
+       9 |   const table = await page.request.post("/api/tables/p40table401/open", { headers, data: { people: 2 } });
+    > 10 |   expect([200, 409]).toContain(table.status());
+         |                      ^
+      11 |   await page.goto("/");
+      12 |   await expect(page.getByTestId("dashboard-active-tables")).toContainText("Mesa 401");
+      13 |   const toggle = page.getByTestId("navigation-sidebar-toggle");
+        at /workspace/work/Apollo/tests/e2e/p6423-approved-interface.spec.ts:10:22
+
+    Error Context: ../../p6423-results/p6423-approved-interface-p-ece9a--atendimento-real-no-painel/error-context.md
+
+  1 failed
+    e2e/p6423-approved-interface.spec.ts:4:5 › persiste menu lateral e apresenta o atendimento real no painel
+  4 passed (2.7m)
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
