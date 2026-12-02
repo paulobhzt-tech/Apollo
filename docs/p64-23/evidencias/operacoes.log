@@ -1,0 +1,71 @@
+
+Running 4 tests using 1 worker
+
+(node:18912) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  1 e2e/p64-print-agent.spec.ts:9:5 › enrolls a terminal and dispatches a PWA order only to its bound sector (11.2s)
+(node:19162) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  2 e2e/p64-smart-sync.spec.ts:5:5 › registers, monitors and revokes an isolated Smart Sync terminal (42.4s)
+  ✓  3 e2e/p64-smart-sync.spec.ts:55:5 › saves cash sale before dispatch and confirms the original receipt after a lost response (17.8s)
+
+  ✘  4 e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom (1.1m)
+
+
+  1) e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 28
+
+    - Array []
+    + Array [
+    +   "Mesas 1280×720 50% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 55% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 60% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 65% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 70% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 75% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 80% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 85% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 90% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 95% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 100% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 105% table-order-total, send-to-kitchen-button, table-workspace-close",
+    +   "Mesas 1280×720 110% table-order-total",
+    +   "Mesas 1280×720 115% table-order-total",
+    +   "Mesas 1280×720 120% table-order-total",
+    +   "Mesas 1280×720 125% table-order-total",
+    +   "Mesas 1280×720 130% table-order-total",
+    +   "Mesas 1280×720 135% table-order-total",
+    +   "Mesas 1280×720 140% table-order-total",
+    +   "Mesas 1280×720 145% table-order-total",
+    +   "Mesas 1280×720 150% table-order-total",
+    +   "Mesas 1280×720 155% table-order-total",
+    +   "Mesas 1280×720 160% table-order-total",
+    +   "Mesas 1280×720 165% table-order-total",
+    +   "Mesas 1280×720 170% table-order-total",
+    +   "Mesas 1280×720 175% table-order-total",
+    + ]
+
+      59 |     contentType: "application/json",
+      60 |   });
+    > 61 |   expect([...tableFailures, ...paymentFailures]).toEqual([]);
+         |                                                  ^
+      62 | });
+      63 |
+        at /workspace/work/Apollo/tests/e2e/p6422-critical-geometry.spec.ts:61:50
+
+    Error Context: ../../p6423-results-operations/p6422-critical-geometry-ma-7157f-2-pares-de-resolução-e-zoom/error-context.md
+
+  1 failed
+    e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom
+  3 passed (2.4m)
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
