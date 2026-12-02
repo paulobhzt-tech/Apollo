@@ -35,6 +35,17 @@ test("encontra o atendimento no painel, alterna a visualização e filtra a quit
   await expect(search).toHaveValue(String(number));
   await expect(list.getByTestId(`table-card-${number}`)).toBeVisible();
 
+  const ticketList = await page.request.get("/api/kds/tickets");
+  expect(ticketList.ok()).toBe(true);
+  const tickets = (await ticketList.json()).filter((ticket: { order_id: string }) => ticket.order_id === order.id);
+  expect(tickets.length).toBeGreaterThan(0);
+  for (const ticket of tickets) {
+    for (const status of ["preparo", "pronto", "entregue"]) {
+      const moved = await page.request.patch(`/api/kds/tickets/${ticket.id}`, { headers, data: { status } });
+      expect(moved.ok(), await moved.text()).toBe(true);
+    }
+  }
+
   const cash = await page.request.post("/api/cash/open", { headers, data: { opening_amount: 0 } });
   expect([200, 400, 409]).toContain(cash.status());
   const payment = {
