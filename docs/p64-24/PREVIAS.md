@@ -87,3 +87,23 @@ A galeria cobre as rotas da auditoria visual automatizada.
 - [auto-fit-1366](evidencias/auto-fit-1366.webp)
 - [auto-fit-800](evidencias/auto-fit-800.webp)
 - [auto-fit-claro](evidencias/auto-fit-claro.webp)
+
+## Rotas públicas, PIN e abas de Configurações
+
+Capturas comparativas a 1024×768.
+
+| Tela | Escuro antes | Escuro depois | Claro antes | Claro depois |
+|---|---|---|---|---|
+| cardapio-mesa | [Abrir](evidencias/dark/antes/cardapio-mesa.webp) | [Abrir](evidencias/dark/depois/cardapio-mesa.webp) | [Abrir](evidencias/light/antes/cardapio-mesa.webp) | [Abrir](evidencias/light/depois/cardapio-mesa.webp) |
+| config-autoteste | [Abrir](evidencias/dark/antes/config-autoteste.webp) | [Abrir](evidencias/dark/depois/config-autoteste.webp) | [Abrir](evidencias/light/antes/config-autoteste.webp) | [Abrir](evidencias/light/depois/config-autoteste.webp) |
+| config-backup | [Abrir](evidencias/dark/antes/config-backup.webp) | [Abrir](evidencias/dark/depois/config-backup.webp) | [Abrir](evidencias/light/antes/config-backup.webp) | [Abrir](evidencias/light/depois/config-backup.webp) |
+| config-empresa | [Abrir](evidencias/dark/antes/config-empresa.webp) | [Abrir](evidencias/dark/depois/config-empresa.webp) | [Abrir](evidencias/light/antes/config-empresa.webp) | [Abrir](evidencias/light/depois/config-empresa.webp) |
+| config-impressoras | [Abrir](evidencias/dark/antes/config-impressoras.webp) | [Abrir](evidencias/dark/depois/config-impressoras.webp) | [Abrir](evidencias/light/antes/config-impressoras.webp) | [Abrir](evidencias/light/depois/config-impressoras.webp) |
+| config-interface | [Abrir](evidencias/dark/antes/config-interface.webp) | [Abrir](evidencias/dark/depois/config-interface.webp) | [Abrir](evidencias/light/antes/config-interface.webp) | [Abrir](evidencias/light/depois/config-interface.webp) |
+| config-seguranca | [Abrir](evidencias/dark/antes/config-seguranca.webp) | [Abrir](evidencias/dark/depois/config-seguranca.webp) | [Abrir](evidencias/light/antes/config-seguranca.webp) | [Abrir](evidencias/light/depois/config-seguranca.webp) |
+| config-sistema | [Abrir](evidencias/dark/antes/config-sistema.webp) | [Abrir](evidencias/dark/depois/config-sistema.webp) | [Abrir](evidencias/light/antes/config-sistema.webp) | [Abrir](evidencias/light/depois/config-sistema.webp) |
+| config-sync | [Abrir](evidencias/dark/antes/config-sync.webp) | [Abrir](evidencias/dark/depois/config-sync.webp) | [Abrir](evidencias/light/antes/config-sync.webp) | [Abrir](evidencias/light/depois/config-sync.webp) |
+| config-taxas | [Abrir](evidencias/dark/antes/config-taxas.webp) | [Abrir](evidencias/dark/depois/config-taxas.webp) | [Abrir](evidencias/light/antes/config-taxas.webp) | [Abrir](evidencias/light/depois/config-taxas.webp) |
+| mesas-offline | [Abrir](evidencias/dark/antes/mesas-offline.webp) | [Abrir](evidencias/dark/depois/mesas-offline.webp) | [Abrir](evidencias/light/antes/mesas-offline.webp) | [Abrir](evidencias/light/depois/mesas-offline.webp) |
+| pedir-delivery | [Abrir](evidencias/dark/antes/pedir-delivery.webp) | [Abrir](evidencias/dark/depois/pedir-delivery.webp) | [Abrir](evidencias/light/antes/pedir-delivery.webp) | [Abrir](evidencias/light/depois/pedir-delivery.webp) |
+| pin | [Abrir](evidencias/dark/antes/pin.webp) | [Abrir](evidencias/dark/depois/pin.webp) | [Abrir](evidencias/light/antes/pin.webp) | [Abrir](evidencias/light/depois/pin.webp) |
