@@ -37,7 +37,7 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
     <div className="@container min-w-0"><div className="grid min-h-0 min-w-0 gap-2 @min-[27rem]:grid-cols-[minmax(7rem,1fr)_minmax(0,3fr)]">
       <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[27rem]:col-span-2">
         <div className="relative min-w-0 flex-1 basis-40">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={searchInputRef}
           placeholder="Buscar por nome, PLU ou código de barras"
@@ -63,7 +63,7 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
       </div>
       <div role="group" aria-label="Categorias de produtos" className="flex min-w-0 flex-wrap content-start gap-1.5 @min-[27rem]:max-h-96 @min-[27rem]:flex-col @min-[27rem]:flex-nowrap @min-[27rem]:overflow-y-auto @min-[27rem]:border-r @min-[27rem]:border-border @min-[27rem]:pr-3">
         <button type="button" onClick={() => setFavoritesOnly((value) => !value)} aria-pressed={favoritesOnly} data-testid="product-favorites-filter"
-          className={cn("flex items-center gap-1.5 min-h-8 rounded border px-2 py-1 text-xs", favoritesOnly ? "border-primary bg-primary text-white" : "border-border bg-elevated text-foreground hover:border-primary/50")}>
+          className={cn("flex items-center gap-1.5 min-h-8 pointer-coarse:min-h-11 rounded border px-2 py-1 text-xs", favoritesOnly ? "border-primary bg-primary text-primary-foreground" : "border-border bg-elevated text-foreground hover:border-primary/50")}>
           <Star className="size-4" fill={favoritesOnly ? "currentColor" : "none"} aria-hidden="true" /> Favoritos
         </button>
         {[{ id: "all", name: "Todos" }, ...categories].map((c) => (
@@ -74,8 +74,8 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
             data-testid={`category-filter-${c.id}`}
             aria-pressed={cat === c.id}
             className={cn(
-              "min-h-8 min-w-0 shrink-0 rounded border px-2 py-1 text-left text-xs wrap-anywhere transition-colors duration-150",
-              cat === c.id ? "border-primary bg-primary text-white" : "border-border bg-elevated text-foreground hover:border-primary/50",
+              "min-h-8 pointer-coarse:min-h-11 min-w-0 shrink-0 rounded border px-2 py-1 text-left text-xs wrap-anywhere transition-colors duration-150",
+              cat === c.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-elevated text-foreground hover:border-primary/50",
             )}
           >
             {c.name}
@@ -96,23 +96,23 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
                 {p.image && <img src={p.image} alt={p.name} loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />}
               </div>
             )}
-            <div className={cn("p-2 pr-9", listMode && "flex flex-wrap items-center justify-between gap-2")}>
+            <div className={cn("p-2 pr-9 pointer-coarse:pr-14", listMode && "flex flex-wrap items-center justify-between gap-2")}>
               <p className="wrap-anywhere text-sm font-medium text-foreground">{p.name}</p>
               {p.description && <p className="wrap-anywhere text-xs text-muted-foreground">{p.description}</p>}
               <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
                 <span className="font-mono text-sm text-primary">{brl(p.price)}{p.sale_unit && p.sale_unit !== "un" ? ` / ${p.sale_unit}` : ""}</span>
-                <span className="font-mono text-[10px] text-zinc-500">{p.code}</span>
+                <span className="font-mono text-[10px] text-muted-foreground">{p.code}</span>
               </div>
             </div>
           </button>
           <button type="button" onClick={() => favorite(p.id)} aria-label={`${favorites.includes(p.id) ? "Remover" : "Adicionar"} ${p.name} ${favorites.includes(p.id) ? "dos" : "aos"} favoritos`} aria-pressed={favorites.includes(p.id)}
             data-testid={`product-favorite-${p.id}`} title="Favorito neste dispositivo"
-            className="absolute right-1 top-1 grid size-7 place-items-center rounded border border-border bg-panel text-amber-700 dark:text-amber-300 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary">
+            className="absolute right-1 top-1 grid size-7 pointer-coarse:size-11 place-items-center rounded border border-border bg-panel text-amber-700 dark:text-amber-300 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary">
             <Star className="size-4" fill={favorites.includes(p.id) ? "currentColor" : "none"} aria-hidden="true" />
           </button>
           </div>
         ))}
-        {list.length === 0 && <p className="col-span-full py-10 text-center text-sm text-zinc-500">{favoritesOnly ? "Nenhum favorito nesta seleção. Use a estrela dos produtos para montar seus atalhos." : "Nenhum produto encontrado."}</p>}
+        {list.length === 0 && <p className="col-span-full py-10 text-center text-sm text-muted-foreground">{favoritesOnly ? "Nenhum favorito nesta seleção. Use a estrela dos produtos para montar seus atalhos." : "Nenhum produto encontrado."}</p>}
       </div>
     </div></div>
   );

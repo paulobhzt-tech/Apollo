@@ -314,7 +314,28 @@
   background: var(--panel);
   overflow-wrap: anywhere;
 }
+.apollo-station-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
+  position: sticky;
+  top: -.4rem;
+  z-index: 1;
+  padding-block: .25rem;
+  background: var(--background);
+}
+
+@container (width < 43rem) {
+  [data-active-panel="catalog"] > .apollo-station-order,
+  [data-active-panel="order"] > .apollo-station-catalog { display: none; }
+}
+@media (pointer: coarse) {
+  .apollo-station-switcher button,
+  .apollo-station-footer button { min-height: 44px; }
+}
+
 @container (min-width: 43rem) {
+  .apollo-station-switcher { display: none; }
   .apollo-station-body:has(.apollo-station-order) {
     align-content: stretch;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -358,9 +379,9 @@
   border-top-width: 1px;
 }
 
-@container (min-width: 43rem) {
+@container (min-width: 40rem) {
   .apollo-payment-workspace {
-    grid-template: "methods content summary" minmax(0, 1fr) / 8.5rem minmax(0, 1fr) 14rem;
+    grid-template: "methods content summary" minmax(0, 1fr) / clamp(7rem, 19cqw, 9rem) minmax(0, 1fr) clamp(11rem, 29cqw, 15rem);
   }
 
   .apollo-payment-methods {

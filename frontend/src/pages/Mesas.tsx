@@ -489,6 +489,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
   ));
   const [screenMode, setScreenMode] = useState<"wide" | "centered">("wide");
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [compactPanel, setCompactPanel] = useState<"catalog" | "order">("catalog");
   const [qrOpen, setQrOpen] = useState(false);
   const catalogSearchRef = useRef<HTMLInputElement>(null);
   const [organization, setOrganization] = useState<"transfer" | "merge" | null>(null);
@@ -674,16 +675,20 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
     release.isPending || cancelTable.isPending || transfer.isPending || merge.isPending || pay.isPending;
   const nestedOpen = catalogOpen || !!organization || customerSearchOpen || !!selectedOperation || qrOpen || reviewOpen || partialOpen || payOpen || preBill || !!invoice || !!removing || !!editingDraft || !!optFor;
   useEffect(() => {
-    if (!table.order_id || nestedOpen || pendingConfirmation || busy) return;
+    if (!table.order_id || pendingConfirmation || busy || (nestedOpen && (!catalogOpen || optFor))) return;
     const focusSearch = (event: KeyboardEvent) => {
-      if (event.key !== "F3" || event.defaultPrevented || !productSearchRef.current) return;
+      if (event.key !== "F3" || event.defaultPrevented) return;
       event.preventDefault();
-      productSearchRef.current.focus();
-      productSearchRef.current.select();
+      if (!catalogOpen) setCompactPanel("catalog");
+      requestAnimationFrame(() => {
+        const input = (catalogOpen ? catalogSearchRef : productSearchRef).current;
+        input?.focus();
+        input?.select();
+      });
     };
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);
-  }, [table.order_id, nestedOpen, pendingConfirmation, busy]);
+  }, [table.order_id, nestedOpen, pendingConfirmation, busy, catalogOpen, optFor]);
   const editingOpening = !table.order_id && (people !== "2" || !!name.trim());
   const [editingCustomers, setEditingCustomers] = useState(false);
   const requestClose = () => {
@@ -806,7 +811,11 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
             <Button variant="outline" onClick={requestClose} disabled={busy || partialOpen} data-testid="table-workspace-close">Voltar</Button>
           </div>
         </header>
-        <div className="apollo-station-body" data-testid="table-workspace-panels">
+        <div className="apollo-station-body" data-testid="table-workspace-panels" data-active-panel={compactPanel}>
+          {table.order_id && <div role="group" aria-label="Área de atendimento" className="apollo-station-switcher">
+            <Button variant={compactPanel === "catalog" ? "default" : "outline"} aria-pressed={compactPanel === "catalog"} onClick={() => setCompactPanel("catalog")}>Catálogo</Button>
+            <Button variant={compactPanel === "order" ? "default" : "outline"} aria-pressed={compactPanel === "order"} onClick={() => setCompactPanel("order")}>Comanda ({confirmedCount + pending.reduce((total, line) => total + line.qty, 0)})</Button>
+          </div>}
           <details className="apollo-station-details" open={table.order_id ? undefined : true}>
             <summary data-testid="table-details-trigger" className="cursor-pointer font-semibold">Dados do atendimento
               <span className="ml-2 font-normal text-muted-foreground">
@@ -826,7 +835,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                   <TableCustomers key={table.id + (table.order_id ?? "")} table={table} onDirtyChange={setEditingCustomers} />
                 </>}
               {table.call && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-orange-200">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
                   <span className="flex items-center gap-2"><Bell className="size-4" /> Cliente {table.call === "conta" ? "pediu a conta" : "chamou o garçom"}</span>
                   <Button size="xs" variant="outline" onClick={() => clearCall.mutate()} data-testid="table-clear-call">Atendido</Button>
                 </div>
@@ -930,8 +939,8 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
               {offline && <p role="status" data-testid="table-online-required" className="mt-3 text-sm text-amber-600 dark:text-amber-300">Transferência, cancelamento e recebimento exigem conexão.</p>}
             </section>
           </> : <section className="apollo-station-panel">
-                <div className="mt-6 space-y-4 rounded-2xl border border-white/5 bg-panel p-4">
-                  <p className="text-sm text-zinc-300">Abrir {table.kind === "comanda" ? "comanda" : "mesa"}</p>
+                <div className="mt-6 space-y-4 rounded-2xl border border-border bg-panel p-4">
+                  <p className="text-sm text-foreground">Abrir {table.kind === "comanda" ? "comanda" : "mesa"}</p>
                   <div className="grid gap-3 @min-[35rem]:grid-cols-2">
                     <div><Label htmlFor="table-people" className="text-sm text-muted-foreground">Pessoas</Label><Input id="table-people" value={people} onChange={(e) => setPeople(e.target.value)} inputMode="numeric" className="mt-1" data-testid="open-table-people-input" /></div>
                     <div><Label htmlFor="table-customer" className="text-sm text-muted-foreground">Cliente</Label><Input id="table-customer" value={name} onChange={(e) => setName(e.target.value)} className="mt-1" data-testid="open-table-name-input" /></div>
