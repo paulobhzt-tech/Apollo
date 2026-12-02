@@ -1,0 +1,19 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:65:48). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+[emergent-overlay] plugin failed to load; using Vite's overlay instead: Cannot find package '@emergentbase/overlay' imported from /workspace/work/Apollo/frontend/node_modules/.vite-temp/vite.config.ts.timestamp-1796224220915-2ea6e677d24ac.mjs
+[visual-edits] preview plugin unavailable: Cannot find package '@emergentbase/visual-edits' imported from /workspace/work/Apollo/frontend/node_modules/.vite-temp/vite.config.ts.timestamp-1796224220915-2ea6e677d24ac.mjs
+
+ RUN  v4.1.12 /workspace/work/Apollo/frontend
+
+
+ Test Files  11 passed (11)
+      Tests  72 passed (72)
+   Start at  12:10:22
+   Duration  17.97s (transform 2.49s, setup 0ms, import 3.35s, tests 1.96s, environment 2ms)
+
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
