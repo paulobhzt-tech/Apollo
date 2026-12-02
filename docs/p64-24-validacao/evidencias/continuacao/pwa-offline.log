@@ -1,0 +1,8 @@
+
+Running 1 test using 1 worker
+
+(node:6582) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [desktop] › e2e/p6424-offline-local.spec.ts:7:5 › P48 offline navigation with real server interruption and no network emulation (5.4s)
+
+  1 passed (6.1s)

@@ -1,0 +1,21 @@
+P40 fictitious seed ready
+curl: (7) Failed to connect to 127.0.0.1 port 18424 after 0 ms: Could not connect to server
+{"status":"ready","components":{"database":"reachable","indexes":"healthy"}}
+Running 6 tests using 1 worker
+
+(node:4255) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  1 [desktop] › e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom (20.2s)
+
+  ✓  2 [desktop] › e2e/p6423-approved-interface.spec.ts:4:5 › persiste menu lateral e apresenta o atendimento real no painel (4.6s)
+
+  ✓  3 [desktop] › e2e/p6423-approved-interface.spec.ts:40:5 › recebe R$ 100,00 por R$ 79,00 e grava R$ 21,00 de troco (4.0s)
+
+  ✓  4 [desktop] › e2e/p6424-local-captures.spec.ts:4:5 › captura doze módulos com banco fictício (10.0s)
+
+  ✓  5 [desktop] › e2e/p6424-reference-workflows.spec.ts:4:5 › encontra o atendimento no painel, alterna a visualização e filtra a quitação por itens (4.3s)
+
+  ✓  6 [desktop] › e2e/p6424-reference-workflows.spec.ts:67:5 › exibe DRE, estágios de produção e entrada do Apollo Access (3.6s)
+
+  6 passed (49.0s)

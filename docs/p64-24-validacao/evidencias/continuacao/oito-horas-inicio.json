@@ -1,0 +1,56 @@
+{
+  "status": "em execução na última coleta",
+  "utc": "2026-12-02T15:33:31.731998+00:00",
+  "registros": [
+    {
+      "utc": "2026-12-02T15:31:31.727773+00:00",
+      "event": "start",
+      "duration_target_s": 28800,
+      "sessions": 50,
+      "preflight": false
+    },
+    {
+      "utc": "2026-12-02T15:31:32.325098+00:00",
+      "cycle": 1,
+      "stock_expected": 99,
+      "lots": {
+        "p6417-early": 9.0,
+        "p40lot": 90
+      },
+      "cash_differences": [
+        0,
+        0
+      ],
+      "table_order": "6f36394b-d4ef-4189-9b0d-51be557441ab",
+      "refunded_sale": "0b60e718-1ec7-4578-b16c-e935b2830f82"
+    },
+    {
+      "utc": "2026-12-02T15:32:31.730305+00:00",
+      "event": "sample",
+      "elapsed_s": 60.001,
+      "http_per_second": 122.51,
+      "reader_tasks": 50,
+      "authenticated_sessions": 50,
+      "http_p95_ms": 221,
+      "financial_p95_ms": 236,
+      "counts": {
+        "http": 7351,
+        "financial_http": 12
+      }
+    },
+    {
+      "utc": "2026-12-02T15:33:31.731998+00:00",
+      "event": "sample",
+      "elapsed_s": 120.004,
+      "http_per_second": 127.09,
+      "reader_tasks": 50,
+      "authenticated_sessions": 50,
+      "http_p95_ms": 184,
+      "financial_p95_ms": 236,
+      "counts": {
+        "http": 14977,
+        "financial_http": 12
+      }
+    }
+  ]
+}

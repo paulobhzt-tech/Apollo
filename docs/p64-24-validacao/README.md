@@ -1,5 +1,7 @@
 # P64.24 · Validação das referências recuperadas
 
+[Acompanhe a continuação a partir de `094dfb5`](CONTINUACAO.md). O registro abaixo descreve a rodada anterior.
+
 A base obrigatória é `e09b607cab928b193a84f13ca63ab3a0107e2e19`, preservada na tag local `p64-24-referencias-validadas-base`. A principal foi conferida em `b94730282029248b7e1e6153f30381621dfebb51`. O trabalho usa banco fictício no laboratório local.
 
 O anexo recebido chama-se `telas.zip`. A verificação CRC passou, os nomes dos 76 PNGs coincidiram com a matriz P64.23 e os 76 hashes individuais coincidiram com o inventário histórico. O SHA-256 do ZIP recebido é `b735c789635cfd578150660d818ebf5d0f8e7c5ac16f7ec68ec4780471873aba`. O contêiner ZIP tem hash diferente do histórico. O conteúdo dos PNGs coincide.

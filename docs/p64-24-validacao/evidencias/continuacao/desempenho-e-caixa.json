@@ -1,0 +1,269 @@
+{
+  "base": {
+    "commit": "094dfb5474596894f52b9ee98f285eaa1766d8a5",
+    "duration_s": 120.29361141299995,
+    "http_p95_ms": 158,
+    "financial_p95_ms": 932,
+    "counts": {
+      "http": 14859,
+      "financial_http": 48,
+      "planned_disconnects": 180
+    },
+    "errors": [],
+    "reconciliation": [
+      {
+        "utc": "2026-12-02T15:18:54.108570+00:00",
+        "cycle": 1,
+        "stock_expected": 99,
+        "lots": {
+          "p6417-early": 9.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "bba66db2-4079-4d27-bf35-9702ddb277e1",
+        "refunded_sale": "cc4db383-1d40-4909-a890-ed8285efff7e"
+      },
+      {
+        "utc": "2026-12-02T15:19:29.913041+00:00",
+        "cycle": 2,
+        "stock_expected": 98,
+        "lots": {
+          "p6417-early": 8.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "ae847f6c-9d2a-4194-a069-2aae963af130",
+        "refunded_sale": "2abff662-9c03-4b2a-9ce2-d06f06ea4293"
+      },
+      {
+        "utc": "2026-12-02T15:19:53.898589+00:00",
+        "cycle": 3,
+        "stock_expected": 97,
+        "lots": {
+          "p6417-early": 7.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "d2fe4a09-6c62-4ff3-bcfd-cfd9555db1ee",
+        "refunded_sale": "5ee7ffda-30c6-42e4-8e02-be21e083a1a2"
+      },
+      {
+        "utc": "2026-12-02T15:20:23.742649+00:00",
+        "cycle": 4,
+        "stock_expected": 96,
+        "lots": {
+          "p6417-early": 6.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "7701de0a-94d8-4eef-8081-4c87fe799f36",
+        "refunded_sale": "aa593c6b-c362-41f6-9821-3bd581c45492"
+      }
+    ]
+  },
+  "candidate": {
+    "commit": "255a8b1731cc3ed38e7908ee43aa327c061131c1",
+    "duration_s": 120.33381938399998,
+    "http_p95_ms": 206,
+    "financial_p95_ms": 462,
+    "counts": {
+      "http": 14428,
+      "financial_http": 48,
+      "planned_disconnects": 152
+    },
+    "errors": [],
+    "reconciliation": [
+      {
+        "utc": "2026-12-02T15:22:15.096363+00:00",
+        "cycle": 1,
+        "stock_expected": 99,
+        "lots": {
+          "p6417-early": 9.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "b3f33808-1280-4bec-9bed-e393e8d1f82f",
+        "refunded_sale": "b8535763-9f26-42c4-84ea-74de0fa37cf4"
+      },
+      {
+        "utc": "2026-12-02T15:22:48.339347+00:00",
+        "cycle": 2,
+        "stock_expected": 98,
+        "lots": {
+          "p6417-early": 8.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "2fecd136-fe1e-43b3-b87b-ba296b58761b",
+        "refunded_sale": "80aca768-8647-4652-b508-866d872b44e5"
+      },
+      {
+        "utc": "2026-12-02T15:23:14.107760+00:00",
+        "cycle": 3,
+        "stock_expected": 97,
+        "lots": {
+          "p6417-early": 7.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "4f30254d-880f-4774-a63c-3bc7268bc62d",
+        "refunded_sale": "91be4954-1286-45f7-8ebf-ad5673ac4f01"
+      },
+      {
+        "utc": "2026-12-02T15:23:45.101666+00:00",
+        "cycle": 4,
+        "stock_expected": 96,
+        "lots": {
+          "p6417-early": 6.0,
+          "p40lot": 90
+        },
+        "cash_differences": [
+          0,
+          0
+        ],
+        "table_order": "5a0263b9-7f55-43bd-a9da-1e0f08bab7d1",
+        "refunded_sale": "8f72bfea-e34b-43c1-afef-8926c2273024"
+      }
+    ]
+  },
+  "progressive_reads": [
+    {
+      "sessions": 10,
+      "duration_seconds": 30,
+      "requests": 2521,
+      "throughput_rps": 83.63279683724319,
+      "p50_seconds": 0.016642832000002272,
+      "p99_seconds": 0.0864573809999456,
+      "p95_seconds": 0.03789592099997208,
+      "max_seconds": 0.1372732789999418,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 30,
+      "duration_seconds": 30,
+      "requests": 5842,
+      "throughput_rps": 194.16083775458458,
+      "p50_seconds": 0.051670912999952634,
+      "p99_seconds": 0.16786918100001458,
+      "p95_seconds": 0.12357191399996736,
+      "max_seconds": 0.21982127000001128,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 50,
+      "duration_seconds": 30,
+      "requests": 7277,
+      "throughput_rps": 241.7461466663412,
+      "p50_seconds": 0.10761136600001464,
+      "p99_seconds": 0.23565749499994126,
+      "p95_seconds": 0.19540389600001618,
+      "max_seconds": 0.32375346300000274,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 100,
+      "duration_seconds": 30,
+      "requests": 9430,
+      "throughput_rps": 312.7298526279026,
+      "p50_seconds": 0.21583823399998892,
+      "p99_seconds": 0.40407226899992565,
+      "p95_seconds": 0.3449415930000441,
+      "max_seconds": 0.4870550269999967,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    }
+  ],
+  "financial_burst": {
+    "financial_p95_seconds": 0.7210969110000178,
+    "financial_p50_seconds": 0.5636826360000669,
+    "financial_p99_seconds": 0.7259471470000562,
+    "replays": 25,
+    "financial_http_errors": 0,
+    "concurrent_requests": 50,
+    "unique_sales": 25,
+    "stock_before": 100.0,
+    "stock_after": 75.0,
+    "cash_expected": 125,
+    "cash_difference": 0.0,
+    "order_ids": [
+      "b099edc9-c6dd-441d-ab83-aafd468bf8af",
+      "b099edc9-c6dd-441d-ab83-aafd468bf8af",
+      "72646bb0-cecc-4fb4-a020-aa4887071b37",
+      "72646bb0-cecc-4fb4-a020-aa4887071b37",
+      "43bbbdbc-068b-433e-8757-e99c966b8c48",
+      "43bbbdbc-068b-433e-8757-e99c966b8c48",
+      "11741efa-79ab-4788-a403-1702ec75c9ea",
+      "11741efa-79ab-4788-a403-1702ec75c9ea",
+      "d702d74f-cf2a-4ba2-8270-eac96561e0e9",
+      "d702d74f-cf2a-4ba2-8270-eac96561e0e9",
+      "1b629b6d-b2f5-467d-b459-e1f0d2fdb9ab",
+      "1b629b6d-b2f5-467d-b459-e1f0d2fdb9ab",
+      "01d5928b-4d32-489a-9001-f502f75a9c4d",
+      "01d5928b-4d32-489a-9001-f502f75a9c4d",
+      "1fc68f00-8cc8-4f91-a1ca-f3945a8f1286",
+      "1fc68f00-8cc8-4f91-a1ca-f3945a8f1286",
+      "04150b84-33b0-4247-9846-f9a2e63c224a",
+      "04150b84-33b0-4247-9846-f9a2e63c224a",
+      "ce514154-7f39-43a9-b2ff-95500cfe27b6",
+      "ce514154-7f39-43a9-b2ff-95500cfe27b6",
+      "8aff13a3-624a-4e8e-9171-ae932fe92f62",
+      "8aff13a3-624a-4e8e-9171-ae932fe92f62",
+      "38d39c22-c6cb-4c94-9bbb-7844de82fa6e",
+      "38d39c22-c6cb-4c94-9bbb-7844de82fa6e",
+      "5aa5ed85-f6f3-49c0-aa3c-380550e2709d",
+      "5aa5ed85-f6f3-49c0-aa3c-380550e2709d",
+      "cf38e83b-cdd0-488e-b617-cde927d4ac67",
+      "cf38e83b-cdd0-488e-b617-cde927d4ac67",
+      "48ec82da-eadc-47d7-9654-cd6e210df1bf",
+      "48ec82da-eadc-47d7-9654-cd6e210df1bf",
+      "20854576-dd85-4691-af88-f453fe3f3534",
+      "20854576-dd85-4691-af88-f453fe3f3534",
+      "4be9cc77-4891-4f79-9646-af9ce1bfd099",
+      "4be9cc77-4891-4f79-9646-af9ce1bfd099",
+      "a5f441bd-1b91-4a32-b529-a1ae6fc42c18",
+      "a5f441bd-1b91-4a32-b529-a1ae6fc42c18",
+      "e73b2d19-467b-4c16-a853-1d90c32a83ed",
+      "e73b2d19-467b-4c16-a853-1d90c32a83ed",
+      "6b364a3a-a6eb-4935-9a75-6aa0c9ca43ed",
+      "6b364a3a-a6eb-4935-9a75-6aa0c9ca43ed",
+      "89b85900-8377-4460-9336-d8231c6e5f52",
+      "89b85900-8377-4460-9336-d8231c6e5f52",
+      "1014f180-825c-4191-aafa-935984fb1cb6",
+      "1014f180-825c-4191-aafa-935984fb1cb6",
+      "780ad542-92ba-4959-b601-052f415b5ef7",
+      "780ad542-92ba-4959-b601-052f415b5ef7",
+      "58169538-55b7-4fb8-9b3c-ef34ba650130",
+      "58169538-55b7-4fb8-9b3c-ef34ba650130",
+      "da61c1d8-b219-4dd7-9acd-45c0683a4e36",
+      "da61c1d8-b219-4dd7-9acd-45c0683a4e36"
+    ]
+  }
+}

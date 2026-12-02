@@ -1,0 +1,14 @@
+P40 fictitious seed ready
+curl: (7) Failed to connect to 127.0.0.1 port 18425 after 0 ms: Could not connect to server
+{"status":"ready","components":{"database":"reachable","indexes":"healthy"}}
+Running 3 tests using 1 worker
+
+(node:7012) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  1 [desktop] › e2e/p6424-vault-local.spec.ts:11:5 › P55 p40admin reopens encrypted drafts and replays automatically after HTTPS interruption (30.2s)
+  ✓  2 [desktop] › e2e/p6424-vault-local.spec.ts:11:5 › P55 p40caixa1 reopens encrypted drafts and replays automatically after HTTPS interruption (29.6s)
+
+  ✓  3 [desktop] › e2e/p6424-vault-local.spec.ts:11:5 › P55 p40garcom reopens encrypted drafts and replays automatically after HTTPS interruption (27.1s)
+
+  3 passed (1.5m)

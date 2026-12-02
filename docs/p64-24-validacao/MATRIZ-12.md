@@ -1,18 +1,18 @@
 # Comparação dos 12 módulos
 
-O anexo recebido contém apenas as 76 referências funcionais. A comparação abaixo cobre o estado real dos módulos. O confronto com as oito prévias aprovadas fica pendente.
+As capturas Depois são do Chromium com banco fictício e build `255a8b1731cc3ed38e7908ee43aa327c061131c1`. A coluna Antes aponta a galeria preservada no commit-base, com variação de tema e de dados entre estados. Os modelos Originais são identificados pelo arquivo do anexo privado. O responsável pela aprovação visual é o proprietário.
 
-| Módulo | Captura atual | Prévia aprovada |
-| --- | --- | --- |
-| Painel | [Escuro](evidencias/dark/painel.webp) · [Claro](evidencias/light/painel.webp) | Pendente de anexo |
-| Atendimento e cardápio | [Claro](evidencias/light/atendimento.webp) | Pendente de anexo |
-| Mesas e comandas | [Escuro](evidencias/dark/mesas-lista.webp) · [Claro](evidencias/light/mesas-lista.webp) | Pendente de anexo |
-| Pagamentos | [Escuro](evidencias/dark/recebimento-dinheiro.webp) · [Claro](evidencias/light/recebimento-dinheiro.webp) | Pendente de anexo |
-| Balcão | [Escuro](evidencias/dark/balcao.webp) · [Claro](evidencias/light/balcao.webp) | Pendente de anexo |
-| Divisão de conta | [Claro](evidencias/light/divisao.webp) | Pendente de anexo |
-| Caixa | [Escuro](evidencias/dark/caixa.webp) · [Claro](evidencias/light/caixa.webp) | Pendente de anexo |
-| Produtos e estoque | [Escuro](evidencias/dark/estoque.webp) · [Claro](evidencias/light/estoque.webp) | Pendente de anexo |
-| Financeiro e DRE | [Escuro](evidencias/dark/financeiro.webp) · [Claro](evidencias/light/financeiro.webp) | Pendente de anexo |
-| Cozinha e KDS | [Escuro](evidencias/dark/cozinha.webp) · [Claro](evidencias/light/cozinha.webp) | Pendente de anexo |
-| Garçom Mobile | [Escuro](evidencias/dark/garcom-mobile.webp) · [Claro](evidencias/light/garcom-mobile.webp) | Pendente de anexo |
-| Configurações e Apollo Access | [Escuro](evidencias/dark/configuracoes.webp) · [Claro](evidencias/light/configuracoes.webp) | Pendente de anexo |
+| Módulo | Original | Antes | Depois | Funcionalidade verificada | Resultado e pendências |
+| --- | --- | --- | --- | --- | --- |
+| Painel principal | 01-painel-principal.png | [Antes](evidencias/dark/painel.webp) | [Depois](evidencias/continuacao/01-painel.webp) | Navegação recolhível e mesa ativa | Menu lateral e indicadores reais. A grade de mesas e a fila de pedidos ainda divergem da composição aprovada. |
+| Atendimento e cardápio | 02-atendimento-cardapio.png | [Antes](evidencias/light/atendimento.webp) | [Depois](evidencias/continuacao/02-atendimento.webp) | Abertura da comanda, busca e rascunho | Catálogo e pedido lado a lado. A amostra tem catálogo fictício reduzido e a densidade visual ainda difere. |
+| Mesas e comandas | 03-mesas-comandas.png | [Antes](evidencias/dark/mesas.webp) | [Depois](evidencias/continuacao/03-mesas.webp) | Grade, lista, busca e abertura | O detalhe abre em estação própria. A seleção com detalhe lateral e comandas recentes ainda diverge do modelo. |
+| Pagamentos | 04-pagamentos.png | [Antes](evidencias/dark/recebimento-dinheiro.webp) | [Depois](evidencias/continuacao/04-pagamentos.webp) | Venda de R$ 79,00 com R$ 100,00 recebidos | Troco registrado de R$ 21,00. Resumo lateral presente. O arranjo dos meios e ajustes difere do modelo. |
+| Balcão | 05-balcao.png e 05-balcao-alternativa.png | [Antes](evidencias/dark/balcao.webp) | [Depois](evidencias/continuacao/05-balcao.webp) | Seleção de produto e entrada no caixa | Catálogo e pedido aparecem juntos. A faixa e os atalhos de meios de pagamento ainda diferem das duas prévias. |
+| Divisão de conta | 06-divisao-conta.png | [Antes](evidencias/light/divisao.webp) | [Depois](evidencias/continuacao/06-divisao.webp) | Seleção, recálculo e quitação parcial idempotente | Três áreas em tela larga. Rateio de uma unidade indivisível e quitações autônomas por percentual ou valor continuam pendentes. |
+| Caixa | Mosaico, módulo 07 | [Antes](evidencias/dark/caixa.webp) | [Depois](evidencias/continuacao/07-caixa.webp) | Abertura, movimentos e fechamento no laboratório | Resumo e conferência disponíveis. Distribuição de ações e comparação por meio ainda divergem do modelo. |
+| Produtos e estoque | Mosaico, módulo 08 | [Antes](evidencias/dark/estoque.webp) | [Depois](evidencias/continuacao/08-estoque.webp) | Tela de insumos e ensaio de consumo FEFO | A amostra comprova baixa por lote. Os atalhos de produtos e fichas ainda divergem da composição do mosaico. |
+| Financeiro e DRE | Mosaico, módulo 09 | [Antes](evidencias/dark/financeiro.webp) | [Depois](evidencias/continuacao/09-financeiro.webp) | Consulta ao DRE e acesso às contas e ao fluxo | Demonstrativo ganhou prioridade. O gráfico usa faturamento diário e o mosaico pede evolução mensal do lucro. |
+| Cozinha e KDS | Mosaico, módulo 10 | [Antes](evidencias/dark/cozinha.webp) | [Depois](evidencias/continuacao/10-cozinha.webp) | Três filas e consulta às entregas | Fluxo ativo usa três colunas com cores por etapa. A apresentação dos cartões ainda difere. |
+| Garçom Mobile | Mosaico, módulo 11 | [Antes](evidencias/dark/garcom-mobile.webp) | [Depois](evidencias/continuacao/11-garcom-mobile.webp) | Sessão de garçom e acesso ao mapa em 390 px | O mapa operacional abre no celular. A tela inicial de atalhos do mosaico ainda diverge. |
+| Configurações e Apollo Access | Mosaico, módulo 12 | [Antes](evidencias/dark/configuracoes.webp) | [Depois](evidencias/continuacao/12-configuracoes.webp) | Acesso a colaboradores pelo painel de configurações | Atalho chega ao módulo de colaboradores. A gestão permanece em tela própria. |
