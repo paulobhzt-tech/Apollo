@@ -1,0 +1,21 @@
+services:
+  mongo:
+    image: ${APOLLO_MONGO_IMAGE:?Informe o digest da imagem MongoDB 7}
+    mem_limit: 512m
+    cpus: 0.50
+    command: ["mongod", "--replSet", "apollo", "--bind_ip_all", "--keyFile", "/run/apollo/mongo-key", "--wiredTigerCacheSizeGB", "0.25"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "if (!db.hello().isWritablePrimary) quit(1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  apollo:
+    mem_limit: 512m
+    cpus: 0.50
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      DB_NAME: apollo_demo_p6429
+      APOLLO_DEMO_MODE: "true"
+      APOLLO_HOMOLOGATION_SHA: ${APOLLO_HOMOLOGATION_SHA:?Informe o SHA da imagem experimental}

@@ -17,7 +17,7 @@ from routers import physical_homologation as homologation
 
 SHA = "a" * 40
 ADMIN = {"id": "operator-1", "name": "Operador fictício", "role": "admin"}
-ENTRY = {"scenario": "epson", "equipment": "Epson de teste", "observed": "Corte executado",
+ENTRY = {"sha": SHA, "scenario": "epson", "equipment": "Epson de teste", "observed": "Corte executado",
          "evidence": "evidência-fictícia.png", "status": "approved"}
 
 
@@ -72,6 +72,7 @@ def test_admin_can_record_and_repeat_without_rewriting_the_original(laboratory, 
 
     monkeypatch.setenv("APOLLO_HOMOLOGATION_SHA", "b" * 40)
     assert client.get("").json()["attempts"] == []
+    assert client.post("", json=dict(body, id=str(uuid4()))).status_code == 409
 
 
 def test_non_lab_rejected_before_writing_and_non_admin_cannot_open(laboratory):

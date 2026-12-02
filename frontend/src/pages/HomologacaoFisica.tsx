@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import HomologationPrintTests from "@/components/HomologationPrintTests";
 import AppShell, { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,8 +13,8 @@ const PATH = "/physical-homologation";
 const STATUS = { approved: "Aprovado", failed: "Reprovado", repeat: "Repetir" } as const;
 type Status = keyof typeof STATUS;
 type Scenario = { id: string; title: string; instructions: string; expected: string };
-type AttemptInput = { id: string; scenario: string; equipment: string; observed: string; evidence: string; status: Status };
-type Attempt = AttemptInput & { sha: string; operator: string; operator_id: string; recorded_at: string };
+type AttemptInput = { sha: string; id: string; scenario: string; equipment: string; observed: string; evidence: string; status: Status };
+type Attempt = AttemptInput & { operator: string; operator_id: string; recorded_at: string };
 type Report = { sha: string; scenarios: Scenario[]; attempts: Attempt[] };
 
 function exportReport(report: Report) {
@@ -49,10 +50,12 @@ export default function HomologacaoFisica() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!report.data) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const data = {
       scenario: scenarioId,
+      sha: report.data.sha,
       status: fields.get("status") as Status,
       equipment: String(fields.get("equipment")).trim(),
       observed: String(fields.get("observed")).trim(),
@@ -80,6 +83,7 @@ export default function HomologacaoFisica() {
         <p className="min-w-0 break-all text-sm">SHA da candidata <code>{report.data.sha}</code></p>
         <Button variant="outline" onClick={() => report.data && exportReport(report.data)} disabled={report.isFetching}>Exportar relatório JSON</Button>
       </div>
+      {scenario.id === "epson" && <HomologationPrintTests />}
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-label="Registrar ensaio" className="min-w-0 space-y-3 rounded-lg border p-4">
           <label className="grid gap-1 text-sm">Cenário

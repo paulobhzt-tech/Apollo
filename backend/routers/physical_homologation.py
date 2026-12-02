@@ -42,6 +42,7 @@ SCENARIOS = {
 class Attempt(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     id: str = Field(min_length=12, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    sha: str = Field(pattern=r"^[a-f0-9]{40}$")
     scenario: str
     equipment: str = Field(min_length=2, max_length=160)
     observed: str = Field(min_length=3, max_length=1500)
@@ -89,9 +90,11 @@ async def list_attempts(response: Response, sha: str = Depends(require_lab)):
 async def record_attempt(body: Attempt, response: Response, sha: str = Depends(require_lab),
                          operator: dict = Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
+    if body.sha != sha:
+        raise HTTPException(409, "O SHA do laboratório mudou. Atualize a página e confira o equipamento.")
     if body.scenario not in SCENARIOS:
         raise HTTPException(422, "Cenário inválido.")
-    data = {**body.model_dump(mode="json"), "sha": sha,
+    data = {**body.model_dump(mode="json"),
             "operator_id": operator["id"], "operator": operator.get("name") or operator["id"]}
     entry = {**data, "_id": data["id"], "recorded_at": datetime.now(timezone.utc).isoformat()}
     try:
