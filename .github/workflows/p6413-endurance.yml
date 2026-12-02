@@ -2,7 +2,7 @@ name: P64.13 Estabilidade Smart Sync
 
 on:
   push:
-    branches: [feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-25-finalizacao-visual-operacional-definitiva, feat/p64-26-quitacao-autonoma-finalizacao-definitiva]
+    branches: [feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-25-finalizacao-visual-operacional-definitiva, feat/p64-26-quitacao-autonoma-finalizacao-definitiva, feat/p64-27-consolidacao-homologacao-operacional-final]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   endurance:
-    if: contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-25-finalizacao-visual-operacional-definitiva", "feat/p64-26-quitacao-autonoma-finalizacao-definitiva"]'), github.ref_name)
+    if: contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-25-finalizacao-visual-operacional-definitiva", "feat/p64-26-quitacao-autonoma-finalizacao-definitiva", "feat/p64-27-consolidacao-homologacao-operacional-final"]'), github.ref_name)
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     env:
@@ -22,8 +22,8 @@ jobs:
       DB_NAME: apollo_p40_browser_fictitious
       APOLLO_CASH_MODE: operator
       APOLLO_LOAD_PORT: '18001'
-      APOLLO_LOAD_DURABILITY_SECONDS: ${{ (github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva') && '0' || '3600' }}
-      APOLLO_LOAD_MAX_SESSIONS: ${{ (github.ref_name == 'feat/p64-16-consolidacao-homologacao-definitiva' || github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva') && '100'  || '50' }}
+      APOLLO_LOAD_DURABILITY_SECONDS: ${{ (github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || (github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva' || github.ref_name == 'feat/p64-27-consolidacao-homologacao-operacional-final')) && '0' || '3600' }}
+      APOLLO_LOAD_MAX_SESSIONS: ${{ (github.ref_name == 'feat/p64-16-consolidacao-homologacao-definitiva' || github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || (github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva' || github.ref_name == 'feat/p64-27-consolidacao-homologacao-operacional-final')) && '100'  || '50' }}
       APOLLO_DEMO_MODE: 'true'
       COOKIE_SECURE: 'true'
       CORS_ORIGINS: https://127.0.0.1:18001
