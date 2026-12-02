@@ -180,3 +180,15 @@ async def test_absolute_stock_adjustment_corrects_legacy_precision(monkeypatch):
     assert query["stock"] == 1.00003
     assert update["$set"]["stock"] == 0
     assert moves.insert_one.await_args.args[0]["qty"] == -1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", [{"kg": 5e-324}, {"purchase_cost": 1e308, "extra_cost": 1e308}])
+async def test_production_batch_rejects_nonfinite_calculations_without_writing(monkeypatch, case):
+    from models.schemas import ProductionBatchIn
+
+    monkeypatch.setattr(catalog, "db", SimpleNamespace())
+    body = ProductionBatchIn(**{"ingredient_id": "carne", "kg": 10, "units": 50, "purchase_cost": 120, **case})
+    with pytest.raises(HTTPException) as error:
+        await catalog.apply_production_batch(body, {"name": "Operador"})
+    assert error.value.status_code == 400

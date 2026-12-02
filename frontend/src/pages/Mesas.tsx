@@ -2,7 +2,7 @@ import SaleQuantityInput from "@/components/SaleQuantityInput";
 import { type SetStateAction, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowRightLeft, Bell, Clock, Ellipsis, Maximize, Minimize, Minus, Pencil, Plus, Printer, QrCode, Receipt, RefreshCw, Search, Send, Trash2, Users } from "lucide-react";
+import { ArrowRightLeft, Bell, ChevronDown, ChevronUp, Clock, Ellipsis, Maximize, Minimize, Minus, Pencil, Plus, Printer, QrCode, Receipt, RefreshCw, Search, Send, Trash2, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import AppShell, { PageHeader } from "@/components/AppShell";
@@ -577,6 +577,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
     entry.attempt?.state === "spooler_accepted" || entry.attempt?.state === "operator_confirmed" ? entry.item_ids ?? [] : [],
   ));
   const [screenMode, setScreenMode] = useState<"wide" | "centered">("wide");
+  const [headerCompact, setHeaderCompact] = useTablePreference(`apollo-table-header:${me?.id}`, false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [compactPanel, setCompactPanel] = useState<"catalog" | "order">("catalog");
   const [qrOpen, setQrOpen] = useState(false);
@@ -829,7 +830,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
         <header className="apollo-station-header">
           <div className="min-w-0">
             <DialogTitle ref={headingRef} tabIndex={-1} id="table-workspace-heading" className="font-heading text-lg font-semibold leading-tight" data-testid="table-sheet-title">Atendimento — {kindLabel(table.kind)} {table.number}</DialogTitle>
-            <p className="text-sm text-muted-foreground">{table.name && `${table.name} · `}{STATUS[table.status].label}{o && ` · Pedido #${o.number}`}</p>
+            <p id="table-workspace-context" hidden={headerCompact} className="text-sm text-muted-foreground">{table.name && `${table.name} · `}{STATUS[table.status].label}{o && ` · Pedido #${o.number}`}</p>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="rounded border border-border px-2 py-1 text-xs" role="status">{offline ? "Offline" : "Online"}</span>
@@ -893,7 +894,13 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                     </DropdownMenuGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>}
-            <DisplayMenu label="Tela" />
+            <div id="table-workspace-display" hidden={headerCompact}><DisplayMenu label="Tela" /></div>
+            <Button type="button" variant="outline" size="icon" aria-expanded={!headerCompact}
+              aria-controls="table-workspace-context table-workspace-display"
+              aria-label={headerCompact ? "Expandir cabeçalho" : "Recolher cabeçalho"}
+              onClick={() => setHeaderCompact((compact) => !compact)}>
+              {headerCompact ? <ChevronDown /> : <ChevronUp />}
+            </Button>
             <Button type="button" variant="outline" size="icon"
               aria-label={screenMode === "wide" ? "Centralizar área de atendimento" : "Expandir área de atendimento"}
               title={screenMode === "wide" ? "Centralizar área de atendimento" : "Expandir área de atendimento"}

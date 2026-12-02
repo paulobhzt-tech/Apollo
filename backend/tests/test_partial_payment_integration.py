@@ -335,6 +335,73 @@ async def test_pix_reference_is_unique_across_cashiers_and_survives_replay(monke
         await db.cash_sessions.delete_many({"id": {"$in": cash_ids}})
 
 
+async def test_shared_register_refunds_reconcile_in_the_receiving_shift(monkeypatch):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+    from lib.auth import current_user
+    from routers.operations import router
+
+    if not db.name.startswith("apollo_partial_ci"):
+        pytest.skip("O cenário usa um banco descartável")
+    monkeypatch.setenv("APOLLO_CASH_MODE", "shared")
+    operator = {"id": "turnos-" + uuid.uuid4().hex, "name": "Caixa fictício", "role": "admin"}
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[current_user] = lambda: operator
+    order = Order(number=771, channel="balcao", source="pdv", status="pago", subtotal=15, total=15,
+                  items=[OrderItem(product_id=operator["id"], name="Espetinho", qty=1, unit_price=5),
+                         OrderItem(product_id=operator["id"], name="Porção", qty=1, unit_price=10)],
+                  payments=[Payment(method="dinheiro", amount=15)]).model_dump()
+    cash_ids = []
+    keys = [uuid.uuid4().hex for _ in range(2)]
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async def post(path, payload, headers=None):
+            response = await client.post(path, json=payload, headers=headers)
+            assert response.is_success, response.text
+            return response.json()
+
+        try:
+            original = await post("/cash/open", {"opening_amount": 100})
+            cash_ids.append(original["id"])
+            await db.orders.insert_one({**order, "cash_session_id": original["id"]})
+            closed = await post("/cash/close", {"counted_amount": 115, "expected_session_id": original["id"]})
+            assert closed["difference"] == 0
+            assert closed["totals_by_method"] == {"dinheiro": 15}
+
+            refund_path = f"/orders/{order['id']}/items/{order['items'][0]['id']}/refund"
+            refund_reason = {"reason": "Devolução fictícia"}
+            rejected = await client.post(refund_path, json=refund_reason)
+            assert rejected.status_code == 409
+            assert (await db.orders.find_one({"id": order["id"]}))["total"] == 15
+            receiving = await post("/cash/open", {"opening_amount": 100})
+            cash_ids.append(receiving["id"])
+
+            refund_headers = {"Idempotency-Key": keys[0]}
+            partial = await post(refund_path, refund_reason, refund_headers)
+            replay = await post(refund_path, refund_reason, refund_headers)
+            assert partial == replay
+            assert partial["total"] == 10
+            assert partial["refunded_total"] == 5
+            current = (await client.get("/cash/current")).json()
+            assert current["expected_cash"] == 95
+            assert current["totals_by_method"] == {"dinheiro": -5}
+
+            await post(f"/orders/{order['id']}/cancel", refund_reason, {"Idempotency-Key": keys[1]})
+            result = await post("/cash/close", {"counted_amount": 85, "expected_session_id": receiving["id"]})
+            assert result["difference"] == 0
+            assert result["totals_by_method"] == {"dinheiro": -15}
+            assert len(result["refund_adjustments"]) == 2
+            assert all(entry["source_cash_session_id"] == original["id"] for entry in result["refund_adjustments"])
+            historical = (await client.get("/cash/history")).json()
+            assert next(entry for entry in historical if entry["id"] == original["id"]) == closed
+        finally:
+            await db.orders.delete_one({"id": order["id"]})
+            await db.cash_sessions.delete_many({"id": {"$in": cash_ids}})
+            await db.cash_adjustments.delete_many({"order_id": order["id"]})
+            await db.operation_receipts.delete_many({"actor_id": operator["id"]})
+
+
 async def test_two_cashiers_settle_separate_shares_after_requoting(scenario, monkeypatch):
     monkeypatch.setenv("APOLLO_CASH_MODE", "operator")
     table, order = scenario

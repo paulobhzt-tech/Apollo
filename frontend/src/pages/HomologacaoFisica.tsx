@@ -13,8 +13,14 @@ const PATH = "/physical-homologation";
 const STATUS = { approved: "Aprovado", failed: "Reprovado", repeat: "Repetir" } as const;
 type Status = keyof typeof STATUS;
 type Scenario = { id: string; title: string; instructions: string; expected: string };
-type AttemptInput = { sha: string; id: string; scenario: string; equipment: string; observed: string; evidence: string; status: Status };
-type Attempt = AttemptInput & { operator: string; operator_id: string; recorded_at: string };
+type AttemptInput = { sha: string; id: string; scenario: string; equipment: string; equipment_version: string; observed: string; evidence: string; status: Status };
+type Attempt = Omit<AttemptInput, "equipment_version"> & {
+  equipment_version?: string;
+  expected?: string;
+  operator: string;
+  operator_id: string;
+  recorded_at: string;
+};
 type Report = { sha: string; scenarios: Scenario[]; attempts: Attempt[] };
 
 function exportReport(report: Report) {
@@ -47,6 +53,13 @@ export default function HomologacaoFisica() {
   });
   const scenario = report.data?.scenarios.find(item => item.id === scenarioId);
   const attempts = report.data?.attempts.filter(attempt => attempt.scenario === scenarioId) ?? [];
+  const position = report.data?.scenarios.findIndex(item => item.id === scenarioId) ?? -1;
+  const nextScenario = report.data?.scenarios[position + 1];
+
+  function chooseScenario(id: string) {
+    setScenarioId(id);
+    save.reset();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +71,7 @@ export default function HomologacaoFisica() {
       sha: report.data.sha,
       status: fields.get("status") as Status,
       equipment: String(fields.get("equipment")).trim(),
+      equipment_version: String(fields.get("equipment_version")).trim(),
       observed: String(fields.get("observed")).trim(),
       evidence: String(fields.get("evidence")).trim(),
     };
@@ -83,21 +97,25 @@ export default function HomologacaoFisica() {
         <p className="min-w-0 break-all text-sm">SHA da candidata <code>{report.data.sha}</code></p>
         <Button variant="outline" onClick={() => report.data && exportReport(report.data)} disabled={report.isFetching}>Exportar relatório JSON</Button>
       </div>
-      {scenario.id === "epson" && <HomologationPrintTests />}
+      <p className="text-sm">No laboratório com dados fictícios, siga a ordem dos cenários, confira o resultado esperado no equipamento e registre a evidência. Repita o teste após corrigir uma divergência.</p>
+      {["epson", "cut", "copies"].includes(scenario.id) && <HomologationPrintTests />}
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-label="Registrar ensaio" className="min-w-0 space-y-3 rounded-lg border p-4">
           <label className="grid gap-1 text-sm">Cenário
             <select className="rounded-md border bg-background p-2" value={scenarioId} disabled={save.isPending}
-              onChange={event => { setScenarioId(event.target.value); save.reset(); }}>
-              {report.data.scenarios.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+              onChange={event => chooseScenario(event.target.value)}>
+              {report.data.scenarios.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.title}</option>)}
             </select>
           </label>
           <p className="text-sm">{scenario.instructions}</p>
           <div className="text-sm"><h2 className="font-semibold">Resultado esperado</h2><p>{scenario.expected}</p></div>
           <form key={scenario.id} className="space-y-3" onSubmit={submit}>
             <fieldset disabled={save.isPending} className="space-y-3">
-              <label className="grid gap-1 text-sm">Equipamento e versão
+              <label className="grid gap-1 text-sm">Equipamento
                 <Input name="equipment" required minLength={2} maxLength={160} />
+              </label>
+              <label className="grid gap-1 text-sm">Versão do equipamento ou ambiente
+                <Input name="equipment_version" required maxLength={160} />
               </label>
               <label className="grid gap-1 text-sm">Resultado observado
                 <Textarea name="observed" required minLength={3} maxLength={1500} />
@@ -116,6 +134,9 @@ export default function HomologacaoFisica() {
             </fieldset>
             {save.isError && <p role="alert">{errMsg(save.error)}</p>}
             {save.isSuccess && <p role="status">Resultado registrado.</p>}
+            {save.isSuccess && nextScenario && <Button variant="outline" type="button" onClick={() => chooseScenario(nextScenario.id)}>
+              Próximo cenário · {nextScenario.title}
+            </Button>}
           </form>
         </section>
         <section aria-label="Histórico do cenário" className="min-w-0 space-y-3 rounded-lg border p-4">
@@ -123,7 +144,8 @@ export default function HomologacaoFisica() {
           <p className="text-sm">Situação atual · {attempts.length ? STATUS[attempts[attempts.length - 1].status] : "Pendente"}</p>
           {attempts.slice().reverse().map(attempt => <article key={attempt.id} className="space-y-1 break-words rounded-md border p-3 text-sm">
             <p className="font-semibold">{STATUS[attempt.status]} · {fmtDateTime(attempt.recorded_at)}</p>
-            <p>{attempt.equipment} · {attempt.operator}</p>
+            <p>{attempt.equipment} · Versão {attempt.equipment_version ?? "não registrada"} · {attempt.operator}</p>
+            {attempt.expected && <p>Esperado · {attempt.expected}</p>}
             <p className="whitespace-pre-wrap">{attempt.observed}</p>
             <p>Evidência · {attempt.evidence}</p>
           </article>)}

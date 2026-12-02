@@ -40,13 +40,13 @@ async def prepare_cash_mode():
 
 async def claim_cash(cash, *, session=None):
     """A transactional write conflicts with simultaneous closing of this shift."""
-    if not independent_cash():
+    if session is None:
+        if independent_cash():
+            raise HTTPException(503, "Operação financeira exige transação; nenhuma cobrança registrada.")
         return
     from lib.db import db
-    if session is None:
-        raise HTTPException(503, "Operação financeira exige transação; nenhuma cobrança registrada.")
     result = await db.cash_sessions.update_one(
-        {"id": cash["id"], "status": "aberto", "opened_by_id": cash["opened_by_id"]},
+        {"id": cash["id"], "status": "aberto", "opened_by_id": cash.get("opened_by_id")},
         {"$inc": {"financial_revision": 1}}, session=session)
     if result.modified_count != 1:
         raise HTTPException(409, "Caixa fechado durante a operação. Confira o recebimento.")

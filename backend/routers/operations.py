@@ -163,7 +163,10 @@ async def cancel_order(id: str, body: CancelIn, user: dict = Depends(current_use
 
 
 async def guard_refund_cash(order: dict, user: dict, *, session=None):
-    if not independent_cash() or order.get("status") != "pago":
+    if order.get("status") != "pago":
+        return None
+    # Historic shared-register receipts can predate attribution to a shift.
+    if not independent_cash() and not order.get("cash_session_id"):
         return None
     options = {"session": session} if session is not None else {}
     original = await db.cash_sessions.find_one({"id": order.get("cash_session_id")}, {"_id": 0}, **options)
@@ -175,6 +178,8 @@ async def guard_refund_cash(order: dict, user: dict, *, session=None):
     cash = await current_cash(**cash_scope(user), **options)
     if not cash:
         raise HTTPException(409, "Abra seu caixa para registrar a devolução de um turno anterior.")
+    if session is None:
+        raise HTTPException(503, "Devolução entre turnos exige transação.")
     await claim_cash(cash, session=session)
     return cash["id"]
 
@@ -374,11 +379,15 @@ async def kds_update(id: str, body: TicketStatusIn, user: dict = Depends(require
                    "audit_events": audit_event("kds_status_changed", user, values={"from": previous, "to": body.status})}},
         projection={"_id": 0}, return_document=True)
     if not t:
+        already_applied = await db.kitchen_tickets.find_one({"id": id, "status": body.status}, {"_id": 0})
+        if already_applied:
+            return already_applied
         raise HTTPException(409, "Pedido atualizado por outro operador. Atualize a cozinha.")
     if body.status == "pronto":
-        o = await db.orders.find_one({"id": t["order_id"]}, {"_id": 0, "channel": 1, "delivery_status": 1})
-        if o and o["channel"] == "delivery" and o.get("delivery_status") in ("aceito", "preparo"):
-            await db.orders.update_one({"id": t["order_id"]}, {"$set": {"delivery_status": "preparo"}})
+        await db.orders.update_one(
+            {"id": t["order_id"], "channel": "delivery", "delivery_status": "aceito"},
+            {"$set": {"delivery_status": "preparo"}},
+        )
     return t
 
 # ---------- Delivery ----------
@@ -476,7 +485,7 @@ async def apply_delivery_status(id: str, body: DeliveryStatusIn, user: dict, *, 
 
 # ---------- Cash register ----------
 async def cash_summary(s: dict, *, session=None) -> dict:
-    if independent_cash() and s.get("status") == "fechado" and s.get("counted_amount") is not None:
+    if s.get("status") == "fechado" and s.get("counted_amount") is not None:
         return s
     options = {"session": session} if session is not None else {}
     orders = await db.orders.find({"cash_session_id": s["id"], "$or": [
@@ -500,11 +509,10 @@ async def cash_summary(s: dict, *, session=None) -> dict:
         key = pay_key(receipt)
         totals[key] = round(totals.get(key, 0) + receipt["amount"], 2)
     adjustments = []
-    if independent_cash():
-        async for adjustment in db.cash_adjustments.find({"cash_session_id": s["id"]}, {"_id": 0}, **options):
-            adjustments.append(adjustment)
-            for method, amount in adjustment["totals_by_method"].items():
-                totals[method] = round(totals.get(method, 0) + amount, 2)
+    async for adjustment in db.cash_adjustments.find({"cash_session_id": s["id"]}, {"_id": 0}, **options):
+        adjustments.append(adjustment)
+        for method, amount in adjustment["totals_by_method"].items():
+            totals[method] = round(totals.get(method, 0) + amount, 2)
     s["refund_adjustments"] = adjustments
     sup = sum(m["amount"] for m in s.get("movements", []) if m["type"] == "suprimento")
     san = sum(m["amount"] for m in s.get("movements", []) if m["type"] == "sangria")
@@ -620,8 +628,7 @@ async def apply_cash_move(body: CashMoveIn, user: dict, *, session=None):
 @router.post("/cash/close", response_model=CashSession)
 async def cash_close(body: CashCloseIn, user: dict = Depends(require("caixa")), request: Request = None):
     return await run_cash_operation(request, user, "cash_close", body.expected_session_id, body.model_dump(mode="json"),
-        lambda session: apply_cash_close(body, user, session=session),
-        legacy=None if independent_cash() else lambda: apply_cash_close(body, user))
+        lambda session: apply_cash_close(body, user, session=session))
 
 
 async def apply_cash_close(body: CashCloseIn, user: dict, *, session=None):

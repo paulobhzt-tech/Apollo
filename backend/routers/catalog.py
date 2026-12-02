@@ -911,28 +911,37 @@ async def production_batches(_: dict = Depends(require("caixa", "cozinha"))):
 
 @router.post("/production/batches", response_model=ProductionBatch)
 async def create_production_batch(body: ProductionBatchIn, user: dict = Depends(require("caixa", "cozinha"))):
-    import math
-    if not all(math.isfinite(v) for v in (body.kg, body.purchase_cost, body.extra_cost)):
-        raise HTTPException(400, "Valores de produção inválidos")
-    ing = await db.ingredients.find_one({"id": body.ingredient_id}, {"_id": 0})
-    if not ing or ing.get("unit") != "kg":
-        raise HTTPException(400, "Selecione um insumo cadastrado em kg")
-    if body.product_id and not await db.products.find_one({"id": body.product_id}):
-        raise HTTPException(400, "Produto de venda não encontrado")
+    return await with_order_transaction(lambda session: apply_production_batch(body, user, session=session))
+
+
+async def apply_production_batch(body: ProductionBatchIn, user: dict, *, session=None):
+    options = {"session": session} if session is not None else {}
+    if body.units > (1 << 63) - 1:
+        raise HTTPException(400, "Quantidade de unidades excede o limite de armazenamento")
     total = round(body.purchase_cost + body.extra_cost, 2)
+    yield_per_kg = round(body.units / body.kg, 4)
+    if not all(math.isfinite(v) for v in (body.kg, total, yield_per_kg)):
+        raise HTTPException(400, "Valores de produção inválidos")
+    ing = await db.ingredients.find_one({"id": body.ingredient_id, "unit": "kg"}, {"_id": 0}, **options)
+    if not ing:
+        raise HTTPException(400, "Selecione um insumo cadastrado em kg")
+    if body.product_id and not await db.products.find_one({"id": body.product_id}, **options):
+        raise HTTPException(400, "Produto de venda não encontrado")
     batch = ProductionBatch(**body.model_dump(), ingredient_name=ing["name"],
-                            units_per_kg=round(body.units / body.kg, 4),
+                            units_per_kg=yield_per_kg,
                             total_cost=total, cost_per_unit=round(total / body.units, 4),
                             by_name=user["name"]).model_dump()
-    await db.production_batches.insert_one(dict(batch))
+    await db.production_batches.insert_one(dict(batch), **options)
     if body.product_id:
-        # Explicit association updates product costing. It does not change stock:
-        # sales still deduct ingredients through the existing recipe.
-        await db.products.update_one({"id": body.product_id}, {"$set": {"cost_price": round(batch["cost_per_unit"], 2)}})
-    # Store the most recent yield for production estimates; inventory quantities
-    # are not changed because purchase/production stock entries are separate.
-    await db.ingredients.update_one({"id": ing["id"]}, {"$set": {
-        "units_per_kg": batch["units_per_kg"], "updated_at": now()}})
+        # Sales still deduct ingredients through the product recipe.
+        result = await db.products.update_one(
+            {"id": body.product_id}, {"$set": {"cost_price": round(batch["cost_per_unit"], 2)}}, **options)
+        if not result.matched_count:
+            raise HTTPException(409, "O produto mudou durante o registro do lote. Confira o cadastro.")
+    result = await db.ingredients.update_one({"id": ing["id"], "unit": "kg"}, {"$set": {
+        "units_per_kg": yield_per_kg, "updated_at": now()}}, **options)
+    if not result.matched_count:
+        raise HTTPException(409, "O insumo mudou durante o registro do lote. Confira o cadastro.")
     return batch
 
 
