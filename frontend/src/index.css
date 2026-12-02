@@ -162,7 +162,26 @@
 }
 
 @media screen {
-  html[data-apollo-density="compact"] .apollo-workspace { padding-block: 0.625rem; }
+  html[data-apollo-viewport="work-pane"] .apollo-frame {
+    display: flex;
+    height: 100dvh;
+    flex-direction: column;
+  }
+  html[data-apollo-viewport="work-pane"] .apollo-frame > :not(.apollo-route) { flex-shrink: 0; }
+  html[data-apollo-viewport="work-pane"] .apollo-route {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+  }
+  html[data-apollo-viewport="work-pane"] .apollo-login { min-height: 100%; }
+  html[data-apollo-viewport="work-pane"] .apollo-shell { min-height: 0; height: 100%; }
+  html[data-apollo-viewport="work-pane"] .apollo-shell-body { min-height: 0; }
+  html[data-apollo-viewport="work-pane"] .apollo-shell-body > .apollo-workspace {
+    min-height: 0;
+    overflow: auto;
+  }
+  html[data-apollo-density="compact"] .apollo-workspace { padding-block: 0.375rem; }
   html[data-apollo-density="compact"] [data-slot="table-cell"] { padding-block: 0.3rem; }
   html[data-apollo-density="compact"] [data-slot="table-head"] { height: 2rem; }
   html[data-apollo-density="spacious"] .apollo-workspace { padding-block: 1.5rem; }

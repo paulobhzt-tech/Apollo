@@ -56,7 +56,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
   await page.getByRole("button", { name: "Ajustar zoom à tela" }).click();
   await page.setViewportSize({ width: 800, height: 600 });
   await expect(zoom).toHaveValue("auto");
-  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--apollo-display-zoom"))).toBe("75%");
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--apollo-display-zoom"))).toBe("100%");
   await page.getByLabel("Densidade da interface").selectOption("compact");
   await page.getByRole("button", { name: "Reduzir efeitos" }).click();
   await page.reload();
