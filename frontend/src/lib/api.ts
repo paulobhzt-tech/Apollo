@@ -51,6 +51,8 @@ const receiptedPosts = [
   /^\/inventory\/(counts|lots\/count)$/,
   /^\/customers\/[^/]+\/(receive|debts(?:\/[^/]+\/reverse)?)$/,
   /^\/tables\/[^/]+\/(open|release|cancel|transfer|merge|selected-items|pay|partial-bill\/pay|items\/[^/]+\/cancel)$/,
+  /^\/tables\/[^/]+\/bill-division$/,
+  /^\/orders\/[^/]+\/bill-division\/(release|cancel|[^/]+\/(pay|payments\/[^/]+\/refund))$/,
   /^\/orders\/[^/]+\/(cancel|items\/[^/]+\/refund)$/,
   /^\/bills(?:\/[^/]+\/(pay|reopen|cancel))?$/,
 ];

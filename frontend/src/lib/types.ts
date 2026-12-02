@@ -139,7 +139,9 @@ export interface Order {
   registered_customer_id?: string | null;
   registered_customer_name?: string;
   items: OrderItem[];
-  status: "aberto" | "pago" | "cancelado";
+  status: "aberto" | "em_quitacao" | "pago" | "cancelado";
+  parent_order_id?: string | null;
+  bill_share_id?: string | null;
   closed_by_partial_payments?: boolean;
   delivery_status: DeliveryStatus | null;
   subtotal: number;

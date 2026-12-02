@@ -11,6 +11,7 @@ type Mode = "equal" | "percentage" | "amount";
 type Allocation = {
   total_cents: number;
   shares_cents: number[];
+  revision: string;
 };
 
 function parseHundredths(text: string): number | null {
@@ -19,7 +20,7 @@ function parseHundredths(text: string): number | null {
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
 }
 
-export default function BillAllocationPreview({ table, items, offline }: { table: Table; items: OrderItem[]; offline: boolean }) {
+export default function BillAllocationPreview({ table, items, offline, onCreated }: { table: Table; items: OrderItem[]; offline: boolean; onCreated: (orderId: string) => void }) {
   const [mode, setMode] = useState<Mode>("equal");
   const [itemId, setItemId] = useState("");
   const [people, setPeople] = useState<string[]>(() => Array(Math.max(2, Math.min(50, table.customers?.length ?? 0))).fill(""));
@@ -27,6 +28,14 @@ export default function BillAllocationPreview({ table, items, offline }: { table
     mutationFn: (values: number[]) => apiPost<Allocation>(`/tables/${table.id}/bill-allocation/preview`, {
       mode, item_id: itemId || null, expected_order_id: table.order_id, values,
     }),
+  });
+  const create = useMutation({
+    mutationFn: (preview: Allocation) => apiPost<{ order_id: string }>(`/tables/${table.id}/bill-division`, {
+      mode, expected_revision: preview.revision,
+      participants: people.map((text, index) => ({ name: table.customers?.[index] ?? `Pessoa ${index + 1}`,
+        value: mode === "equal" ? 0 : parseHundredths(text) })),
+    }),
+    onSuccess: (result) => onCreated(result.order_id),
   });
   const values = people.map((value) => mode === "equal" ? 0 : parseHundredths(value));
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -36,8 +45,8 @@ export default function BillAllocationPreview({ table, items, offline }: { table
 
   return (
     <form onSubmit={submit} className="min-h-0 space-y-3 overflow-y-auto bg-elevated p-4" aria-label="Simular rateio">
-      <p className="text-sm text-muted-foreground">Prévia do consumo. A confirmação por itens permanece na aba Quitação por itens.</p>
-      <fieldset disabled={calculation.isPending} className="min-w-0 space-y-3">
+      <p className="text-sm text-muted-foreground">Calcule as cotas antes de confirmar. A comanda fica bloqueada para alterações após criar a divisão.</p>
+      <fieldset disabled={calculation.isPending || create.isPending} className="min-w-0 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">Dividir por
             <select className="rounded border border-border bg-panel p-2" value={mode}
@@ -77,9 +86,12 @@ export default function BillAllocationPreview({ table, items, offline }: { table
         </div>
       </fieldset>
       {calculation.isError && <p role="alert" className="text-sm text-destructive">{errMsg(calculation.error)}</p>}
+      {create.isError && <p role="alert" className="text-sm text-destructive">{errMsg(create.error)}</p>}
       {calculation.data && <p role="status" className="flex justify-between rounded bg-muted p-3 text-sm">
         <span>Total distribuído na prévia</span><strong>{brl(calculation.data.total_cents / 100)}</strong>
       </p>}
+      {!itemId && calculation.data && <Button type="button" disabled={offline || create.isPending || calculation.isPending}
+        onClick={() => { if (calculation.data) create.mutate(calculation.data); }}>Confirmar divisão da comanda</Button>}
     </form>
   );
 }

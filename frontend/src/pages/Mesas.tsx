@@ -10,6 +10,7 @@ import { DisplayMenu } from "@/components/DisplayPreferences";
 import ProductGrid from "@/components/ProductGrid";
 import OptionsDialog, { type Picked } from "@/components/OptionsDialog";
 import PaymentDialog from "@/components/PaymentDialog";
+import BillSettlementDialog from "@/components/BillSettlementDialog";
 import BillAllocationPreview from "@/components/BillAllocationPreview";
 import InvoiceDialog from "@/components/InvoiceDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -563,6 +564,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
   const [mergeTo, setMergeTo] = useState("");
   const [preBill, setPreBill] = useState<"view" | "print" | null>(null);
   const [partialOpen, setPartialOpen] = useState(false);
+  const [settlementOrderId, setSettlementOrderId] = useState<string>();
   const [customerSearchOpen, setCustomerSearchOpen] = useState(false);
   const [selectedOperation, setSelectedOperation] = useState<"transfer" | "copy" | null>(null);
   const [grouped, setGrouped] = useTablePreference(`apollo-table-grouped:${me?.id}`, true);
@@ -760,7 +762,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
 
   const busy = openT.isPending || send.isPending || removeItems.isPending || status.isPending ||
     release.isPending || cancelTable.isPending || transfer.isPending || merge.isPending || pay.isPending;
-  const nestedOpen = catalogOpen || !!organization || customerSearchOpen || !!selectedOperation || qrOpen || reviewOpen || partialOpen || payOpen || preBill || !!invoice || !!removing || !!editingDraft || !!optFor;
+  const nestedOpen = catalogOpen || !!organization || customerSearchOpen || !!selectedOperation || qrOpen || reviewOpen || partialOpen || !!settlementOrderId || payOpen || preBill || !!invoice || !!removing || !!editingDraft || !!optFor;
   useEffect(() => {
     if (!table.order_id || pendingConfirmation || busy || (nestedOpen && (!catalogOpen || optFor))) return;
     const focusSearch = (event: KeyboardEvent) => {
@@ -840,7 +842,10 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                     <DropdownMenuLabel>Atendimento</DropdownMenuLabel>
                     <DropdownMenuItem disabled={offline || !transferTargets.length || pendingConfirmation || !!pending.length} onClick={() => setOrganization("transfer")}>Transferir mesa</DropdownMenuItem>
                     {canDelete && <DropdownMenuItem disabled={offline || pendingConfirmation || !!pending.length || !tables.some((target) => target.id !== table.id && !!target.order_id)} onClick={() => setOrganization("merge")}>Juntar contas</DropdownMenuItem>}
-                    {canDelete && <DropdownMenuItem disabled={offline || pendingConfirmation || !!pending.length || !hasItems} onClick={() => setPartialOpen(true)}>Dividir por cliente ou itens</DropdownMenuItem>}
+                    {canDelete && (o?.status === "em_quitacao"
+                      ? <DropdownMenuItem onClick={() => setSettlementOrderId(o.id)}>Abrir quitação de cotas</DropdownMenuItem>
+                      : <DropdownMenuItem disabled={offline || pendingConfirmation || !!pending.length || !hasItems}
+                          onClick={() => setPartialOpen(true)}>Dividir por cliente ou itens</DropdownMenuItem>)}
                     <DropdownMenuItem disabled={offline || status.isPending} onClick={() => status.mutate(table.status === "conta" ? "ocupada" : "conta")}>{table.status === "conta" ? "Voltar para ocupada" : "Marcar conta"}</DropdownMenuItem>
                     <DropdownMenuItem disabled={offline || pendingConfirmation || !!pending.length || release.isPending || hasItems} onClick={() => release.mutate()}>Liberar mesa</DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" disabled={offline || pendingConfirmation || !!pending.length || cancelTable.isPending} onClick={requestCancellation}>Cancelar atendimento</DropdownMenuItem>
@@ -1049,7 +1054,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
             <div><dt className="text-muted-foreground">Subtotal</dt><dd className="font-semibold">{brl(o?.subtotal ?? table.total)}</dd></div>
             {!!o?.discount && <div><dt className="text-muted-foreground">Desconto</dt><dd>{brl(o.discount)}</dd></div>}
             {!!o?.service_fee && <div><dt className="text-muted-foreground">Serviço</dt><dd>{brl(o.service_fee)}</dd></div>}
-            <div><dt className="text-muted-foreground">Total</dt><dd className="font-mono text-base font-semibold" data-testid="table-order-total">{brl(o?.total ?? table.total)}</dd></div>
+            <div><dt className="text-muted-foreground">Total</dt><dd className="font-mono text-base font-semibold" data-testid="table-order-total">{brl(o?.status === "em_quitacao" ? table.total : o?.total ?? table.total)}</dd></div>
           </dl>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setPreBill("view")} disabled={!hasItems} data-testid="request-bill-button"><Receipt className="size-4" /> Pré-conta</Button>
@@ -1129,7 +1134,9 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
         <PreBillDialog table={table} order={o} open printEnabled={preBill === "print"} onClose={() => setPreBill(null)}
           onPrinted={() => { if (table.status !== "conta") status.mutate("conta"); setPreBill(null); }} />
       )}
-      {table && <PartialBillDialog key={table.id} table={table} items={items} open={partialOpen} onClose={() => setPartialOpen(false)} />}
+      {table && <PartialBillDialog key={table.id} table={table} items={items} open={partialOpen} onClose={() => setPartialOpen(false)}
+        onCreated={(orderId) => { setPartialOpen(false); setSettlementOrderId(orderId); invalidateTables(); }} />}
+      {settlementOrderId && <BillSettlementDialog orderId={settlementOrderId} onClose={() => setSettlementOrderId(undefined)} />}
       <PaymentDialog open={payOpen} onOpenChange={setPayOpen} subtotal={o?.subtotal ?? 0} items={o?.items.filter((item) => !item.cancelled)} defaultService={10}
         title={`Fechamento · ${table ? tableLabel(table) : ""}`} pending={pay.isPending} connectionRequired={offline}
         review={pay.error instanceof UncertainOperationError ? { pending: checkingPayment, consult: () => void consultPayment() } : undefined}
@@ -1319,7 +1326,7 @@ interface PartialBillPreview {
   items: { item_id: string; name: string; qty: number }[];
 }
 
-function PartialBillDialog({ table, items, open, onClose }: { table: Table; items: Order["items"]; open: boolean; onClose: () => void }) {
+function PartialBillDialog({ table, items, open, onClose, onCreated }: { table: Table; items: Order["items"]; open: boolean; onClose: () => void; onCreated: (orderId: string) => void }) {
   const { offline } = useOffline();
   const [simulate, setSimulate] = useState(false);
   const tableId = table.id;
@@ -1424,7 +1431,7 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
           <Button type="button" size="sm" variant={simulate ? "default" : "outline"}
             aria-pressed={simulate} onClick={() => setSimulate(true)} disabled={payOpen || calculation.isPending}>Simular rateio</Button>
         </div>
-        {simulate ? <BillAllocationPreview key={table.order_id} table={table} items={items} offline={offline} /> :
+        {simulate ? <BillAllocationPreview key={table.order_id} table={table} items={items} offline={offline} onCreated={onCreated} /> :
         <form onSubmit={(event) => { event.preventDefault(); if (!calculation.isPending && !payOpen && Object.keys(selection).length) calculation.mutate(selection); }}
           className="grid min-h-0 min-w-0 gap-px overflow-y-auto bg-border @min-[49rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <section className="min-w-0 space-y-2 bg-elevated p-3 @min-[49rem]:order-2" aria-label="Pessoa responsável">

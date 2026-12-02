@@ -382,7 +382,7 @@ class Order(BaseModel):
     registered_customer_id: Optional[str] = None
     registered_customer_name: str = ""
     items: list[OrderItem] = []
-    status: Literal["aberto", "pago", "cancelado"] = "aberto"
+    status: Literal["aberto", "em_quitacao", "pago", "cancelado"] = "aberto"
     delivery_status: Optional[Literal["pendente", "aceito", "preparo", "saiu", "entregue", "recusado"]] = None
     subtotal: float = 0
     discount: float = 0
@@ -402,6 +402,8 @@ class Order(BaseModel):
     stock_completion: Optional[Literal["pending", "complete"]] = None
     cancellation_kind: Optional[Literal["full", "last_item"]] = None
     closed_by_partial_payments: bool = False
+    parent_order_id: str | None = None
+    bill_share_id: str | None = None
     audit_events: list[dict] = Field(default_factory=list)
     client_ref: Optional[str] = None
     created_at: datetime = Field(default_factory=_now)

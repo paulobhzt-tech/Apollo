@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Lock, Printer, RotateCcw, Search, X } from "lucide-react";
+import BillSettlementDialog from "@/components/BillSettlementDialog";
 import { printSimpleReceipt } from "@/lib/receipt";
 import { toast } from "sonner";
 import AppShell, { PageHeader, Stat } from "@/components/AppShell";
@@ -21,6 +22,7 @@ type Target = { kind: "order"; order: Order } | { kind: "item"; order: Order; it
 
 const STATUS_BADGE: Record<Order["status"], { label: string; cls: string }> = {
   pago: { label: "Pago", cls: "border-emerald-400/30 text-emerald-700 dark:text-emerald-300" },
+  em_quitacao: { label: "Quitação de cotas", cls: "border-amber-400/30 text-amber-800 dark:text-amber-300" },
   aberto: { label: "Em aberto", cls: "border-amber-400/30 text-amber-800 dark:text-amber-300" },
   cancelado: { label: "Estornado", cls: "border-red-400/30 text-red-700 dark:text-red-300" },
 };
@@ -148,6 +150,7 @@ export default function Vendas() {
 }
 
 function SaleDetails({ order: o, onRequest }: { order: Order; onRequest: (target: Target) => void }) {
+  const [settlementOpen, setSettlementOpen] = useState(false);
   return (
     <article className="min-w-0 rounded border border-border bg-panel p-3" data-testid={`history-sale-${o.number}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -172,12 +175,14 @@ function SaleDetails({ order: o, onRequest }: { order: Order; onRequest: (target
         {o.status === "pago" && (
           <Button size="sm" variant="outline" onClick={() => void printSimpleReceipt(o)} data-testid={`history-receipt-${o.number}`}><Printer className="size-3.5" /> Cupom</Button>
         )}
-        {o.status !== "cancelado" && (
+        {o.bill_share_id && o.parent_order_id && <Button size="sm" variant="outline" onClick={() => setSettlementOpen(true)}>Consultar cotas e estornos</Button>}
+        {!o.bill_share_id && o.status !== "cancelado" && o.status !== "em_quitacao" && (
           <Button size="sm" variant="destructive" onClick={() => onRequest({ kind: "order", order: o })} data-testid={`history-refund-order-${o.number}`}>
             <RotateCcw className="size-3.5" /> {o.status === "pago" ? "Estornar venda" : "Cancelar pedido"}
           </Button>
         )}
       </div>
+      {settlementOpen && o.parent_order_id && <BillSettlementDialog orderId={o.parent_order_id} onClose={() => setSettlementOpen(false)} />}
     </article>
   );
 }

@@ -29,6 +29,7 @@ interface Props {
   title: string;
   defaultService?: number;
   partialMode?: boolean;
+  fixedShare?: boolean;
   pending?: boolean;
   connectionRequired?: boolean;
   review?: { pending: boolean; consult: () => void };
@@ -45,7 +46,7 @@ export default function PaymentDialog(props: Props) {
   );
 }
 
-function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialMode = false, pending, connectionRequired, review, onConfirm, onOpenChange }: Props) {
+function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialMode = false, fixedShare = false, pending, connectionRequired, review, onConfirm, onOpenChange }: Props) {
   const [panel, setPanel] = useState<"pay" | "order">("pay");
   const [itemPage, setItemPage] = useState(0);
   const lastItemPage = Math.max(0, Math.ceil(items.length / 6) - 1);
@@ -65,8 +66,8 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
   const cfg = usePayMethods();
   const METHODS = useMemo(() => {
     const list = cfg.data ?? ORDER.map((k, i) => ({ key: k, name: PAY_LABEL[k], active: true, sort: i }));
-    return list.filter((m) => m.active).sort((a, b) => a.sort - b.sort).map((m) => ({ m: m.key, label: m.name, icon: ICONS[m.key] ?? Ticket }));
-  }, [cfg.data]);
+    return list.filter((m) => m.active && (!fixedShare || m.key !== "fiado")).sort((a, b) => a.sort - b.sort).map((m) => ({ m: m.key, label: m.name, icon: ICONS[m.key] ?? Ticket }));
+  }, [cfg.data, fixedShare]);
   const [amount, setAmount] = useState("");
   const emptyCardFields = { pos_terminal: "", authorization_code: "", nsu: "", acquirer: "", installments: "" };
   const [cardFields, setCardFields] = useState(emptyCardFields);
@@ -189,7 +190,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           <div className="apollo-payment-content" data-testid="payment-content">
           <div role="group" aria-label="Seções do pagamento" className="sticky top-0 z-10 mb-2 grid grid-cols-2 gap-1 bg-elevated pb-2">
             <Button size="sm" variant={panel === "pay" ? "default" : "outline"} aria-pressed={panel === "pay"} onClick={() => setPanel("pay")}>Pagamento</Button>
-            <Button size="sm" variant={panel === "order" ? "default" : "outline"} aria-pressed={panel === "order"} onClick={() => setPanel("order")}>Consumo e ajustes</Button>
+            {!fixedShare && <Button size="sm" variant={panel === "order" ? "default" : "outline"} aria-pressed={panel === "order"} onClick={() => setPanel("order")}>Consumo e ajustes</Button>}
           </div>
           <section hidden={panel !== "pay"} className="min-w-0 space-y-2 rounded border border-border bg-panel p-2" aria-label="Lançar pagamento">
           <h3 className="text-base font-semibold">Lançar {payLabel(method)}</h3>

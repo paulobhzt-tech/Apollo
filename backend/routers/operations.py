@@ -198,6 +198,8 @@ async def apply_cancel_order(id: str, body: CancelIn, user: dict, auth: str, *, 
     o = await db.orders.find_one({"id": id}, {"_id": 0}, **options)
     if not o:
         raise HTTPException(404, "Pedido não encontrado")
+    if o.get("bill_share_id") or o["status"] == "em_quitacao":
+        raise HTTPException(409, "Use a divisão de cotas para estornar este atendimento.")
     if o["status"] == "cancelado":
         raise HTTPException(400, "Pedido já cancelado")
     if o.get("stock_completion") == "pending":
@@ -241,6 +243,8 @@ async def apply_refund_item(id: str, item_id: str, body: CancelIn, user: dict, a
     o = await db.orders.find_one({"id": id}, {"_id": 0}, **options)
     if not o:
         raise HTTPException(404, "Pedido não encontrado")
+    if o.get("bill_share_id") or o["status"] == "em_quitacao":
+        raise HTTPException(409, "Use a divisão de cotas para estornar este atendimento.")
     if o["status"] == "cancelado":
         raise HTTPException(400, "Pedido já cancelado")
     if o.get("stock_completion") == "pending":
@@ -327,6 +331,8 @@ async def emit_for_order(id: str, body: EmitInvoiceIn, _: dict = Depends(require
     o = await db.orders.find_one({"id": id}, {"_id": 0})
     if not o or o["status"] != "pago":
         raise HTTPException(400, "Somente pedidos pagos podem gerar nota")
+    if o.get("bill_share_id"):
+        raise HTTPException(400, "A quitação desta cota emite comprovante não fiscal.")
     if o.get("invoice_id"):
         raise HTTPException(400, "Pedido já possui nota emitida")
     return await emit_invoice(o, body.doc_type, body.customer_cpf)

@@ -40,8 +40,10 @@ async def get_table(id: str, **options) -> dict:
 async def get_or_open_order(table: dict, waiter: dict | None = None, source: str = "mesa", *, opening_customer: str | None = None, **options) -> dict:
     """Return the table's open order, opening the table if it is free."""
     if table.get("order_id"):
-        o = await db.orders.find_one({"id": table["order_id"], "status": "aberto"}, {"_id": 0}, **options)
+        o = await db.orders.find_one({"id": table["order_id"], "status": {"$in": ["aberto", "em_quitacao"]}}, {"_id": 0}, **options)
         if o:
+            if o["status"] == "em_quitacao":
+                raise HTTPException(409, "Comanda bloqueada durante a quitação de cotas.")
             return o
     order = await new_order(channel="mesa", source=source, table_id=table["id"], table_number=table["number"],
                             table_label=table_label(table),
@@ -228,6 +230,8 @@ async def release_table(id: str, user: dict = Depends(require(*STAFF)),
         check_table_order(t, expected)
         if t.get("order_id"):
             o = await db.orders.find_one({"id": t["order_id"]}, {"_id": 0, "items": 1, "status": 1, "total": 1}, **options)
+            if o and o["status"] == "em_quitacao":
+                raise HTTPException(409, "Use a liberação na divisão de cotas.")
             if o and o["status"] == "aberto":
                 if any(not i.get("cancelled") for i in o["items"]):
                     raise HTTPException(400, "Há itens na comanda: feche a conta ou cancele a mesa")
