@@ -102,9 +102,24 @@ async def test_device_enforcement_receipt_isolation_and_review(monkeypatch):
         assert (await enrolment.put(f"{route}/policy", json={"enforced": True})).status_code == 200
         assert (await enrolment.put(action, json={"status": "revoked"})).status_code == 200
         assert (await clerk.post(receipt, json=body)).status_code == 403
+        replacement_body = {"name": "Caixa fictício substituto", "kind": "web"}
+        replacement = await clerk.post(f"{route}/device", json=replacement_body)
+        assert replacement.status_code == 201, replacement.text
+        replacement_id = replacement.json()["id"]
+        replacement_row = await db.smart_sync_devices.find_one({"id": replacement_id})
+        assert replacement_row["replaces"] == code
+        assert replacement_row["status"] == "pending"
+        assert clerk.cookies.get(DEVICE_COOKIE) != proof
+        assert (await clerk.post(f"{route}/device", json=replacement_body)).status_code == 409
+        assert (await clerk.post(receipt, json=body)).status_code == 403
+        assert (await enrolment.put(f"{route}/devices/{replacement_id}", json={"status": "authorized"})).status_code == 200
+        assert (await clerk.post(receipt, json=body)).json()["state"] == "confirmed"
         clerk.cookies.delete(DEVICE_COOKIE, domain="127.0.0.1", path="/")
         assert (await clerk.post(receipt, json=body)).status_code == 403
+        assert (await clerk.post(f"{route}/device", json=replacement_body)).status_code == 403
         async with await terminal(worker) as fresh:
+            assert (await fresh.post(receipt, json=body)).status_code == 403
+            assert (await fresh.post(f"{route}/device", json={"name": "Novo terminal", "kind": "pwa"})).status_code == 201
             assert (await fresh.post(receipt, json=body)).status_code == 403
 
     await db.smart_sync_devices.delete_many({"establishment_id": tenant})

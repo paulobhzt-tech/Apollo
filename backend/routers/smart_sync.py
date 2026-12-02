@@ -51,12 +51,18 @@ async def device_state(request: Request, response: Response, user: dict = Depend
 
 
 @router.post("/device", status_code=201)
-async def register(body: DeviceIn, request: Request, response: Response, user: dict = Depends(current_user)):
+async def register(body: DeviceIn, request: Request, response: Response):
+    user, session = await session_identity(request)
+    bound = session.get("device_key")
+    if bound is not None and bound != device_key(request):
+        raise HTTPException(
+            403, "Esta sessão pertence a outro dispositivo. Entre novamente.",
+            headers={"Cache-Control": "no-store"},
+        )
     identity = scope(await sync_context(user))
     previous = await own_device(request, user)
     if previous and previous["status"] != "revoked":
         raise HTTPException(409, "Já existe um cadastro neste dispositivo.")
-    _, session = await session_identity(request)
     await throttle(f"smart-register:{identity['server_id']}:{user['id']}", 6)
     token = secrets.token_urlsafe(32)
     identifier = uuid.uuid4().hex
@@ -65,11 +71,12 @@ async def register(body: DeviceIn, request: Request, response: Response, user: d
            "replaces": previous["id"] if previous else None,
            "events": [event("registered", user["id"])]}
     await db.smart_sync_devices.insert_one(row)
-    bound = await db.sessions.update_one({"_id": session["_id"], "device_key": session.get("device_key")},
-                                        {"$set": {"device_key": row["proof_hash"]}})
-    if not bound.matched_count:
+    binding = await db.sessions.update_one({"_id": session["_id"], "device_key": bound},
+                                          {"$set": {"device_key": row["proof_hash"]}})
+    if not binding.matched_count:
         await db.smart_sync_devices.delete_one({"id": identifier, "status": "pending"})
         raise HTTPException(409, "A sessão mudou. Entre novamente.")
+    response.headers["Cache-Control"] = "no-store"
     set_cookie(response, COOKIE, token, 365 * 86400)
     return {"id": identifier, "status": "pending"}
 
