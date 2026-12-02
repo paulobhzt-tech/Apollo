@@ -6,7 +6,7 @@ import { ArrowRightLeft, Bell, Clock, Ellipsis, Maximize, Minimize, Minus, Penci
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import AppShell, { PageHeader } from "@/components/AppShell";
-import { DisplayControls } from "@/components/DisplayPreferences";
+import { DisplayMenu } from "@/components/DisplayPreferences";
 import ProductGrid from "@/components/ProductGrid";
 import OptionsDialog, { type Picked } from "@/components/OptionsDialog";
 import PaymentDialog from "@/components/PaymentDialog";
@@ -796,15 +796,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                     </DropdownMenuGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>}
-            <details className="relative z-20">
-              <summary className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs">Tela</summary>
-              <div className="absolute right-0 mt-1 w-[min(20rem,75vw)] rounded-lg border border-border bg-elevated p-3 shadow-lg">
-                <DisplayControls />
-                {document.fullscreenEnabled && <Button type="button" size="sm" variant="outline" className="mt-2"
-                  onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
-                    .catch(() => toast.error("O dispositivo não disponibilizou tela cheia."))}>Alternar tela cheia</Button>}
-              </div>
-            </details>
+            <DisplayMenu label="Tela" />
             <Button type="button" variant="outline" size="icon"
               aria-label={screenMode === "wide" ? "Centralizar área de atendimento" : "Expandir área de atendimento"}
               title={screenMode === "wide" ? "Centralizar área de atendimento" : "Expandir área de atendimento"}

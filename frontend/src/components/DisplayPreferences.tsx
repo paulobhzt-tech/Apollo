@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Maximize, Minus, Plus, RotateCcw, Scan } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { desktop, kv, type DesktopDisplayState } from "@/lib/desktop";
 
 const levels = Array.from({ length: 26 }, (_, index) => 50 + index * 5);
@@ -140,6 +141,17 @@ export function DisplayPreferences({ children }: { children: ReactNode }) {
     {children}
     {fullScreenError && <span role="status" className="sr-only">{fullScreenError}</span>}
   </DisplayContext.Provider>;
+}
+
+export function DisplayMenu({ label = "Visualização", testId }: { label?: string; testId?: string }) {
+  return <Popover>
+    <PopoverTrigger render={<Button type="button" variant="ghost" size="sm" />} data-testid={testId}>
+      {label}
+    </PopoverTrigger>
+    <PopoverContent align="end" className="w-[min(19rem,calc(100vw-1rem))] max-h-[min(24rem,var(--available-height,60dvh))] overflow-y-auto overscroll-contain">
+      <DisplayControls />
+    </PopoverContent>
+  </Popover>;
 }
 
 export function DisplayControls() {

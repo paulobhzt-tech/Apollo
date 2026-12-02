@@ -18,7 +18,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
   await page.goto(base + "/pdv");
   await page.getByTestId("product-card-p40product").click();
 
-  await page.getByTestId("display-controls-trigger").click();
+  const displayTrigger = page.getByTestId("display-controls-trigger");
   const zoom = page.getByLabel("Zoom da interface", { exact: true });
   const checkout = page.getByTestId("pdv-checkout-button");
   const popup = page.getByTestId("payment-dialog");
@@ -27,6 +27,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     for (const level of levels) {
+      if (!(await zoom.isVisible())) await displayTrigger.click();
       await zoom.selectOption(String(level));
       await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--apollo-display-zoom"))).toBe(`${level}%`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),
@@ -53,6 +54,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
     }
   }
 
+  if (!(await zoom.isVisible())) await displayTrigger.click();
   await page.getByRole("button", { name: "Ajustar zoom à tela" }).click();
   await page.setViewportSize({ width: 800, height: 600 });
   await expect(zoom).toHaveValue("auto");

@@ -309,6 +309,14 @@ function createWindow() {
         app.exit(2);
         return;
       }
+      const displayReady = await win.webContents.executeJavaScript(
+        "window.pdvDesktop.displayState().then(state => state.scaleFactor > 0 && state.workArea.width > 0 && state.zoomFactor > 0)"
+      ).catch(() => false);
+      if (!displayReady) {
+        console.error("PDV_SMOKE_FAIL: metricas nativas de tela indisponiveis");
+        app.exit(2);
+        return;
+      }
       const loginReady = await win.webContents.executeJavaScript(`
         new Promise((resolve) => {
           const deadline = Date.now() + 15000;
