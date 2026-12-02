@@ -2,15 +2,36 @@ import { expect, test } from "@playwright/test";
 import { signInFixture } from "./fictitious-mfa";
 
 test("captura doze módulos com banco fictício", async ({ page, baseURL }, info) => {
-  test.setTimeout(110_000);
+  test.setTimeout(180_000);
   expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
   await page.setViewportSize({ width: 1672, height: 941 });
   await page.goto("/login");
   await signInFixture(page);
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
+  const geometry: { module: string; width: number; height: number; failedZoom: number[] }[] = [];
+  const resolutions = [[800, 600], [1024, 768], [1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]];
   const capture = async (name: string) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
     await page.screenshot({ path: info.outputPath(name + ".png"), animations: "disabled" });
+    const original = page.viewportSize()!;
+    for (const [width, height] of resolutions) {
+      await page.setViewportSize({ width, height });
+      const failedZoom = await page.evaluate(async () => {
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        const root = document.documentElement;
+        const zoom = root.style.getPropertyValue("--apollo-display-zoom");
+        try {
+          return Array.from({ length: 26 }, (_, i) => 50 + 5 * i).filter(level => {
+            root.style.setProperty("--apollo-display-zoom", `${level}%`);
+            return root.scrollWidth > innerWidth + 2;
+          });
+        } finally {
+          root.style.setProperty("--apollo-display-zoom", zoom);
+        }
+      });
+      geometry.push({ module: name, width, height, failedZoom });
+    }
+    await page.setViewportSize(original);
   };
   const go = async (path: string, name: string | RegExp) => {
     await page.goto(path);
@@ -82,4 +103,10 @@ test("captura doze módulos com banco fictício", async ({ page, baseURL }, info
   await page.goto("/comanda-mobile");
   await expect(page.getByTestId("table-card-402")).toBeVisible();
   await capture("11-garcom-mobile");
+  await info.attach("geometria-12-modulos", {
+    body: JSON.stringify({ combinations: geometry.length * 26, geometry }, null, 2),
+    contentType: "application/json",
+  });
+  expect(geometry).toHaveLength(12 * 7);
+  expect(geometry.filter(row => row.failedZoom.length)).toEqual([]);
 });

@@ -64,7 +64,7 @@ jobs:
           done
           exit 1
       - name: Executar bateria completa do backend em bancos descartáveis
-        if: (github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-19-homologacao-operacional-definitiva"]'), github.ref_name))))) && matrix.browser == 'chromium'
+        if: (github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-19-homologacao-operacional-definitiva"]'), github.ref_name))))) && matrix.browser == 'chromium'
         env:
           APOLLO_DISPOSABLE_TESTS: '1'
         run: |

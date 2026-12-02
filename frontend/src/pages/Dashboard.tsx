@@ -10,8 +10,8 @@ import { AlertTriangle, ArrowRight } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import AppShell, { PageHeader, Stat } from "@/components/AppShell";
 import { apiGet } from "@/lib/api";
-import { brl } from "@/lib/format";
-import type { Dashboard as D, Table } from "@/lib/types";
+import { brl, minutesSince } from "@/lib/format";
+import type { CashSession, Dashboard as D, KitchenTicket, Table } from "@/lib/types";
 
 export const CHART_COLORS = ["var(--primary)", "#2196F3", "#16A34A", "#A16207", "#A78BFA", "#F472B6", "#94A3B8"];
 export const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--popover-foreground)" };
@@ -109,26 +109,57 @@ function DashboardTables() {
     queryFn: () => apiGet<Table[]>("/tables"),
     refetchInterval: 20_000,
   });
-  const active = (data ?? []).filter(table => table.status !== "livre");
+  const ordered = [...(data ?? [])].sort((a, b) => Number(Boolean(b.order_id)) - Number(Boolean(a.order_id)) || a.number - b.number);
   return (
-    <Panel title="Atendimento" actions={<Link to="/mesas" className="text-xs font-semibold text-primary">Ver mesas e comandas</Link>}>
+    <Panel title="Mesas e comandas" actions={<Link to="/mesas" className="text-xs font-semibold text-primary">Ver todas</Link>}>
       {isError ? <p role="alert" className="text-sm text-destructive">Não foi possível atualizar o atendimento.</p> :
         !data ? <p role="status" className="text-sm text-muted-foreground">Carregando atendimento…</p> :
-        active.length === 0 ? <Empty text="Nenhuma mesa ou comanda em atendimento." /> :
-        <ul className="divide-y divide-border" data-testid="dashboard-active-tables">
-          {active.slice(0, 6).map(table => (
-            <li key={table.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+        ordered.length === 0 ? <Empty text="Nenhuma mesa ou comanda cadastrada." /> :
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2" data-testid="dashboard-active-tables">
+          {ordered.slice(0, 12).map(table => (
+            <li key={table.id} className="min-w-0">
               <Link to={`/mesas?tipo=${table.kind}&numero=${table.number}`}
-                className="min-w-0 wrap-anywhere font-medium hover:text-primary focus-visible:underline">
-                {table.kind === "mesa" ? "Mesa" : "Comanda"} {table.number}{table.name && ` · ${table.name}`}
+                className="grid h-full min-w-0 gap-1 rounded border border-border bg-muted p-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-ring">
+                <strong className="wrap-anywhere">{table.kind === "mesa" ? "Mesa" : "Comanda"} {table.number}{table.name && ` · ${table.name}`}</strong>
+                <span className={table.status === "livre" ? "text-xs text-emerald-700 dark:text-emerald-300" : "text-xs text-primary"}>
+                  {table.call === "garcom" ? "Chamou o garçom" : tableStatus[table.status]}
+                </span>
+                {table.order_id && <span className="font-mono tabular-nums">{brl(table.total)}</span>}
               </Link>
-              <span className="text-xs text-muted-foreground">{table.call === "garcom" ? "Chamou o garçom" : tableStatus[table.status]}</span>
-              {table.order_id && <span className="font-mono tabular-nums">{brl(table.total)}</span>}
             </li>
           ))}
         </ul>}
     </Panel>
   );
+}
+
+function DashboardQueue() {
+  const tickets = useQuery({ queryKey: ["kds"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 20_000 });
+  const active = tickets.data?.filter(ticket => !ticket.cancelled_at && ticket.status !== "entregue");
+  const labels = { novo: "Novo", preparo: "Em preparo", pronto: "Pronto", entregue: "Entregue" };
+  return <Panel title="Pedidos em andamento" actions={<Link to="/cozinha" className="text-xs font-semibold text-primary">Ver cozinha</Link>}>
+    {tickets.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível atualizar a fila.</p> :
+      !active ? <p role="status" className="text-sm text-muted-foreground">Carregando os pedidos…</p> :
+      active.length === 0 ? <Empty text="Nenhum pedido na fila." /> :
+      <ul className="divide-y divide-border">{active.slice(0, 6).map(ticket => <li key={ticket.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+        <span className="min-w-0 wrap-anywhere">{ticket.label} · #{ticket.order_number}</span>
+        <span className="text-xs text-muted-foreground">{labels[ticket.status]} · {minutesSince(ticket.created_at)} min</span>
+      </li>)}</ul>}
+  </Panel>;
+}
+
+function DashboardRegister() {
+  const cash = useQuery({ queryKey: ["cash", "current"], queryFn: () => apiGet<CashSession | null>("/cash/current"), refetchInterval: 20_000 });
+  return <Panel title="Caixa do operador" actions={<Link to="/caixa" className="text-xs font-semibold text-primary">Movimentar caixa</Link>}>
+    {cash.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar o caixa.</p> :
+      cash.isPending ? <p role="status" className="text-sm text-muted-foreground">Consultando o caixa…</p> :
+      !cash.data ? <Empty text="Caixa fechado." /> :
+      <dl className="space-y-2 text-sm">
+        <div className="flex flex-wrap justify-between gap-1"><dt>Operador</dt><dd>{cash.data.opened_by_name}</dd></div>
+        <div className="flex flex-wrap justify-between gap-1"><dt>Abertura</dt><dd>{brl(cash.data.opening_amount)}</dd></div>
+        <div className="flex flex-wrap justify-between gap-1"><dt>Vendas no turno</dt><dd>{brl(cash.data.sales_total)}</dd></div>
+      </dl>}
+  </Panel>;
 }
 
 export default function Dashboard() {
@@ -150,6 +181,12 @@ export default function Dashboard() {
         <Link to="/mesas" aria-label="Abrir mesas e comandas" className="min-w-0 rounded focus-visible:outline-2 focus-visible:outline-ring [&>div]:h-full hover:[&>div]:border-primary"><Stat label="Mesas ocupadas" value={`${d?.open_tables ?? 0}/${d?.total_tables ?? 0}`} testid="stat-tables" /></Link>
         <Link to="/cozinha" aria-label="Abrir painel da cozinha" className="min-w-0 rounded focus-visible:outline-2 focus-visible:outline-ring [&>div]:h-full hover:[&>div]:border-primary"><Stat label="Na cozinha" value={String(d?.kitchen_pending ?? 0)} hint={`${d?.delivery_pending ?? 0} delivery aguardando aceite`} testid="stat-kitchen" /></Link>
       </div>
+
+      <section aria-label="Atendimento e caixa" className="mt-4 grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <DashboardTables />
+        <DashboardQueue />
+        <DashboardRegister />
+      </section>
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label="Movimento e vendas" className="grid min-w-0 gap-3 md:grid-cols-2">
@@ -216,7 +253,6 @@ export default function Dashboard() {
           </Panel>
         </section>
         <section aria-label="Operação, metas e alertas" className="grid min-w-0 gap-3">
-          <DashboardTables />
           <DailyGoalPanel />
           <Panel title="Estoque crítico">
             <ul className="space-y-2" data-testid="dashboard-low-stock">
