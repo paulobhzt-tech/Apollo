@@ -34,10 +34,14 @@ export default function Vendas() {
   const allowed = canCancel(me);
   const q = useQuery({ queryKey: ["orders-history"], queryFn: () => apiGet<Order[]>("/orders?limit=200"), refetchInterval: 15000 });
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<Order["status"] | "todos">("todos");
+  const [statusFilter, setStatusFilter] = useState<Order["status"] | "todos" | "quitado">("todos");
   const [selectedSale, setSelectedSale] = useState<string>();
   const [target, setTarget] = useState<Target | null>(null);
-  const orders = q.isError ? [] : (q.data ?? []).filter((order) => statusFilter === "todos" || (order.status === statusFilter && !order.closed_by_partial_payments));
+  const orders = q.isError ? [] : (q.data ?? []).filter(order => {
+    if (statusFilter === "todos") return true;
+    if (order.closed_by_partial_payments) return statusFilter === "quitado";
+    return order.status === statusFilter;
+  });
   const s = search.trim().toLowerCase();
 
   const items = useMemo(() => orders.flatMap((o) => o.items.map((i) => ({ o, i })))
@@ -65,6 +69,7 @@ export default function Vendas() {
           className="mt-1 w-full rounded border border-border bg-elevated px-2 py-1.5 text-sm">
           <option value="todos">Todas</option>
           {Object.entries(STATUS_BADGE).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+          <option value="quitado">Quitado em partes</option>
         </select>
         {(search || statusFilter !== "todos") && <Button size="sm" variant="ghost" className="mt-1" onClick={() => { setSearch(""); setStatusFilter("todos"); }}>Limpar filtros</Button>}
       </aside>
@@ -118,11 +123,14 @@ export default function Vendas() {
           <section aria-label="Selecionar venda" className="max-h-[45dvh] min-w-0 divide-y divide-border overflow-y-auto rounded border border-border bg-panel">
             {sales.map((order) => (
               <button key={order.id} type="button" aria-pressed={detail?.id === order.id} onClick={() => setSelectedSale(order.id)}
-                className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 p-2 text-left hover:bg-muted aria-pressed:bg-primary/15">
+                className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 p-2 text-left hover:bg-muted aria-pressed:bg-primary/15">
                 <span className="min-w-0 wrap-anywhere">#{order.number} · {origin(order)}
                   <small className="block text-muted-foreground">{fmtDateTime(order.paid_at ?? order.created_at)}</small>
                 </span>
-                <Badge variant="outline" className={orderBadge(order).cls}>{orderBadge(order).label}</Badge>
+                <span className="text-right">
+                  <strong className="block font-mono text-sm tabular-nums">{brl(order.total)}</strong>
+                  <Badge variant="outline" className={orderBadge(order).cls}>{orderBadge(order).label}</Badge>
+                </span>
               </button>
             ))}
             {sales.length === 0 && <p role="status" className="p-3 text-sm text-muted-foreground">Nenhuma venda para os filtros atuais.</p>}
