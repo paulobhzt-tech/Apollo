@@ -1,5 +1,5 @@
 import SyncControl from "@/components/SyncControl";
-import { DisplayControls, useDisplayPreferences } from "@/components/DisplayPreferences";
+import { DisplayMenu, useDisplayPreferences } from "@/components/DisplayPreferences";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiGet, apiPut } from "@/lib/api";
@@ -393,12 +393,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
               <Button variant="ghost" size="icon-sm" aria-label="Pesquisar" title="Pesquisar" onClick={() => { setMenuSearch(""); setOpen(true); }} className="hidden shrink-0 @min-[46rem]:inline-flex"><Search className="size-4" /></Button>
               <OfflineBadge />
               <SyncControl />
-              <details className="relative z-10">
-                <summary data-testid="display-controls-trigger" className="cursor-pointer rounded px-2 py-1 text-xs font-medium hover:bg-muted">Visualização</summary>
-                <div className="absolute right-0 mt-2 w-[min(19rem,80vw)] rounded border border-border bg-popover p-2 shadow-lg">
-                  <DisplayControls />
-                </div>
-              </details>
+              <DisplayMenu testId="display-controls-trigger" />
               <MenuPreferences key={me.id} items={items} settings={menu} defaults={defaultOrder} theme={menuTheme}
                 onChange={saveMenu} onReset={() => {
                   try {
