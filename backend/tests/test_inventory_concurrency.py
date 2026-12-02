@@ -117,3 +117,66 @@ async def test_stock_counts_and_moves_reject_fractional_pieces(monkeypatch, oper
     assert error.value.status_code == 400
     ingredients.update_one.assert_not_awaited()
     purchases.update_one.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("operation", "quantity"), [
+    ("entrada", 0.00001), ("saida", 0.00001), ("perda", 0.00001), ("ajuste", -0.00001),
+])
+async def test_stock_move_rejects_quantities_that_cannot_be_recorded(monkeypatch, operation, quantity):
+    from models.schemas import StockMoveIn
+
+    ingredients = SimpleNamespace(
+        find_one=AsyncMock(return_value={"id": "i-1", "name": "Carne", "unit": "kg", "stock": 2}),
+        update_one=AsyncMock(),
+    )
+    moves = SimpleNamespace(insert_one=AsyncMock())
+    monkeypatch.setattr(catalog, "db", SimpleNamespace(ingredients=ingredients, stock_moves=moves))
+    body = StockMoveIn(ingredient_id="i-1", type=operation, qty=quantity, reason="desperdicio")
+    with pytest.raises(HTTPException) as error:
+        await catalog.apply_stock_move(body, {"name": "Operador"})
+
+    assert error.value.status_code == 400
+    ingredients.update_one.assert_not_awaited()
+    moves.insert_one.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_stock_loss_checks_and_records_the_same_rounded_quantity(monkeypatch):
+    from models.schemas import StockMoveIn
+
+    ingredients = SimpleNamespace(
+        find_one=AsyncMock(return_value={"id": "i-1", "name": "Carne", "unit": "kg", "stock": 1.0001,
+                                         "cost_per_unit": 100}),
+        update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1)),
+    )
+    moves = SimpleNamespace(insert_one=AsyncMock())
+    monkeypatch.setattr(catalog, "db", SimpleNamespace(ingredients=ingredients, stock_moves=moves))
+    body = StockMoveIn(ingredient_id="i-1", type="perda", qty=1.00014, reason="desperdicio")
+    await catalog.apply_stock_move(body, {"name": "Operador"})
+
+    query, update = ingredients.update_one.await_args.args
+    assert query == {"id": "i-1", "stock": {"$gte": 1.0001}}
+    assert update["$inc"] == {"stock": -1.0001}
+    ledger = moves.insert_one.await_args.args[0]
+    assert ledger["qty"] == -1.0001
+    assert ledger["cost_total"] == 100.01
+
+
+@pytest.mark.asyncio
+async def test_absolute_stock_adjustment_corrects_legacy_precision(monkeypatch):
+    from models.schemas import StockMoveIn
+
+    ingredients = SimpleNamespace(
+        find_one=AsyncMock(return_value={"id": "i-1", "name": "Carne", "unit": "kg", "stock": 1.00003}),
+        update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1)),
+    )
+    moves = SimpleNamespace(insert_one=AsyncMock())
+    monkeypatch.setattr(catalog, "db", SimpleNamespace(ingredients=ingredients, stock_moves=moves))
+    body = StockMoveIn(ingredient_id="i-1", type="ajuste", qty=0)
+    await catalog.apply_stock_move(body, {"name": "Operador"})
+
+    query, update = ingredients.update_one.await_args.args
+    assert query["stock"] == 1.00003
+    assert update["$set"]["stock"] == 0
+    assert moves.insert_one.await_args.args[0]["qty"] == -1
