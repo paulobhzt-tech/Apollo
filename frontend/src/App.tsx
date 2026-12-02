@@ -6,6 +6,7 @@ import { apiGet } from "@/lib/api";
 import Login from "@/pages/Login";
 import OfflineTables from "@/pages/OfflineTables";
 import Auditoria from "@/pages/Auditoria";
+import HomologacaoFisica from "@/pages/HomologacaoFisica";
 import ApolloIA from "@/pages/ApolloIA";
 import Dashboard from "@/pages/Dashboard";
 import Pdv from "@/pages/Pdv";
@@ -90,6 +91,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/pdv" element={<Pdv />} />
         <Route path="/auditoria" element={<Auditoria />} />
+        <Route path="/homologacao-fisica" element={<HomologacaoFisica />} />
         <Route path="/apollo-ia" element={<ApolloIA />} />
         <Route path="/mesas" element={<Mesas />} />
         <Route path="/admin-mobile" element={<AdminMobile />} />

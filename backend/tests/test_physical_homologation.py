@@ -1,0 +1,94 @@
+"""API regression coverage for manual physical acceptance."""
+import os
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pymongo.errors import DuplicateKeyError
+import pytest
+
+os.environ.setdefault("MONGO_URL", "mongodb://127.0.0.1:27017")
+os.environ.setdefault("DB_NAME", "apollo_test_physical")
+
+from lib.auth import current_user
+from routers import physical_homologation as homologation
+
+SHA = "a" * 40
+ADMIN = {"id": "operator-1", "name": "Operador fictício", "role": "admin"}
+ENTRY = {"scenario": "epson", "equipment": "Epson de teste", "observed": "Corte executado",
+         "evidence": "evidência-fictícia.png", "status": "approved"}
+
+
+@pytest.fixture
+def laboratory(monkeypatch):
+    collection = MagicMock()
+    records = {}
+
+    async def insert_one(record):
+        key = record["_id"]
+        if key in records:
+            raise DuplicateKeyError("duplicate test key")
+        records[key] = record
+
+    async def find_one(query):
+        return records.get(query["_id"])
+
+    async def report_rows(_):
+        return [{key: value for key, value in record.items() if key != "_id"}
+                for record in records.values() if record["sha"] == os.environ["APOLLO_HOMOLOGATION_SHA"]]
+
+    collection.insert_one = AsyncMock(side_effect=insert_one)
+    collection.find_one = AsyncMock(side_effect=find_one)
+    collection.find.return_value.sort.return_value.to_list = AsyncMock(side_effect=report_rows)
+    database = SimpleNamespace(name="apollo_test_physical", physical_homologation=collection)
+    monkeypatch.setattr(homologation, "db", database)
+    monkeypatch.setenv("APOLLO_DEMO_MODE", "true")
+    monkeypatch.setenv("APOLLO_HOMOLOGATION_SHA", SHA)
+    app = FastAPI()
+    app.include_router(homologation.router)
+    app.dependency_overrides[current_user] = lambda: ADMIN
+    with TestClient(app, base_url="http://localhost/physical-homologation/") as client:
+        yield app, client, database
+
+
+def test_admin_can_record_and_repeat_without_rewriting_the_original(laboratory, monkeypatch):
+    _, client, _ = laboratory
+    report = client.get("")
+    assert report.status_code == 200
+    assert len(report.json()["scenarios"]) == 11
+    assert report.json()["attempts"] == []
+
+    body = dict(ENTRY, id=str(uuid4()))
+    first = client.post("", json=body)
+    assert first.status_code == 201
+    assert first.json()["sha"] == SHA
+    assert first.json()["operator_id"] == ADMIN["id"]
+    assert client.post("", json=body).json() == first.json()
+    assert client.post("", json=dict(body, status="repeat")).status_code == 409
+    assert client.post("", json=dict(body, id=str(uuid4()), status="repeat")).status_code == 201
+    assert [attempt["status"] for attempt in client.get("").json()["attempts"]] == ["approved", "repeat"]
+
+    monkeypatch.setenv("APOLLO_HOMOLOGATION_SHA", "b" * 40)
+    assert client.get("").json()["attempts"] == []
+
+
+def test_non_lab_rejected_before_writing_and_non_admin_cannot_open(laboratory):
+    app, client, database = laboratory
+    database.name = "apollo"
+    assert client.get("availability").json() == {"enabled": False}
+    assert client.post("", json=dict(ENTRY, id=str(uuid4()))).status_code == 404
+    database.physical_homologation.insert_one.assert_not_awaited()
+    app.dependency_overrides[current_user] = lambda: {**ADMIN, "role": "caixa"}
+    assert client.get("").status_code == 403
+    assert client.post("", json=dict(ENTRY, id=str(uuid4()))).status_code == 403
+
+
+def test_explicit_outcome_and_known_scenario_are_required(laboratory):
+    _, client, database = laboratory
+    identifier = str(uuid4())
+    no_outcome = {key: value for key, value in ENTRY.items() if key != "status"}
+    assert client.post("", json=dict(no_outcome, id=identifier)).status_code == 422
+    assert client.post("", json=dict(ENTRY, id=identifier, scenario="unknown")).status_code == 422
+    database.physical_homologation.insert_one.assert_not_awaited()

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import AppShell, { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -29,8 +29,13 @@ export default function Auditoria() {
   const audit = useQuery({ queryKey: ["operational-audit", action, filter], enabled: me?.role === "admin",
     queryFn: () => apiGet<{ events: Entry[]; signing_configured: boolean }>(`/audit/operations?limit=100&action=${encodeURIComponent(action)}&record_id=${encodeURIComponent(filter)}`) });
   const alerts = useQuery({ queryKey: ["audit-alerts"], enabled: me?.role === "admin", queryFn: () => apiGet<{ alerts: { id: string; severity: string; reason: string; actor: { id: string; name: string }; count: number }[]; sample_size: number; sample_limit_reached: boolean }>("/audit/alerts") });
+  const homologation = useQuery({ queryKey: ["physical-homologation-availability"], enabled: me?.role === "admin",
+    queryFn: () => apiGet<{ enabled: boolean }>("/physical-homologation/availability"), retry: false });
   return <AppShell roles={["admin"]}>
     <PageHeader title="Auditoria de operação" subtitle="Caixa, pagamentos, cancelamentos e cozinha/bar" />
+    {homologation.data?.enabled && <Button variant="outline" className="mb-4" render={<Link to="/homologacao-fisica" />}>
+      Homologação física
+    </Button>}
     <section className="mb-4 space-y-2 rounded-lg border p-3" data-testid="audit-alerts">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Alertas para revisão administrativa</h2><Button variant="outline" size="sm" onClick={() => void alerts.refetch()}>Atualizar alertas</Button></div>
       <p className="text-xs text-muted-foreground">Indicadores não comprovam fraude e não bloqueiam operações. Amostra: {alerts.data?.sample_size ?? "—"} eventos recentes; não representa todo o histórico.</p>
