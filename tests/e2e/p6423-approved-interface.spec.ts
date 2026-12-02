@@ -6,8 +6,14 @@ test("persiste menu lateral e apresenta o atendimento real no painel", async ({ 
   await page.goto("/login");
   await signInFixture(page);
   const headers = { Origin: new URL(baseURL!).origin };
-  const table = await page.request.post("/api/tables/p40table401/open", { headers, data: { people: 2 } });
-  expect([200, 409]).toContain(table.status());
+  const tables = await page.request.get("/api/tables");
+  expect(tables.ok()).toBe(true);
+  const fixture = (await tables.json()).find((table: { id: string }) => table.id === "p40table401");
+  expect(fixture).toBeDefined();
+  if (!fixture.order_id) {
+    const opened = await page.request.post("/api/tables/p40table401/open", { headers, data: { people: 2 } });
+    expect(opened.ok()).toBe(true);
+  }
   await page.goto("/");
   await expect(page.getByTestId("dashboard-active-tables")).toContainText("Mesa 401");
   const toggle = page.getByTestId("navigation-sidebar-toggle");
