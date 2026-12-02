@@ -118,7 +118,10 @@ function DashboardTables() {
         <ul className="divide-y divide-border" data-testid="dashboard-active-tables">
           {active.slice(0, 6).map(table => (
             <li key={table.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
-              <span className="min-w-0 wrap-anywhere font-medium">{table.kind === "mesa" ? "Mesa" : "Comanda"} {table.number}{table.name && ` · ${table.name}`}</span>
+              <Link to={`/mesas?tipo=${table.kind}&numero=${table.number}`}
+                className="min-w-0 wrap-anywhere font-medium hover:text-primary focus-visible:underline">
+                {table.kind === "mesa" ? "Mesa" : "Comanda"} {table.number}{table.name && ` · ${table.name}`}
+              </Link>
               <span className="text-xs text-muted-foreground">{table.call === "garcom" ? "Chamou o garçom" : tableStatus[table.status]}</span>
               {table.order_id && <span className="font-mono tabular-nums">{brl(table.total)}</span>}
             </li>

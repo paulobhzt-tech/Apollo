@@ -123,12 +123,14 @@ export default function Mesas() {
     return () => window.removeEventListener("beforeunload", guardWorkspaceUnload);
   }, [drafts]);
   const [mobileSearch, setMobileSearch] = useState("");
-  const [desktopSearch, setDesktopSearch] = useState("");
+  const [desktopSearch, setDesktopSearch] = useState(() => new URLSearchParams(search).get("numero") ?? "");
+  const [desktopView, setDesktopView] = useState<"grade" | "lista">(() =>
+    new URLSearchParams(search).has("numero") ? "lista" : "grade");
   const [desktopStatus, setDesktopStatus] = useState<"todas" | "prontas" | Table["status"]>("todas");
   const [desktopSort, setDesktopSort] = useState<"numero" | "tempo" | "valor">("numero");
   const [mobileFilter, setMobileFilter] = useState<"todas" | "minhas" | "ocupadas" | "livres" | "prontas">(queueView ? "ocupadas" : "todas");
   useEffect(() => { setMobileFilter(queueView ? "ocupadas" : "todas"); }, [queueView]);
-  const [kind, setKind] = useState<Kind>("mesa");
+  const [kind, setKind] = useState<Kind>(() => new URLSearchParams(search).get("tipo") === "comanda" ? "comanda" : "mesa");
   const [mobileSection, setMobileSection] = useState<"mesa" | "comanda" | "fechar">("mesa");
   const [creating, setCreating] = useState(false);
   const all = tables.data ?? [];
@@ -250,6 +252,12 @@ export default function Mesas() {
             </select>
           </label>
           <Button variant="outline" size="sm" onClick={() => void tables.refetch()} disabled={tables.isFetching} data-testid="refresh-tables"><RefreshCw className={cn("size-4", tables.isFetching && "animate-spin")} /> Atualizar</Button>
+          <div className="flex gap-1" role="group" aria-label="Visualização dos atendimentos">
+            {(["grade", "lista"] as const).map(view => (
+              <Button key={view} size="sm" variant={desktopView === view ? "default" : "outline"}
+                aria-pressed={desktopView === view} onClick={() => setDesktopView(view)}>{view === "grade" ? "Grade" : "Lista"}</Button>
+            ))}
+          </div>
           {desktopStatus !== "todas" && <Button variant="ghost" size="sm" onClick={() => setDesktopStatus("todas")}>Limpar filtro</Button>}
           <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <label className="flex items-center gap-2">
@@ -289,7 +297,32 @@ export default function Mesas() {
           </div>}
         </div>
       )}
-      {([
+      {!mobileMode && desktopView === "lista" && sortedList.length > 0 &&
+        <section aria-label="Lista de atendimentos" className="rounded-lg border border-border bg-panel">
+          <ul className="divide-y divide-border" data-testid="tables-list">
+            {sortedList.map(table => (
+              <li key={table.id}>
+                <button type="button" onClick={() => setSelId(table.id)}
+                  data-testid={`${table.kind === "comanda" ? "comanda" : "table"}-card-${table.number}`}
+                  className="grid w-full min-w-0 gap-x-3 gap-y-1 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <span className="min-w-0 wrap-anywhere font-semibold">{tableLabel(table)}{table.customer_name && <small className="block font-normal text-muted-foreground">{table.customer_name}</small>}</span>
+                  <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+                    <span className={cn("size-2 shrink-0 rounded-full", STATUS[table.status].dot)} />
+                    {STATUS[table.status].label}
+                    {readyTableIds.has(table.id) && <span className="font-semibold text-primary">Pedido pronto</span>}
+                    {table.call && <span className="text-muted-foreground">{table.call === "garcom" ? "Chamou o garçom" : "Solicitou a conta"}</span>}
+                  </span>
+                  <span className="min-w-0 wrap-anywhere text-xs text-muted-foreground">{table.waiter_name || "—"}</span>
+                  {showTableTotals && table.order_id && <span className="text-xs tabular-nums sm:text-right">
+                    <strong className="block">{brl(table.total)}</strong>
+                    {table.opened_at && <span className="text-muted-foreground">{minutesSince(table.opened_at, clock)} min</span>}
+                  </span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>}
+      {(mobileMode || desktopView === "grade") && ([
         { title: "Pedidos em andamento", items: sortedList.filter(t => t.status === "ocupada"), color: "bg-[#298858]" },
         { title: "Contas solicitadas", items: sortedList.filter(t => t.status === "conta"), color: "bg-[#a87322]" },
         { title: "Mesas reservadas", items: sortedList.filter(t => t.status === "reservada"), color: "bg-[#62518d]" },
