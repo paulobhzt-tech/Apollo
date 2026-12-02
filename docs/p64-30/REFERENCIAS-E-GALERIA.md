@@ -1,0 +1,5 @@
+# Referências e galeria
+
+O inventário de [76 arquivos](../p64-29/MATRIZ-76-REFERENCIAS.md) registra nomes e hashes. Na P64.30 foram inspecionados checkout, anexos, biblioteca compartilhada, diretórios de recuperação, bundles e pacote-fonte. Nenhum `telas.zip` ou original correspondente foi localizado. A recuperação anterior mencionada na ordem não tornou o arquivo disponível neste workspace. A evidência de referência continua pendente nos 76 itens.
+
+As [334 capturas da P64.27](https://github.com/paulobhzt-tech/Apollo/actions/runs/46965721130) estão presentes no acervo local de auditoria. O SHA executado foi `8fc66d92ac80cfaf1a85e367429040d0fde2a017`. A comparação do balcão da P64.29 foi recuperada do manifesto. A P64.30 gera as capturas do atendimento de mesa com o cabeçalho expandido e recolhido no teste Playwright. Os originais devem permanecer em área privada sob custódia do proprietário. Após restaurar acesso, execute `python tools/p6430-verify-references.py /caminho/privado/telas.zip` e retenha o ZIP e o inventário verificado no acervo privado entre sessões.
