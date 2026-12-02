@@ -19,6 +19,8 @@ test('accepts typed whole quantities and keeps table payment in view', async ({ 
   await page.getByTestId('add-items-button').click();
   await page.getByTestId('product-card-p40product').click();
 
+  const order = page.getByRole('button', { name: /^Comanda \(/ });
+  if (await order.isVisible()) await order.click();
   const quantity = page.getByRole('textbox', { name: 'Quantidade em un' });
   await quantity.fill('50');
   await quantity.press('Enter');
