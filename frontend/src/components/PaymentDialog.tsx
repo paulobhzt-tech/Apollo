@@ -30,6 +30,7 @@ interface Props {
   defaultService?: number;
   partialMode?: boolean;
   fixedShare?: boolean;
+  confirmationError?: string;
   pending?: boolean;
   connectionRequired?: boolean;
   review?: { pending: boolean; consult: () => void };
@@ -46,7 +47,7 @@ export default function PaymentDialog(props: Props) {
   );
 }
 
-function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialMode = false, fixedShare = false, pending, connectionRequired, review, onConfirm, onOpenChange }: Props) {
+function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialMode = false, fixedShare = false, confirmationError, pending, connectionRequired, review, onConfirm, onOpenChange }: Props) {
   const [panel, setPanel] = useState<"pay" | "order">("pay");
   const [itemPage, setItemPage] = useState(0);
   const lastItemPage = Math.max(0, Math.ceil(items.length / 6) - 1);
@@ -407,7 +408,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
             {emit && (
               <div className="flex gap-2">
                 {(["nfce", "nfe"] as const).map((d) => (
-                  <Button key={d} size="xs" variant={docType === d ? "default" : "outline"} onClick={() => setDocType(d)} data-testid={`payment-doctype-${d}`}>
+            <Button key={d} size="xs" variant={docType === d ? "default" : "outline"} onClick={() => setDocType(d)} data-testid={`payment-doctype-${d}`}>
                     {d === "nfce" ? "NFC-e" : "NF-e"}
                   </Button>
                 ))}
@@ -441,6 +442,7 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
         {review && <Button variant="outline" disabled={connectionRequired || review.pending} onClick={review.consult}>Consultar servidor</Button>}
         <Button variant="ghost" size="sm" disabled={pending} onClick={() => onOpenChange(false)}>Cancelar</Button>
         <Button variant="outline" size="sm" disabled={!canConfirm} onClick={() => finish(true)}>Finalizar e imprimir</Button>
+        {confirmationError && <p role="alert" className="text-sm text-destructive">{confirmationError}</p>}
         <Button size="sm" disabled={!canConfirm} data-testid="payment-confirm-button" onClick={() => finish(false)}>
           {pending ? "Processando…" : "Finalizar pedido"}
         </Button>

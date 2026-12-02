@@ -57,14 +57,15 @@ test("confirma e estorna cotas independentes com reenvio e estoque único", asyn
     const [first, second, third, fourth] = division.shares;
     const orderRoute = `/orders/${opened.order_id}/bill-division`;
     const payRoute = (id: string) => `${orderRoute}/${id}/pay`;
-    const cash = (cents: number, revision = 0) => ({
+    const cash = (cents: number, revision = 0, drawer = initialA.id) => ({
+      expected_cash_session_id: drawer,
       amount_cents: cents, share_revision: revision, payment: { emit_invoice: false, payments: [{ method: "dinheiro", amount: cents / 100 }] },
     });
     const reference = crypto.randomUUID();
     const [paidA, paidB] = await Promise.all([
       success(cashierA.send(payRoute(first.id), cash(250), reference)),
       success(cashierB.send(payRoute(second.id), {
-        amount_cents: 250, share_revision: 0,
+        amount_cents: 250, share_revision: 0, expected_cash_session_id: initialB.id,
         payment: { emit_invoice: false, payments: [
           { method: "pix", amount: 1, details: { reference: "PIX-FICTICIO-26", pix_received: true } },
           { method: "debito", amount: 1.5, brand: "visa" },
@@ -82,7 +83,7 @@ test("confirma e estorna cotas independentes com reenvio e estoque único", asyn
     expect((await cashierB.send(orderRoute + "/release", {})).status()).toBe(409);
     await success(cashierA.send(payRoute(third.id), cash(100)));
     await success(cashierA.send(payRoute(third.id), cash(150, 1)));
-    const settled = await success(cashierB.send(payRoute(fourth.id), cash(250)));
+    const settled = await success(cashierB.send(payRoute(fourth.id), cash(250, 0, initialB.id)));
     expect(settled.division.balance_cents).toBe(0);
     expect(settled.division.released).toBe(false);
     const tickets = (await admin.get("/kds/tickets")).filter((ticket: { order_id: string }) => ticket.order_id === opened.order_id);
@@ -98,7 +99,7 @@ test("confirma e estorna cotas independentes com reenvio e estoque único", asyn
     expect(compensation.division.balance_cents).toBe(100);
     expect((await success(admin.send(reverse, refund, refundReference))).refund.id).toBe(compensation.refund.id);
     expect((await admin.send(reverse, { ...refund, share_revision: 2 })).status()).toBe(409);
-    expect((await success(cashierB.send(payRoute(second.id), cash(100, 2)))).division.balance_cents).toBe(0);
+    expect((await success(cashierB.send(payRoute(second.id), cash(100, 2, initialB.id)))).division.balance_cents).toBe(0);
     expect(await stock()).toBe(initialStock - 1);
     expect((await admin.get("/tables")).find((entry: { id: string }) => entry.id === table.id).order_id).toBeNull();
     expect((await cashierA.get("/cash/current")).expected_cash).toBe(initialA.expected_cash + 5);

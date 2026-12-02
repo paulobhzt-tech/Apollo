@@ -21,7 +21,7 @@ type Share = {
   refunded_cents: number; payments: Receipt[];
 };
 type Division = { total_cents: number; balance_cents: number; released: boolean; shares: Share[] };
-type Target = { share: Share; cents: number };
+type Target = { share: Share; cents: number; cashSessionId: string };
 type RefundTarget = { share: Share; receipt: Receipt };
 const money = (cents: number) => brl(cents / 100);
 const centsFromText = (value: string) => Math.round((cashAmount(value) ?? 0) * 100);
@@ -35,6 +35,7 @@ export default function BillSettlementDialog({ orderId, onClose }: { orderId: st
   const path = `/orders/${orderId}/bill-division`;
   const queryKey = ["bill-division", orderId];
   const query = useQuery({ queryKey, queryFn: () => apiGet<Division>(path), refetchInterval: 5000 });
+  const cash = useQuery({ queryKey: ["cash", "current"], queryFn: () => apiGet<{id:string} | null>("/cash/current") });
   const [pay, setPay] = useState<Target>();
   const [refund, setRefund] = useState<RefundTarget>();
   const [selectedAmount, setSelectedAmount] = useState("");
@@ -68,6 +69,7 @@ export default function BillSettlementDialog({ orderId, onClose }: { orderId: st
           {query.isPending && <p role="status">Consultando cotas…</p>}
           {query.isError && <p role="alert">{errMsg(query.error)}</p>}
           {action.isError && <p role="alert" className="text-destructive">{errMsg(action.error)}</p>}
+          {!offline && cash.isSuccess && !cash.data && <p role="status">Abra o caixa para receber cotas.</p>}
           {offline && <p role="status">Conecte-se para confirmar pagamentos ou estornos.</p>}
           {division && <>
             <dl className="grid grid-cols-3 gap-2 rounded border border-border bg-panel p-3 text-sm">
@@ -85,8 +87,8 @@ export default function BillSettlementDialog({ orderId, onClose }: { orderId: st
                 {!!remaining && <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
                   event.preventDefault();
                   const cents = selectedShare === share.id && selectedAmount ? centsFromText(selectedAmount) : remaining;
-                  if (cents > 0 && cents <= remaining && !disabled) {
-                    action.reset(); setPay({ share, cents });
+                  if (cents > 0 && cents <= remaining && !disabled && cash.data) {
+                    action.reset(); setPay({ share, cents, cashSessionId: cash.data.id });
                   }
                 }}>
                   <label className="grid gap-1 text-sm">Valor a receber
@@ -95,7 +97,7 @@ export default function BillSettlementDialog({ orderId, onClose }: { orderId: st
                         setSelectedShare(share.id); setSelectedAmount(event.target.value);
                       }} />
                   </label>
-                  <Button type="submit" disabled={disabled || (selectedShare === share.id && !!selectedAmount &&
+                  <Button type="submit" disabled={disabled || !cash.data || (selectedShare === share.id && !!selectedAmount &&
                     (centsFromText(selectedAmount) <= 0 || centsFromText(selectedAmount) > remaining))}>Receber cota</Button>
                 </form>}
                 {share.payments.map(receipt => <div className="rounded bg-panel p-2 text-sm" key={receipt.id}>
@@ -123,8 +125,8 @@ export default function BillSettlementDialog({ orderId, onClose }: { orderId: st
     </Dialog>
     {pay && <PaymentDialog open onOpenChange={(open) => { if (!open && !action.isPending) setPay(undefined); }}
       partialMode fixedShare subtotal={pay.cents / 100} title={`Receber · ${pay.share.name}`}
-      connectionRequired={offline} pending={action.isPending} onConfirm={(payment: PayIn) =>
-        action.mutate({ suffix: `${pay.share.id}/pay`, body: { amount_cents: pay.cents, share_revision: pay.share.revision, payment } })} />}
+      connectionRequired={offline} pending={action.isPending} confirmationError={action.isError ? errMsg(action.error) : undefined} onConfirm={(payment: PayIn) =>
+        action.mutate({ suffix: `${pay.share.id}/pay`, body: { amount_cents: pay.cents, share_revision: pay.share.revision, expected_cash_session_id: pay.cashSessionId, payment } })} />}
     {refund && <Dialog open onOpenChange={(open) => { if (!open && !action.isPending) { setRefund(undefined); setPin(""); } }}>
       <DialogContent className="max-h-[91dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>Estorno · recibo #{refund.receipt.number}</DialogTitle></DialogHeader>

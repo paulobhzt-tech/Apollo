@@ -449,7 +449,7 @@ async def free_table(table_id: str, expected_order_id: str | None = None, *, ses
     await db.tables.update_one(query, {"$set": {
         "status": "livre", "customer_name": "", "people": 0, "waiter_id": None, "waiter_name": "",
         "order_id": None, "opened_at": None, "call": "", "total": 0, "customers": [],
-    }, "$unset": {"split_request": ""}}, **_session_args(session))
+    }, "$unset": {"split_request": "", "bill_division_id": ""}}, **_session_args(session))
 
 
 async def new_order(*, session=None, **fields) -> dict:

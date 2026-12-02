@@ -36,6 +36,7 @@ class CreateDivision(BaseModel):
 class SharePayment(BaseModel):
     amount_cents: Cents
     share_revision: int = Field(strict=True, ge=0)
+    expected_cash_session_id: str = Field(min_length=1, max_length=128)
     payment: PayIn
 
 
@@ -140,6 +141,10 @@ async def create_division(table_id: str, body: CreateDivision, request: Request,
                                                    correlation=division["id"], values={"cents": total})}}, session=session)
         if not result.modified_count:
             raise HTTPException(409, "A comanda mudou. Calcule a divisão novamente.")
+        bound = await db.tables.update_one({"id": table_id, "order_id": order["id"],
+            "customers": table.get("customers")}, {"$set": {"bill_division_id": division["id"]}}, session=session)
+        if not bound.modified_count:
+            raise HTTPException(409, "A mesa mudou. Confira os participantes novamente.")
         return division
 
     return await run_operation(request, user, "bill_division_create", table_id, body, apply)
@@ -175,6 +180,8 @@ async def pay_share(order_id: str, share_id: str, body: SharePayment, request: R
         cash = await current_cash(**cash_scope(user), session=session)
         if not cash:
             raise HTTPException(400, "Abra o caixa para receber a cota.")
+        if cash["id"] != body.expected_cash_session_id:
+            raise HTTPException(409, "O turno mudou. Confira o caixa antes de receber.")
         await claim_cash(cash, session=session)
         number = await next_seq("order", session=session)
         receipts = [entry for row in division["shares"] for entry in row["payments"]]
@@ -301,6 +308,8 @@ async def cancel_division(order_id: str, request: Request, user: dict = Depends(
             }}, session=session)
         if not result.modified_count:
             raise HTTPException(409, "A divisão mudou. Atualize antes de desmanchar.")
+        await db.tables.update_one({"id": division["table_id"], "order_id": order_id},
+                                   {"$unset": {"bill_division_id": ""}}, session=session)
         return {"cancelled": True}
 
     return await run_operation(request, user, "bill_division_cancel", order_id, {}, apply)
