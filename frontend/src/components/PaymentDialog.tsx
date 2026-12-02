@@ -421,10 +421,10 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
           <h3 className="hidden font-semibold @min-[50rem]:block">Resumo do recebimento</h3>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] gap-1.5 rounded-md border border-border bg-panel p-1.5 text-xs @min-[50rem]:grid-cols-2">
             <Row k="Total a pagar" v={brl(total)} testid="payment-total" />
-            <Row k="Falta pagar" v={brl(remaining)} testid="payment-remaining" accent={remaining > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"} />
-            <Row k="Total recebido" v={brl(paid)} />
-            <Row k="Total pago" v={brl(paid - change)} />
-            <Row k="Troco" v={brl(change)} testid="payment-change" />
+            <Row k="Falta lançar" v={brl(remaining)} testid="payment-remaining" accent={remaining > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"} />
+            <Row k="Recebido informado" v={brl(paid)} />
+            <Row k="Valor a aplicar" v={brl(paid - change)} />
+            <Row k="Troco previsto" v={brl(change)} testid="payment-change" />
           </dl>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] gap-x-2 gap-y-1 text-xs @min-[50rem]:grid-cols-2">
             <Row k="Subtotal" v={brl(subtotal)} />
