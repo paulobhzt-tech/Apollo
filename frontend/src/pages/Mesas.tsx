@@ -10,6 +10,7 @@ import { DisplayMenu } from "@/components/DisplayPreferences";
 import ProductGrid from "@/components/ProductGrid";
 import OptionsDialog, { type Picked } from "@/components/OptionsDialog";
 import PaymentDialog from "@/components/PaymentDialog";
+import BillAllocationPreview from "@/components/BillAllocationPreview";
 import InvoiceDialog from "@/components/InvoiceDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -100,6 +101,7 @@ export default function Mesas() {
   const queueView = mobileMode && new URLSearchParams(search).get("fila") === "1";
   const [showTableTotals, setShowTableTotals] = useState(true);
   const [compactTiles, setCompactTiles] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [clock, setClock] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 15_000);
@@ -297,6 +299,9 @@ export default function Mesas() {
           </div>}
         </div>
       )}
+      <div className={cn("grid min-w-0 items-start gap-3", !mobileMode && sortedList.length > 0 &&
+        "xl:grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)]")}>
+      <div className="min-w-0">
       {!mobileMode && desktopView === "lista" && sortedList.length > 0 &&
         <section aria-label="Lista de atendimentos" className="rounded-lg border border-border bg-panel">
           <ul className="divide-y divide-border" data-testid="tables-list">
@@ -358,11 +363,60 @@ export default function Mesas() {
           <Plus className="size-4" /> Adicionar mais {kind === "mesa" ? "mesas" : "comandas"}
         </button>
       )}
+      </div>
+      {!mobileMode && sortedList.length > 0 &&
+        <TableOverview choices={sortedList} selectedId={detailId} select={setDetailId} open={setSelId} clock={clock}
+          showTotal={showTableTotals} readyIds={readyTableIds} enabled={!sel && !tables.isError} />}
+      </div>
       <NewTableDialog open={creating} kind={kind} existing={all.filter((t) => t.kind === kind)} onClose={() => setCreating(false)} />
       {sel && <TableWorkspace key={sel.id} clock={clock} table={sel} onClose={() => setSelId(null)}
         tables={all} canDelete={canCreate} draft={draftKey ? drafts[draftKey] : undefined} onDraftChange={storeDraft} />}
     </AppShell>
   );
+}
+
+function TableOverview({ choices, selectedId, select, open, clock, showTotal, readyIds, enabled }:
+  { choices: Table[]; selectedId: string | null; select: (id: string) => void; open: (id: string) => void;
+    clock: number; showTotal: boolean; readyIds: Set<string>; enabled: boolean }) {
+  const table = choices.find((entry) => entry.id === selectedId) ?? choices.find((entry) => entry.order_id) ?? choices[0];
+  const order = useQuery({
+    queryKey: ["table-overview", table.id, table.order_id],
+    queryFn: () => apiGet<Order | null>(`/tables/${table.id}/order`),
+    enabled: enabled && Boolean(table.order_id),
+    refetchInterval: 8000,
+  });
+  const current = order.data?.id === table.order_id ? order.data : null;
+  const items = current?.items.filter((item) => !item.cancelled) ?? [];
+  return <aside aria-label="Detalhes do atendimento" className="min-w-0 space-y-3 rounded-lg border border-border bg-panel p-3">
+    <label className="grid gap-1 text-sm font-semibold">Detalhes do atendimento
+      <select value={table.id} onChange={(event) => select(event.target.value)}
+        className="min-w-0 rounded border border-border bg-elevated p-2 font-normal">
+        {choices.map((entry) => <option value={entry.id} key={entry.id}>{tableLabel(entry)}</option>)}
+      </select>
+    </label>
+    <dl className="grid grid-cols-2 gap-x-2 gap-y-2 text-sm">
+      <div><dt className="text-muted-foreground">Situação</dt><dd>{readyIds.has(table.id) ? "Pedido pronto" : STATUS[table.status].label}</dd></div>
+      {current && <div><dt className="text-muted-foreground">Pedido</dt><dd>#{current.number}</dd></div>}
+      {table.customer_name && <div><dt className="text-muted-foreground">Cliente</dt><dd className="wrap-anywhere">{table.customer_name}</dd></div>}
+      {table.people > 0 && <div><dt className="text-muted-foreground">Pessoas</dt><dd>{table.people}</dd></div>}
+      {table.waiter_name && <div><dt className="text-muted-foreground">Operador</dt><dd className="wrap-anywhere">{table.waiter_name}</dd></div>}
+      {table.opened_at && <div><dt className="text-muted-foreground">Abertura</dt><dd>{fmtTime(table.opened_at)} · {minutesSince(table.opened_at, clock)} min</dd></div>}
+    </dl>
+    {order.isError && <p role="alert" className="text-sm text-destructive">Não foi possível consultar os itens.</p>}
+    {order.isFetching && !current && <p role="status" className="text-sm text-muted-foreground">Consultando itens…</p>}
+    {items.length > 0 && <ul aria-label="Itens do atendimento" className="max-h-44 divide-y divide-border overflow-y-auto text-sm">
+      {items.map((item) => <li key={item.id} className="flex justify-between gap-2 py-2">
+        <span className="min-w-0 wrap-anywhere">{item.qty} × {item.name}</span>
+        {showTotal && <span className="shrink-0 tabular-nums">{brl(item.qty * item.unit_price)}</span>}
+      </li>)}
+    </ul>}
+    {showTotal && table.order_id && <p className="flex justify-between gap-2 rounded bg-muted p-2 font-semibold">
+      <span>Consumo</span><span className="tabular-nums">{brl(table.total)}</span>
+    </p>}
+    <Button type="button" className="w-full" onClick={() => open(table.id)}>
+      {table.order_id ? "Abrir atendimento" : table.kind === "mesa" ? "Abrir mesa" : "Abrir comanda"}
+    </Button>
+  </aside>;
 }
 
 function NewTableDialog({ open, kind, existing, onClose }: { open: boolean; kind: Kind; existing: Table[]; onClose: () => void }) {
@@ -1267,6 +1321,7 @@ interface PartialBillPreview {
 
 function PartialBillDialog({ table, items, open, onClose }: { table: Table; items: Order["items"]; open: boolean; onClose: () => void }) {
   const { offline } = useOffline();
+  const [simulate, setSimulate] = useState(false);
   const tableId = table.id;
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [selectedCustomer, setSelectedCustomer] = useState("");
@@ -1357,12 +1412,19 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
   };
   return (
     <>
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v) { setSimulate(false); onClose(); } }}>
       <DialogContent className="@container flex max-h-[94dvh] flex-col gap-0 overflow-hidden border-border bg-elevated p-0 sm:max-w-5xl">
         <DialogHeader className="shrink-0 border-b border-border p-3 pr-12">
           <DialogTitle>Divisão da conta por itens</DialogTitle>
           <p className="text-sm text-muted-foreground">{table.name || (table.kind === "mesa" ? "Mesa" : "Comanda") + " " + table.number}</p>
         </DialogHeader>
+        <div className="flex shrink-0 flex-wrap gap-2 border-b border-border p-2" role="group" aria-label="Modalidade de divisão">
+          <Button type="button" size="sm" variant={simulate ? "outline" : "default"}
+            aria-pressed={!simulate} onClick={() => setSimulate(false)} disabled={payOpen || calculation.isPending}>Quitação por itens</Button>
+          <Button type="button" size="sm" variant={simulate ? "default" : "outline"}
+            aria-pressed={simulate} onClick={() => setSimulate(true)} disabled={payOpen || calculation.isPending}>Simular rateio</Button>
+        </div>
+        {simulate ? <BillAllocationPreview key={table.order_id} table={table} items={items} offline={offline} /> :
         <form onSubmit={(event) => { event.preventDefault(); if (!calculation.isPending && !payOpen && Object.keys(selection).length) calculation.mutate(selection); }}
           className="grid min-h-0 min-w-0 gap-px overflow-y-auto bg-border @min-[49rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <section className="min-w-0 space-y-2 bg-elevated p-3 @min-[49rem]:order-2" aria-label="Pessoa responsável">
@@ -1412,7 +1474,7 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
           <Button type="button" className="mt-3 h-auto min-h-9 w-full whitespace-normal" onClick={() => setPayOpen(true)}>Receber itens selecionados</Button>
         </div>}
         </section>
-        </form>
+        </form>}
       </DialogContent>
     </Dialog>
     <PaymentDialog open={payOpen} onOpenChange={setPayOpen} subtotal={preview?.subtotal ?? 0} items={preview?.items} defaultService={10} partialMode title="Recebimento parcial (não fiscal)" pending={payment.isPending} connectionRequired={offline}

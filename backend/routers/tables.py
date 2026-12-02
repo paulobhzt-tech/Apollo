@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import DuplicateKeyError
 
 from lib.audit import audit_event
+from lib.bill_allocation import allocate_cents, money_cents
 from lib.cash_register_gate import cash_register_gate
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
 from lib.auth import authenticated_identity, cancel_authorizer, current_user, require
@@ -939,6 +940,39 @@ async def preview_partial_bill(id: str, body: PartialBillIn, _: dict = Depends(r
             "message": "Prévia apenas: nenhum pagamento foi registrado"}
 
 
+class BillAllocationIn(BaseModel):
+    mode: Literal["equal", "percentage", "amount"]
+    values: list[int] = Field(min_length=2, max_length=50)
+    expected_order_id: str = Field(min_length=1, max_length=120)
+    item_id: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+@router.post("/tables/{id}/bill-allocation/preview")
+async def preview_bill_allocation(id: str, body: BillAllocationIn, _: dict = Depends(require("caixa"))):
+    table = await get_table(id)
+    if table.get("order_id") != body.expected_order_id:
+        raise HTTPException(409, "A comanda mudou. Abra novamente a divisão.")
+    order = await db.orders.find_one({"id": body.expected_order_id, "status": "aberto"}, {"_id": 0})
+    if not order:
+        raise HTTPException(409, "Comanda não está aberta.")
+    available = {item["id"]: item for item in order["items"] if not item.get("cancelled")}
+    if body.item_id is not None:
+        item = available.get(body.item_id)
+        if item is None:
+            raise HTTPException(409, "Item indisponível. Atualize a comanda.")
+        amounts = {body.item_id: item["qty"]}
+    else:
+        amounts = {key: item["qty"] for key, item in available.items()}
+    subtotal, _ = partial_bill_totals(available, amounts)
+    total_cents = money_cents(subtotal)
+    try:
+        shares = allocate_cents(total_cents, body.mode, body.values)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    return {"total_cents": total_cents, "shares_cents": shares,
+            "revision": partial_bill_revision(order, table)}
+
+
 class PartialPaymentIn(PartialBillIn):
     customer_name: str = Field(default="", max_length=80)
     payment: PayIn
@@ -1031,13 +1065,16 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
         if body.payment.discount > subtotal:
             raise HTTPException(400, "Desconto maior que o valor dos itens selecionados")
         service_fee = payment_service_fee(subtotal, body.payment.service_pct)
-        total = round(subtotal - body.payment.discount + service_fee, 2)
-        paid = round(sum(p.amount for p in body.payment.payments), 2)
-        change = round(paid - total, 2)
-        if change < -0.009:
+        total_cents = money_cents(subtotal) - money_cents(body.payment.discount) + money_cents(service_fee)
+        paid_cents = sum(money_cents(payment.amount) for payment in body.payment.payments)
+        change_cents = paid_cents - total_cents
+        if change_cents < 0:
             raise HTTPException(400, "Pagamento insuficiente")
-        if change > sum(p.amount for p in body.payment.payments if p.method == "dinheiro") + 0.009:
+        cash_cents = sum(money_cents(payment.amount) for payment in body.payment.payments
+                         if payment.method == "dinheiro")
+        if change_cents > cash_cents:
             raise HTTPException(400, "Troco somente em dinheiro")
+        total, change = total_cents / 100, change_cents / 100
         fiado, customer_id = await validate_fiado_payment(body.payment, session=session)
         if customer_id:
             await record_fiado_payment(customer_id, fiado, number, user, session=session)

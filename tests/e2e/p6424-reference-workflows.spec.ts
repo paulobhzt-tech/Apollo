@@ -89,3 +89,49 @@ test("exibe DRE, estágios de produção e entrada do Apollo Access", async ({ p
   await page.locator('a[href="/funcionarios"]').filter({ hasText: "Apollo Access", visible: true }).click();
   await expect(page.getByTestId("new-employee-button")).toBeVisible();
 });
+
+test("simula rateio de uma porção indivisível sem alterar a comanda ou o estoque", async ({ page, baseURL }) => {
+  await page.goto("/login");
+  await signInFixture(page);
+  await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
+  const headers = { Origin: new URL(baseURL!).origin };
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post("/api" + path, { headers, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const get = async (path: string) => {
+    const response = await page.request.get("/api" + path);
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const table = await post("/tables", { kind: "mesa", number: 88001 });
+  const opened = await post(`/tables/${table.id}/open`, { people: 2 });
+  await post(`/tables/${table.id}/items`, { order_id: opened.order_id, client_ref: crypto.randomUUID(),
+    items: [{ product_id: "p40product", qty: 1 }] });
+  const orderPath = `/tables/${table.id}/order`;
+  const before = await get(orderPath);
+  const stock = await get("/ingredients");
+  await page.goto("/mesas?numero=88001");
+  const details = page.getByRole("complementary", { name: "Detalhes do atendimento" });
+  await expect(details.getByRole("list", { name: "Itens do atendimento" })).toContainText("1 × Espetinho P40");
+  await details.getByRole("button", { name: "Abrir atendimento" }).click();
+  await page.getByRole("button", { name: "Mais opções", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dividir por cliente ou itens" }).click();
+  await page.getByRole("button", { name: "Simular rateio" }).click();
+  const form = page.getByRole("form", { name: "Simular rateio" });
+  await form.getByRole("button", { name: "Adicionar pessoa" }).click();
+  await form.getByRole("button", { name: "Adicionar pessoa" }).click();
+  await form.getByRole("button", { name: "Calcular cotas" }).click();
+  await expect(form.getByText("R$ 2,50", { exact: true })).toHaveCount(4);
+  await expect(form.getByRole("status")).toContainText("10,00");
+  const request = { mode: "percentage", values: [2500, 7500], expected_order_id: opened.order_id, item_id: before.items[0].id };
+  expect(await post(`/tables/${table.id}/bill-allocation/preview`, request)).toMatchObject({ shares_cents: [250, 750] });
+  expect(await post(`/tables/${table.id}/bill-allocation/preview`, { ...request, mode: "amount", values: [123, 877] })).toMatchObject({ shares_cents: [123, 877] });
+  const stale = await page.request.post(`/api/tables/${table.id}/bill-allocation/preview`, {
+    headers, data: { ...request, expected_order_id: "comanda-desatualizada" },
+  });
+  expect(stale.status()).toBe(409);
+  expect(await get(orderPath)).toEqual(before);
+  expect(await get("/ingredients")).toEqual(stock);
+});
