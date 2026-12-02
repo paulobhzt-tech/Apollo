@@ -13,7 +13,8 @@ test("mantém ações essenciais de mesa e pagamento nos 182 pares de resoluçã
     const failures: string[] = [];
     for (const [width, height] of resolutions) {
       await page.setViewportSize({ width, height });
-      const issues = await page.evaluate(({ levels, testIds }) => {
+      const issues = await page.evaluate(async ({ levels, testIds }) => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const root = document.documentElement;
         const original = root.style.getPropertyValue("--apollo-display-zoom");
         try {
