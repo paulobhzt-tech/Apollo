@@ -63,7 +63,7 @@ const ICONS: Record<string, typeof Menu> = {
 };
 
 const SIZES = { small: "Pequeno", medium: "Médio", large: "Grande" } as const;
-const ACCENTS = { apollo: "Laranja Apollo", blue: "Azul", teal: "Verde", violet: "Violeta" } as const;
+const ACCENTS = { apollo: "Amarelo Apollo", blue: "Azul", teal: "Verde", violet: "Violeta" } as const;
 type MenuSize = keyof typeof SIZES;
 type MenuAccent = keyof typeof ACCENTS;
 type MenuTheme = "light" | "dark";
@@ -625,9 +625,9 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function Stat({ label, value, hint, testid, accent }: { label: string; value: string; hint?: string; testid: string; accent?: string }) {
   return (
     <div className="rounded border border-border bg-panel px-3 py-2">
-      <p className="text-[11px] font-medium uppercase tracking-[0.15em] text-zinc-500">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 wrap-anywhere font-mono text-lg font-medium tracking-tight text-foreground", accent)} data-testid={testid}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
