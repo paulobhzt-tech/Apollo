@@ -1,3 +1,4 @@
+import { DisplayControls } from "@/components/DisplayPreferences";
 import { AccessRecoveryLogin } from "@/components/AccessRecovery";
 import { AdminMfaLogin, type MfaMode } from "@/components/AdminMfa";
 import { withRequestTimeout } from "@/lib/request-timeout";
@@ -142,7 +143,7 @@ export default function Login() {
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-shell p-4">
+    <div className="apollo-login grid min-h-dvh place-items-center bg-shell p-4">
       {!open && <div className="text-center">
         <p className="mb-3 text-foreground">Apollo PDV bloqueado</p>
         <button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-white" onClick={() => setOpen(true)}>Abrir login</button>
@@ -289,6 +290,10 @@ export default function Login() {
           <footer className="flex flex-wrap justify-between gap-2 border-t border-border bg-elevated px-4 py-3 text-xs text-muted-foreground sm:px-6">
             <Link to="/mesas-offline" className="underline">Mesas e comandas offline</Link>
             {version && <span>Versão {version}</span>}
+            <details className="basis-full">
+              <summary className="cursor-pointer font-medium">Visualização</summary>
+              <div className="pt-2"><DisplayControls /></div>
+            </details>
           </footer>
         </DialogContent>
       </Dialog>

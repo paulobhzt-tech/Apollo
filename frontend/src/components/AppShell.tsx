@@ -1,5 +1,5 @@
 import SyncControl from "@/components/SyncControl";
-import { DisplayControls } from "@/components/DisplayPreferences";
+import { DisplayControls, useDisplayPreferences } from "@/components/DisplayPreferences";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiGet, apiPut } from "@/lib/api";
@@ -369,7 +369,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
   const allowed = !roles || me.role === "admin" || roles.includes(me.role);
 
   return (
-    <div className="flex min-h-screen min-w-0 flex-col bg-background">
+    <div className="apollo-shell flex min-h-screen min-w-0 flex-col bg-background">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-72 border-white/5 bg-shell p-4">
           <SheetTitle className="sr-only">Menu</SheetTitle>
@@ -383,8 +383,8 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
         </SheetContent>
       </Sheet>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="relative z-30 @container border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
+      <div className="apollo-shell-body flex min-w-0 flex-1 flex-col">
+        <header className="relative z-30 @container shrink-0 border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
           <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-2 py-0.5 @min-[56rem]:gap-x-2">
             <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={() => setOpen(true)} aria-label="Abrir todas as funções (Ctrl+K)" title="Buscar funções (Ctrl+K)" data-testid="mobile-menu-button"><Menu className="size-5" /></Button>
             <Brand />
@@ -452,7 +452,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
           </div>
           </div>
         </header>
-        <main className="apollo-workspace min-w-0 flex-1 px-3 py-2">
+        <main tabIndex={0} aria-label="Área de trabalho" className="apollo-workspace min-w-0 flex-1 px-3 py-2">
         {me.role === "admin" && backupChoice.data && !backupChoice.data.destination && loc.pathname !== "/config" && (
           <Link to="/config?tab=backup" className="border-b border-amber-600/40 bg-amber-500/15 px-3 py-1 text-center text-xs font-semibold text-foreground" data-testid="backup-setup-required">
             Configuração obrigatória: escolha backup no Google Drive ou no PC em Configurações → Backup.
@@ -491,12 +491,13 @@ function RibbonShortcuts({ items, available, principal, settings }: {
   items: NavItem[]; available: NavItem[]; principal: boolean; settings: MenuSettings;
 }) {
   const [open, setOpen] = useState(false);
+  const collapse = useDisplayPreferences()?.preferences.collapseShortcuts ?? true;
   const row = useRef<HTMLDivElement>(null);
   const [visibleCount, setVisibleCount] = useState(0);
 
   useLayoutEffect(() => {
     const tray = row.current;
-    if (!tray) return;
+    if (!tray || !collapse) return;
     const observe = () => {
       const gap = parseFloat(getComputedStyle(tray).columnGap) || 0;
       const space = tray.getBoundingClientRect().width;
@@ -514,13 +515,13 @@ function RibbonShortcuts({ items, available, principal, settings }: {
     Array.from(tray.children).forEach(item => observer.observe(item));
     observe();
     return () => observer.disconnect();
-  }, [items]);
+  }, [items, collapse]);
 
   return <nav aria-label="Atalhos do sistema" data-testid="top-menu-shortcuts"
     style={{ "--menu-icon-size": ICON_SIZES[settings.iconSize], "--menu-button-size": BUTTON_SIZES[settings.buttonSize] } as CSSProperties}
     className="flex min-w-0 items-stretch gap-1 py-0.5">
-    <div ref={row} className="flex min-w-0 flex-1 items-stretch gap-1 overflow-clip" data-testid="shortcut-tray">
-      {items.map((item, index) => <RibbonShortcut key={item.to} item={item} hidden={index >= visibleCount} label={principal ? PRINCIPAL_LABELS[item.to] : undefined} />)}
+    <div ref={row} className={cn("flex min-w-0 flex-1 items-stretch gap-1", collapse ? "overflow-clip" : "overflow-x-auto")} data-testid="shortcut-tray">
+      {items.map((item, index) => <RibbonShortcut key={item.to} item={item} hidden={collapse && index >= visibleCount} label={principal ? PRINCIPAL_LABELS[item.to] : undefined} />)}
     </div>
     <Button type="button" variant="ghost" className="h-auto shrink-0 gap-1 px-2 text-xs" onClick={() => setOpen(true)}>
       <Ellipsis className="size-4" aria-hidden="true" /> Mais atalhos

@@ -5,7 +5,7 @@ const { thermalLayout, thermalPageHeight, submitPrintCopies } = require("./therm
 // Online: opens the published system (always the latest version, same data as browsers and phones).
 // Offline: opens the copy of the screens bundled in the installer (pdv://app) so counter sales keep being
 // recorded; they are stored encrypted on disk and synced automatically when the connection returns.
-const { app, BrowserWindow, ipcMain, net, protocol, safeStorage, shell, Menu, dialog, session } = require("electron");
+const { app, BrowserWindow, ipcMain, net, protocol, safeStorage, shell, Menu, dialog, session, screen } = require("electron");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -215,6 +215,19 @@ function createWindow() {
   let exitConfirmed = false;
   let exitPromptOpen = false;
   const appWindow = win;
+  const notifyDisplay = () => {
+    if (!appWindow.isDestroyed() && isInternal(appWindow.webContents.getURL())) {
+      appWindow.webContents.send("pdv:display-change");
+    }
+  };
+  const displayEvents = ["display-metrics-changed", "display-added", "display-removed"];
+  for (const event of displayEvents) screen.on(event, notifyDisplay);
+  for (const event of ["moved", "resize", "maximize", "unmaximize", "enter-full-screen", "leave-full-screen"]) {
+    appWindow.on(event, notifyDisplay);
+  }
+  appWindow.once("closed", () => {
+    for (const event of displayEvents) screen.removeListener(event, notifyDisplay);
+  });
   appWindow.on("close", (event) => {
     if (process.env.PDV_SMOKE || exitConfirmed) return;
     event.preventDefault();
@@ -363,6 +376,23 @@ ipcMain.on("pdv:kv-set", (e, key, value) => {
     console.error("Apollo: armazenamento offline indisponivel", err.message);
     e.returnValue = false;
   }
+});
+function requireDisplayWindow(event) {
+  if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame
+      || !isInternal(event.senderFrame.url)) throw new Error("Janela Apollo inválida.");
+  return win;
+}
+
+ipcMain.handle("pdv:display-state", event => {
+  const window = requireDisplayWindow(event);
+  const monitor = screen.getDisplayMatching(window.getBounds());
+  return { maximized: window.isMaximized(), fullScreen: window.isFullScreen(),
+    scaleFactor: monitor.scaleFactor, workArea: monitor.workAreaSize, rotation: monitor.rotation,
+    zoomFactor: window.webContents.getZoomFactor() };
+});
+ipcMain.handle("pdv:toggle-fullscreen", event => {
+  const window = requireDisplayWindow(event);
+  window.setFullScreen(!window.isFullScreen());
 });
 ipcMain.handle("pdv:config", () => ({ serverUrl: cfg.serverUrl, servers: cfg.servers, startWithWindows: !!cfg.startWithWindows, mode, connectionError, defaultServerUrl: HOMOLOGATION_URL }));
 ipcMain.handle("pdv:connect-server", async (event, value) => {

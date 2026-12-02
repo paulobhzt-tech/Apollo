@@ -1,7 +1,18 @@
 // Bridge to the Windows desktop app (Electron preload). In a normal browser `window.pdvDesktop` is undefined
 // and everything falls back to localStorage / browser printing, so the web version keeps working unchanged.
 export interface DesktopPrinter { name: string; displayName: string; isDefault: boolean }
+export interface DesktopDisplayState {
+  maximized: boolean;
+  fullScreen: boolean;
+  scaleFactor: number;
+  workArea: { width: number; height: number };
+  rotation: number;
+  zoomFactor: number;
+}
 export interface DesktopBridge {
+  displayState?: () => Promise<DesktopDisplayState>;
+  toggleFullScreen?: () => Promise<void>;
+  onDisplayChange?: (callback: () => void) => () => void;
   isDesktop: true;
   version: string;
   deviceId: string;

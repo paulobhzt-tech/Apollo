@@ -77,8 +77,10 @@ function DemoNotice() {
 export default function App() {
   return (
     <DisplayPreferences>
+    <div className="apollo-frame">
     <DemoNotice />
     <PwaUpdateNotice />
+    <div className="apollo-route">
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/mesas-offline" element={<OfflineTables />} />
@@ -115,6 +117,8 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </div>
+    </div>
     </DisplayPreferences>
   );
 }
