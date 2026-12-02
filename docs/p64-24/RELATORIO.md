@@ -17,7 +17,7 @@ A candidata é o commit `2de89e80dede8ba5351dea9cdce1884c4f0f737a` da branch `fe
 - Passaram 72 testes unitários de frontend e a verificação de integridade dos 37 arquivos do build Web. A bateria, a compilação de segurança, o agente de impressão e o backup SFTP fictício passaram no CI. [Bateria](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867376) · [Compilação](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867166) · [Agente de impressão](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867170) · [Backup](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867097)
 - O CI compilou o pacote, testou rollback e restauração com banco fictício e restaurou os bundles Git. [Pacote Docker e Web/PWA](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867058/artifacts/15555372459) · [Procedimento VPS](VPS.md)
 - O instalador de teste passou nos ensaios de abertura em Windows Server 2025 e instalação limpa em Windows Server 2022. O executável de teste está sem assinatura Authenticode. [Instalador](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867211/artifacts/15554462848) · [Execução Windows](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867211)
-- [Matriz de navegadores](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867167) · [Checksums das evidências](evidencias/SHA256SUMS)
+- Na matriz da candidata, Firefox, WebKit e Android emulado passaram. A regressão do Auto Fit, pagamentos, conversão de estoque, Smart Sync e MFA passaram no Chromium. O único cenário que falhou nessa execução ainda esperava que o zoom fosse gravado por operador. O teste atualizado passou localmente ao alternar perfis e verificar a preferência do terminal. [Matriz da candidata](https://github.com/paulobhzt-tech/Apollo/actions/runs/46776867167) · [Reexecução com teste atualizado](https://github.com/paulobhzt-tech/Apollo/actions/runs/46777934033) · [Checksums das evidências](evidencias/SHA256SUMS)
 
 ## Homologação pendente
 
@@ -25,3 +25,13 @@ A candidata é o commit `2de89e80dede8ba5351dea9cdce1884c4f0f737a` da branch `fe
 - A validação física inclui Windows a 100%, 125%, 150% e 175%, redimensionamento contínuo, troca de monitor, maximização e restauração, PWA instalado, Android, iPhone e impressão Epson. [Roteiro presencial](../p64-22/HOMOLOGACAO-FISICA.md)
 - Permanecem em aberto baixa por pessoa, valor livre e percentual, seus estornos parciais, integração correspondente com Smart Sync, homologação ampliada de estoque e backup no destino externo autorizado. [Estado herdado da P64.23](../p64-23/RELATORIO.md)
 - O ensaio de oito horas da P64.24 permanece pendente. A amostra anexada é do ensaio de uma versão anterior em laboratório isolado. [Amostra P64.21](evidencias/ensaio-p6421.json)
+
+## Registro da validação física
+
+| Ensaio | Evidência a registrar |
+| --- | --- |
+| Aplicativo Windows a 100%, 125%, 150% e 175% | Escala configurada, resolução e modo do aplicativo. Abrir Visualização, restaurar o Auto Fit, trocar de operador e conferir PIN, atalhos, catálogo e pagamento. |
+| Mudanças de janela e monitor | Redimensionar continuamente, maximizar, restaurar, ativar e sair de tela cheia e mover a janela entre monitores de escalas diferentes. Registrar se os atalhos continuam acessíveis e se as áreas do pedido e pagamento continuam utilizáveis. |
+| Navegador e PWA instalados | Usar zoom nativo e zoom manual do Apollo. Registrar as opções preservadas após fechar e reabrir. Conferir temas claro e escuro. |
+| Android e iPhone físicos | Alternar orientação e testar teclado virtual, PIN, catálogo, fechamento de comanda e retorno à tela anterior. Conferir acesso por toque e rolagem vertical de conteúdo. |
+| Impressão Epson | Usar pedido fictício e registrar modelo, conexão, impressão do comprovante e recuperação após reconexão. |
