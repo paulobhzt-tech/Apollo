@@ -32,6 +32,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
       await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--apollo-display-zoom"))).toBe(`${level}%`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),
         `PDV ${width}×${height} / ${level}%`).toBe(true);
+      await displayTrigger.click();
       // Opening the dialog exercises the portal and its fixed footer at the new root scale.
       await checkout.click();
       await expect(popup).toBeVisible();
@@ -66,6 +67,7 @@ test("keeps payment totals and actions in the viewport across zoom settings", as
   await expect(zoom).toHaveValue("auto");
   await expect(page.getByLabel("Densidade da interface")).toHaveValue("compact");
   await expect(page.getByRole("button", { name: "Reduzir efeitos" })).toHaveAttribute("aria-pressed", "true");
+  await displayTrigger.click();
 
   await checkout.click();
   const consumption = popup.getByRole("button", { name: "Consumo e ajustes" });
@@ -148,7 +150,7 @@ test("adapts the cash and stock records and keeps their actions reachable at 175
 });
 
 
-test("keeps each operator's zoom and supports the table workspace shortcuts", async ({ page }) => {
+test("keeps the terminal zoom across operators and supports the table workspace shortcuts", async ({ page }) => {
   async function signIn(username: string) {
     await signInFixture(page, username);
     await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
@@ -218,12 +220,15 @@ test("keeps each operator's zoom and supports the table workspace shortcuts", as
   await expect(page.getByRole("dialog", { name: "Atendimento — Mesa 401" })).toBeHidden();
   await switchOperator();
   await signIn("p40caixa1");
-  await expect(zoom).toHaveValue("100");
   await page.getByTestId("display-controls-trigger").click();
+  await expect(zoom).toHaveValue("80");
   await zoom.selectOption("125");
+  await page.keyboard.press("Escape");
   await switchOperator();
   await signIn("p40admin");
-  await expect(zoom).toHaveValue("80");
+  await page.getByTestId("display-controls-trigger").click();
+  await expect(zoom).toHaveValue("125");
+  await page.keyboard.press("Escape");
 
   const adminProducts = await (await page.request.get(base + "/api/products")).json();
   expect(adminProducts.find((product: { id: string }) => product.id === "p40product").cost).toBe(4);
