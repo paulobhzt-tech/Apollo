@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import DuplicateKeyError
 
 from lib.audit import audit_event
+from lib.cash_register_gate import cash_register_gate
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
 from lib.auth import authenticated_identity, cancel_authorizer, current_user, require
 from lib.db import db
@@ -1073,13 +1074,15 @@ async def pay_partial_bill(id: str, body: PartialPaymentIn, user: dict = Depends
                 {"$set": {"total": remaining_sub}, "$unset": {"split_request": ""}}, session=session)
         return {"order": receipt, "invoice": None}
     operation = lambda: with_order_transaction(apply, required=True)
-    return await run_operation(request, user, "table_partial_payment", id, request_data, apply, legacy=operation)
+    async with cash_register_gate(user.get("id")):
+        return await run_operation(request, user, "table_partial_payment", id, request_data, apply, legacy=operation)
 
 
 @router.post("/tables/{id}/pay", response_model=SaleResult)
 async def pay_table(id: str, body: TablePayIn, user: dict = Depends(require("caixa")), request: Request = None):
-    return await run_operation(request, user, "table_payment", id, body.model_dump(mode="json"),
-        lambda session: apply_pay_table(id, body, user, session=session))
+    async with cash_register_gate(user.get("id")):
+        return await run_operation(request, user, "table_payment", id, body.model_dump(mode="json"),
+            lambda session: apply_pay_table(id, body, user, session=session))
 
 
 async def apply_pay_table(id: str, body: TablePayIn, user: dict, *, session=None):

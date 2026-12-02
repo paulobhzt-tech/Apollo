@@ -1358,12 +1358,16 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
   return (
     <>
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="@container flex max-h-[94dvh] flex-col gap-0 overflow-hidden border-border bg-elevated p-0 sm:max-w-4xl">
-        <DialogHeader className="shrink-0 border-b border-border p-3 pr-12"><DialogTitle>Divisão da conta por itens</DialogTitle></DialogHeader>
+      <DialogContent className="@container flex max-h-[94dvh] flex-col gap-0 overflow-hidden border-border bg-elevated p-0 sm:max-w-5xl">
+        <DialogHeader className="shrink-0 border-b border-border p-3 pr-12">
+          <DialogTitle>Divisão da conta por itens</DialogTitle>
+          <p className="text-sm text-muted-foreground">{table.name || (table.kind === "mesa" ? "Mesa" : "Comanda") + " " + table.number}</p>
+        </DialogHeader>
         <form onSubmit={(event) => { event.preventDefault(); if (!calculation.isPending && !payOpen && Object.keys(selection).length) calculation.mutate(selection); }}
-          className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] @min-[41rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @min-[41rem]:grid-rows-[minmax(0,1fr)]">
-        <section className="min-h-0 min-w-0 space-y-3 overflow-y-auto p-3" aria-label="Itens e clientes da divisão">
-        <p className="text-sm text-zinc-400">Selecione um cliente para carregar automaticamente os itens dele. Confira os itens compartilhados antes de receber.</p>
+          className="grid min-h-0 min-w-0 gap-px overflow-y-auto bg-border @min-[49rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="min-w-0 space-y-2 bg-elevated p-3 @min-[49rem]:order-2" aria-label="Pessoa responsável">
+        <h3 className="text-sm font-semibold">Pessoas na conta</h3>
+        <p className="text-sm text-muted-foreground">Selecione um cliente para carregar os itens atribuídos a ele.</p>
         <div className="space-y-1">
           <Label htmlFor="partial-bill-customer">Cliente responsável pelo pagamento</Label>
           <select id="partial-bill-customer" disabled={calculation.isPending || payOpen} value={selectedCustomer} onChange={e => selectCustomer(e.target.value)}
@@ -1381,6 +1385,13 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
             <Button type="button" size="sm" variant="outline" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>Descartar</Button>
           </div>
         </div>}
+        </section>
+        <section className="min-w-0 space-y-2 bg-elevated p-3 @min-[49rem]:order-1" aria-label="Itens da conta">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Itens da conta</h3>
+          <Button type="button" size="sm" variant="outline" disabled={calculation.isPending || payOpen || !Object.keys(selection).length}
+            onClick={() => { setQuantities({}); setPreview(null); }}>Limpar seleção</Button>
+        </div>
         <div className="space-y-2">
           {available.map((item) => (
             <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg bg-panel p-3">
@@ -1391,11 +1402,11 @@ function PartialBillDialog({ table, items, open, onClose }: { table: Table; item
           ))}
         </div>
         </section>
-        <section className="min-w-0 space-y-2 border-t border-border p-3 @min-[41rem]:min-h-0 @min-[41rem]:overflow-y-auto @min-[41rem]:border-t-0 @min-[41rem]:border-l" aria-label="Resumo da divisão">
+        <section className="min-w-0 space-y-2 bg-elevated p-3 @min-[49rem]:order-3" aria-label="Resumo da divisão">
         <h3 className="text-sm font-semibold">Resumo da divisão</h3>
         <Button type="submit" disabled={calculation.isPending || payOpen || !Object.keys(selection).length}>Calcular divisão</Button>
         {preview && <div className="rounded-xl border border-white/10 p-3 text-sm">
-          <p>Selecionado: <strong>{brl(preview.subtotal)}</strong></p>
+          <p>{selectedCustomer || "Itens selecionados"} <strong className="block text-lg text-primary">{brl(preview.subtotal)}</strong></p>
           <p>Restante na mesa: <strong>{brl(preview.remaining_subtotal)}</strong></p>
           <p className="mt-2 text-amber-300">Pagamento parcial com comprovante não fiscal.</p>
           <Button type="button" className="mt-3 h-auto min-h-9 w-full whitespace-normal" onClick={() => setPayOpen(true)}>Receber itens selecionados</Button>

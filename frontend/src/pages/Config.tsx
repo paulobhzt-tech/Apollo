@@ -3,7 +3,7 @@ import { DisplayControls } from "@/components/DisplayPreferences";
 import ReleaseDiagnostics from "@/components/ReleaseDiagnostics";
 import PrintAgentSettings from "@/components/PrintAgentSettings";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import SelfTest from "@/components/SelfTest";
 import SyncPanel from "@/components/SyncPanel";
 import { ServerBackups, SystemPanel } from "@/components/SystemPanels";
@@ -39,7 +39,9 @@ export default function Config() {
   const selectedTab = requestedTab && tabs.includes(requestedTab) ? requestedTab : "impressoras";
   return (
     <AppShell roles={[]}>
-      <PageHeader title="Configurações" subtitle="Impressoras, dados da empresa e PIX, taxas de cartão, backup e auto teste" />
+      <PageHeader title="Configurações" subtitle="Impressoras, dados da empresa e PIX, taxas de cartão, backup e auto teste" actions={
+        <Button variant="outline" render={<Link to="/funcionarios" />}>Apollo Access</Button>
+      } />
       <Tabs className="gap-x-5 lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start" value={selectedTab} onValueChange={(tab) => {
         const next = new URLSearchParams(params);
         next.set("tab", tab);

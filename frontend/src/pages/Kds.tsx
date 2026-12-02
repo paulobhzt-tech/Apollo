@@ -13,6 +13,13 @@ import { toast } from "sonner";
 import { needsPrintReview, printStatusLabel } from "@/lib/printTicket";
 import { summarizeKds } from "@/lib/kds-summary";
 
+const COLUMN_HEADER = {
+  novo: "bg-sky-700 text-white",
+  preparo: "bg-amber-400 text-slate-950",
+  pronto: "bg-emerald-700 text-white",
+  entregue: "bg-panel text-foreground",
+} satisfies Record<KitchenTicket["status"], string>;
+
 const COLS: { key: KitchenTicket["status"]; label: string; next?: KitchenTicket["status"]; action?: string }[] = [
   { key: "novo", label: "Novos pedidos", next: "preparo", action: "Iniciar preparo" },
   { key: "preparo", label: "Em preparo", next: "pronto", action: "Marcar pronto" },
@@ -42,7 +49,7 @@ export default function Kds() {
   const tickets = useQuery({ queryKey: ["kds"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 5000 });
   const delivered = useQuery({
     queryKey: ["kds", "delivered"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets?delivered=true"),
-    enabled: history || (!onlyLate && (phase === "all" || phase === "entregue")), refetchInterval: 8000,
+    enabled: history || phase === "entregue", refetchInterval: 8000,
   });
   const seen = useRef<Set<string> | null>(null);
   const envs = useEnvironments();
@@ -72,7 +79,7 @@ export default function Kds() {
   const historyTickets = delivered.data?.map((ticket) => ({
     ...ticket, items: ticket.items.filter((item) => station === "all" || item.station === station),
   })).filter((ticket) => ticket.items.length) ?? [];
-  const columns: typeof COLS = history ? [{ key: "entregue", label: "Entregues recentemente" }] : COLS.filter(column => (!onlyLate || column.key !== "entregue") && (phase === "all" || column.key === phase));
+  const columns: typeof COLS = history ? [{ key: "entregue", label: "Entregues recentemente" }] : COLS.filter(column => (phase === "all" ? column.key !== "entregue" : column.key === phase));
 
   return (
     <AppShell roles={["cozinha", "garcom", "caixa"]}>
@@ -106,12 +113,12 @@ export default function Kds() {
       <div className={cn("grid min-w-0 items-start gap-4", !history && "grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]")}>
         {columns.map((c) => {
           const deliveredColumn = c.key === "entregue";
-          const col = deliveredColumn ? (history || phase === "entregue" ? historyTickets : historyTickets.slice(0, 6)) :
+          const col = deliveredColumn ? historyTickets :
             list.filter(ticket => ticket.status === c.key);
           return (
             <section key={c.key} className="min-w-0 overflow-hidden rounded-xl border border-border bg-shell" data-testid={`kds-column-${c.key}`}>
-              <h3 className="flex items-center justify-between gap-2 border-b border-border bg-panel px-3 py-3 text-sm font-semibold text-foreground">
-                {c.label} <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-white">{col.length}</span>
+              <h3 className={cn("flex items-center justify-between gap-2 border-b border-border px-3 py-3 text-sm font-semibold", COLUMN_HEADER[c.key])}>
+                {c.label} <span className="rounded-full bg-black/15 px-2 py-0.5 font-mono">{col.length}</span>
               </h3>
               <div className="space-y-3 p-3">
                 {deliveredColumn && !history && delivered.isError && <p role="alert" className="text-xs text-destructive">Histórico indisponível.</p>}

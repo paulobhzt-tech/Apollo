@@ -63,3 +63,29 @@ test("encontra o atendimento no painel, alterna a visualização e filtra a quit
   await expect(sales.getByRole("button", { name: new RegExp(`^#${order.number} ·`) })).toContainText("Quitado em partes");
   await page.screenshot({ path: info.outputPath("historico-quitacoes.png") });
 });
+
+test("exibe DRE, estágios de produção e entrada do Apollo Access", async ({ page }, info) => {
+  await page.goto("/login");
+  await signInFixture(page);
+  await page.goto("/financeiro");
+  const finance = page.getByRole("navigation", { name: "Seções do financeiro" });
+  await finance.getByText("DRE", { exact: true }).click();
+  await expect(page.getByTestId("dre-statement")).toBeVisible();
+  await expect(finance.getByText("Contas a pagar")).toHaveAttribute("href", "/contas-pagar");
+  await page.screenshot({ path: info.outputPath("financeiro-dre.png"), animations: "disabled" });
+
+  await page.goto("/cozinha");
+  for (const phase of ["novo", "preparo", "pronto"]) {
+    await expect(page.getByTestId(`kds-column-${phase}`)).toBeVisible();
+  }
+  await expect(page.getByTestId("kds-column-entregue")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("cozinha-kds.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Histórico de entregas" }).click();
+  await expect(page.getByTestId("kds-column-entregue")).toBeVisible();
+
+  await page.goto("/config");
+  await expect(page.getByText("Apollo Access", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath("configuracoes-apollo-access.png"), animations: "disabled" });
+  await page.locator('a[href="/funcionarios"]').filter({ hasText: "Apollo Access", visible: true }).click();
+  await expect(page.getByTestId("new-employee-button")).toBeVisible();
+});

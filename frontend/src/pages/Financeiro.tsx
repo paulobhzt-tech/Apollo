@@ -1,5 +1,6 @@
 import OperatingCosts from "@/components/OperatingCosts";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -93,7 +94,7 @@ function exportCashflowCsv(data: Cashflow) {
 function CashflowPanel({ start, end }: { start: string; end: string }) {
   const q = useQuery({ queryKey: ["cashflow", start, end], queryFn: () => apiGet<Cashflow>(`/reports/cashflow?start=${start}&end=${end}`), enabled: !!start && !!end && start <= end });
   return (
-    <section className="mb-5 space-y-3" data-testid="financial-cashflow">
+    <section id="fluxo-de-caixa" className="mb-5 scroll-mt-32 space-y-3" data-testid="financial-cashflow">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Fluxo de caixa operacional</h2><Button size="sm" variant="outline" disabled={!q.data || !q.data.days.length} onClick={() => { if (q.data) exportCashflowCsv(q.data); }} data-testid="cashflow-export-csv"><Download className="size-4" /> Exportar Excel (CSV)</Button></div>
       {q.isError && <p role="alert" className="text-red-400">{errMsg(q.error)}</p>}
       {q.data && <>
@@ -362,6 +363,12 @@ export default function Financeiro() {
   return (
     <AppShell roles={[]}>
       <PageHeader title="Financeiro & DRE" subtitle="Demonstrativo de resultado simplificado com CMV real das fichas técnicas" />
+      <nav aria-label="Seções do financeiro" className="mb-4 flex flex-wrap gap-2">
+        <Button render={<a href="#demonstrativo" />}>DRE</Button>
+        <Button variant="outline" render={<Link to="/contas-pagar" />}>Contas a pagar</Button>
+        <Button variant="outline" render={<Link to="/contas-receber" />}>Contas a receber</Button>
+        <Button variant="outline" render={<a href="#fluxo-de-caixa" />}>Fluxo de caixa</Button>
+      </nav>
       <div className="@container">
       <div className="grid min-w-0 items-start gap-2 @min-[65rem]:grid-cols-[10rem_minmax(0,1fr)]">
       <aside aria-label="Filtros do DRE" className="grid min-w-0 gap-2 rounded border border-border bg-panel p-2 @min-[65rem]:sticky @min-[65rem]:top-32">
@@ -390,6 +397,54 @@ export default function Financeiro() {
         <Stat label="CMV" value={brl(d?.cmv ?? 0)} hint={d?.gross_revenue ? `${((d.cmv / d.gross_revenue) * 100).toFixed(1)}% da receita` : undefined} testid="dre-cmv" />
         <Stat label="Lucro líquido" value={brl(d?.net_profit ?? 0)} testid="dre-net" accent={(d?.net_profit ?? 0) >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"} />
         <Stat label="Margem líquida" value={`${d?.margin_pct ?? 0}%`} testid="dre-margin" accent="text-primary" />
+      </div>
+      <div id="demonstrativo" className="mt-4 grid scroll-mt-32 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <Panel title="DRE simplificado">
+          {d ? (
+            <dl className="space-y-1 font-mono text-sm" data-testid="dre-statement">
+              <L k="(+) Receita bruta" v={d.gross_revenue} strong />
+              <L k="(−) Descontos" v={-d.discounts} />
+              <L k="(−) Taxas de marketplace" v={-d.marketplace_fees} />
+              <L k="(−) Taxas de cartão" v={-d.card_fees} />
+              <L k="(−) Impostos (Simples 6%)" v={-d.taxes} />
+              <L k="(=) Receita líquida" v={d.net_revenue} strong line />
+              <L k="(−) CMV" v={-d.cmv} />
+              <L k="(=) Lucro bruto" v={d.gross_profit} strong line />
+              <L k="(−) Comissões garçons" v={-d.commissions} />
+              {d.expenses_by_category.map((e) => <L key={e.name} k={`(−) ${EXP_LABEL[e.name as ExpenseCat] ?? e.name}`} v={-e.value} />)}
+              {d.other_revenue > 0 && <L k="(+) Contas a receber recebidas" v={d.other_revenue} />}
+              <L k="(=) Lucro líquido" v={d.net_profit} strong line big />
+            </dl>
+          ) : <Empty />}
+        </Panel>
+        <div className="grid gap-4">
+          <Panel title="Faturamento diário">
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={d?.daily ?? []}>
+                <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} />
+                <XAxis dataKey="name" stroke="#71717a" fontSize={11} />
+                <YAxis stroke="#71717a" fontSize={11} width={60} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => brl(v)} />
+                <Bar dataKey="value" fill="#F97316" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </Panel>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel title="Por canal">
+              <ResponsiveContainer width="100%" height={200}>
+                <PieChart>
+                  <Pie data={d?.by_source ?? []} dataKey="value" nameKey="name" innerRadius={45} outerRadius={75} paddingAngle={2}>
+                    {(d?.by_source ?? []).map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => brl(v)} />
+                </PieChart>
+              </ResponsiveContainer>
+            </Panel>
+            <Panel title="Por pagamento">
+              <ul className="space-y-1.5 text-sm">{(d?.by_payment ?? []).map((p) => <li key={p.name} className="flex justify-between"><span className="text-foreground">{p.name}</span><span className="font-mono">{brl(p.value)}</span></li>)}</ul>
+            </Panel>
+          </div>
+        </div>
       </div>
       <div className="my-4 grid min-w-0 items-start gap-4 xl:grid-cols-2">
         <div className="min-w-0">
@@ -440,53 +495,7 @@ export default function Financeiro() {
 
         </div>
       </div>
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <Panel title="DRE simplificado">
-          {d ? (
-            <dl className="space-y-1 font-mono text-sm" data-testid="dre-statement">
-              <L k="(+) Receita bruta" v={d.gross_revenue} strong />
-              <L k="(−) Descontos" v={-d.discounts} />
-              <L k="(−) Taxas de marketplace" v={-d.marketplace_fees} />
-              <L k="(−) Taxas de cartão" v={-d.card_fees} />
-              <L k="(−) Impostos (Simples 6%)" v={-d.taxes} />
-              <L k="(=) Receita líquida" v={d.net_revenue} strong line />
-              <L k="(−) CMV" v={-d.cmv} />
-              <L k="(=) Lucro bruto" v={d.gross_profit} strong line />
-              <L k="(−) Comissões garçons" v={-d.commissions} />
-              {d.expenses_by_category.map((e) => <L key={e.name} k={`(−) ${EXP_LABEL[e.name as ExpenseCat] ?? e.name}`} v={-e.value} />)}
-              {d.other_revenue > 0 && <L k="(+) Contas a receber recebidas" v={d.other_revenue} />}
-              <L k="(=) Lucro líquido" v={d.net_profit} strong line big />
-            </dl>
-          ) : <Empty />}
-        </Panel>
-        <div className="grid gap-4">
-          <Panel title="Faturamento diário">
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={d?.daily ?? []}>
-                <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} />
-                <XAxis dataKey="name" stroke="#71717a" fontSize={11} />
-                <YAxis stroke="#71717a" fontSize={11} width={60} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => brl(v)} />
-                <Bar dataKey="value" fill="#F97316" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </Panel>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Por canal">
-              <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
-                  <Pie data={d?.by_source ?? []} dataKey="value" nameKey="name" innerRadius={45} outerRadius={75} paddingAngle={2}>
-                    {(d?.by_source ?? []).map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => brl(v)} />
-                </PieChart>
-              </ResponsiveContainer>
-            </Panel>
-            <Panel title="Por pagamento">
-              <ul className="space-y-1.5 text-sm">{(d?.by_payment ?? []).map((p) => <li key={p.name} className="flex justify-between"><span className="text-foreground">{p.name}</span><span className="font-mono">{brl(p.value)}</span></li>)}</ul>
-            </Panel>
-          </div>
-        </div>
+      <div className="mb-5 grid min-w-0 gap-4 xl:grid-cols-3">
         <OptionRanking start={start} end={end} />
         <Panel title="Ranking de produtos">
           <ul className="divide-y divide-white/5 text-sm">
