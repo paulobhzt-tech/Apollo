@@ -1,0 +1,15 @@
+{
+  "source_commit": "3162be2b7cd3994b12060c47659283e1efe97daa",
+  "run": 46924273509,
+  "artifact": 15630529824,
+  "backend_tests": 503,
+  "backend_subtests": 3,
+  "chromium_tests": 25,
+  "offline_tests": 4,
+  "global_width_checks": 2184,
+  "bill_settlement_case": {
+    "name": "confirma e estorna cotas independentes com reenvio e estoque único",
+    "classname": "p6426-bill-settlement.spec.ts",
+    "time": "7.141"
+  }
+}

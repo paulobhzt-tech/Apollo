@@ -1,0 +1,118 @@
+{
+  "source_commit": "255a8b1731cc3ed38e7908ee43aa327c061131c1",
+  "completed": false,
+  "last_sample": {
+    "utc": "2026-12-02T19:25:32.405828+00:00",
+    "event": "sample",
+    "elapsed_s": 14040.678,
+    "http_per_second": 134.73,
+    "reader_tasks": 50,
+    "authenticated_sessions": 50,
+    "http_p95_ms": 57,
+    "financial_p95_ms": 147,
+    "counts": {
+      "http": 1891705,
+      "financial_http": 288,
+      "planned_disconnects": 164
+    }
+  },
+  "reconciled_cycles": 24,
+  "cash_differences": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ]
+  ]
+}
