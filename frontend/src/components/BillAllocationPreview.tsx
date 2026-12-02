@@ -31,7 +31,7 @@ export default function BillAllocationPreview({ table, items, offline, onCreated
   });
   const create = useMutation({
     mutationFn: (preview: Allocation) => apiPost<{ order_id: string }>(`/tables/${table.id}/bill-division`, {
-      mode, expected_revision: preview.revision,
+      mode, expected_revision: preview.revision, expected_total_cents: preview.total_cents,
       participants: people.map((text, index) => ({ name: table.customers?.[index] ?? `Pessoa ${index + 1}`,
         value: mode === "equal" ? 0 : parseHundredths(text) })),
     }),

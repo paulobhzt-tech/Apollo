@@ -50,7 +50,7 @@ test("confirma e estorna cotas independentes com reenvio e estoque único", asyn
       mode: "equal", values: [0, 0, 0, 0], expected_order_id: opened.order_id,
     }));
     const division = await success(admin.send(route + "/bill-division", {
-      expected_revision: preview.revision, mode: "equal",
+      expected_revision: preview.revision, expected_total_cents: preview.total_cents, mode: "equal",
       participants: [1, 2, 3, 4].map(index => ({ name: `Pessoa ${index}` })),
     }));
     expect(division.total_cents).toBe(1000);

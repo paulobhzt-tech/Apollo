@@ -1060,7 +1060,11 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
             <Button variant="outline" size="sm" onClick={() => setPreBill("view")} disabled={!hasItems} data-testid="request-bill-button"><Receipt className="size-4" /> Pré-conta</Button>
             <Button variant="outline" size="sm" disabled={(!pending.length && !submission) || send.isPending || (pendingConfirmation && !submission)} onClick={() => setReviewOpen(true)} data-testid="send-to-kitchen-button"><Send className="size-4" /> {submission ? "Conferir envio pendente" : `Revisar envio (${pending.length})`}</Button>
             {me?.role === "garcom" && <Button size="sm" variant="outline" onClick={() => { if (window.confirm("Solicitar fechamento desta conta ao caixa?")) status.mutate("conta"); }} disabled={offline || status.isPending || pendingConfirmation || !!pending.length || !hasItems || table.status === "conta"} data-testid="waiter-request-close">{table.status === "conta" ? "Conta solicitada" : "Solicitar fechamento"}</Button>}
-            {canDelete && <Button size="sm" className="bg-emerald-700 text-white hover:bg-emerald-600" onClick={() => setPayOpen(true)} disabled={offline || pendingConfirmation || !!pending.length || !hasItems || pay.isPending} data-testid="close-table-button"><Receipt className="size-4" /> Pagamento</Button>}
+            {canDelete && (o?.status === "em_quitacao"
+              ? <Button size="sm" onClick={() => setSettlementOrderId(o.id)}><Receipt className="size-4" /> Receber cotas</Button>
+              : <Button size="sm" className="bg-emerald-700 text-white hover:bg-emerald-600" onClick={() => setPayOpen(true)}
+                  disabled={offline || pendingConfirmation || !!pending.length || !hasItems || pay.isPending}
+                  data-testid="close-table-button"><Receipt className="size-4" /> Pagamento</Button>)}
           </div>
         </footer>}
       </section>

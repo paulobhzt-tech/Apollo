@@ -31,6 +31,7 @@ class CreateDivision(BaseModel):
     mode: Literal["equal", "percentage", "amount"]
     participants: list[Participant] = Field(min_length=2, max_length=50)
     expected_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    expected_total_cents: Cents
 
 
 class SharePayment(BaseModel):
@@ -125,6 +126,8 @@ async def create_division(table_id: str, body: CreateDivision, request: Request,
             raise HTTPException(400, "Informe nomes distintos para os participantes.")
         items = [item for item in order["items"] if not item.get("cancelled")]
         total = money_cents(round(sum(item["qty"] * item["unit_price"] for item in items), 2))
+        if total != body.expected_total_cents:
+            raise HTTPException(409, "O total mudou. Confirme a prévia da comanda inteira.")
         try:
             amounts = allocate_cents(total, body.mode, [person.value for person in body.participants])
         except ValueError as error:
