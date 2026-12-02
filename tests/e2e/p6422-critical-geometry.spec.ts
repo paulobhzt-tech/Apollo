@@ -1,0 +1,61 @@
+import { expect, test } from "@playwright/test";
+import { signInFixture } from "./fictitious-mfa";
+
+const resolutions = [[800, 600], [1024, 768], [1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]];
+const zoomLevels = Array.from({ length: 26 }, (_, index) => 50 + 5 * index);
+
+test("mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom", async ({ page, baseURL }, info) => {
+  test.setTimeout(180_000);
+  await page.goto("/login");
+  await signInFixture(page);
+
+  const geometry = async (flow: string, controls: string[]) => {
+    const failures: string[] = [];
+    for (const [width, height] of resolutions) {
+      await page.setViewportSize({ width, height });
+      const issues = await page.evaluate(({ levels, testIds }) => {
+        const root = document.documentElement;
+        const original = root.style.getPropertyValue("--apollo-display-zoom");
+        try {
+          return levels.flatMap(level => {
+            root.style.setProperty("--apollo-display-zoom", `${level}%`);
+            const clipped = testIds.filter(id => {
+              const target = document.querySelector(`[data-testid="${id}"]`);
+              if (!target) return true;
+              const { left, top, right, bottom, width, height } = target.getBoundingClientRect();
+              return width === 0 || height === 0 || left < -1 || top < -1 || right > innerWidth + 1 || bottom > innerHeight + 1;
+            });
+            if (root.scrollWidth > innerWidth + 2) clipped.push("largura global");
+            return clipped.length ? [`${level}% ${clipped.join(", ")}`] : [];
+          });
+        } finally {
+          root.style.setProperty("--apollo-display-zoom", original);
+        }
+      }, { levels: zoomLevels, testIds: controls });
+      failures.push(...issues.map(issue => `${flow} ${width}×${height} ${issue}`));
+    }
+    return failures;
+  };
+
+  await page.goto("/mesas");
+  await page.getByTestId("table-card-401").click();
+  const open = page.getByTestId("open-table-button");
+  if (await open.isVisible()) await open.click();
+  await expect(page.getByTestId("table-order-total")).toBeVisible();
+  const tableFailures = await geometry("Mesas", ["table-order-total", "send-to-kitchen-button", "table-workspace-close"]);
+
+  const opening = await page.request.post("/api/cash/open", {
+    data: { opening_amount: 0 }, headers: { Origin: new URL(baseURL!).origin },
+  });
+  expect([200, 400, 409]).toContain(opening.status());
+  await page.goto("/pdv");
+  await page.getByTestId("product-card-p40product").click();
+  await page.getByTestId("pdv-checkout-button").click();
+  await expect(page.getByTestId("payment-confirm-button")).toBeVisible();
+  const paymentFailures = await geometry("Recebimento", ["payment-total", "payment-confirm-button"]);
+  await info.attach("matriz-critica", {
+    body: JSON.stringify({ combinationsPerFlow: resolutions.length * zoomLevels.length, tableFailures, paymentFailures }, null, 2),
+    contentType: "application/json",
+  });
+  expect([...tableFailures, ...paymentFailures]).toEqual([]);
+});

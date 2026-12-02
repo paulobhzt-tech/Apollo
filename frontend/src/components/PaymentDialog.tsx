@@ -38,7 +38,7 @@ interface Props {
 export default function PaymentDialog(props: Props) {
   return (
     <Dialog open={props.open} onOpenChange={(open) => { if (open || !props.pending) props.onOpenChange(open); }}>
-      <DialogContent className="@container flex max-h-[96dvh] max-w-[calc(100%-0.75rem)] flex-col gap-0 border-border bg-elevated p-0 sm:max-w-[min(95vw,78rem)]" data-testid="payment-dialog">
+      <DialogContent className="@container grid h-[min(45rem,96dvh)] max-h-[96dvh] max-w-[calc(100%-0.75rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden border-border bg-elevated p-0 sm:max-w-[min(95vw,78rem)]" data-testid="payment-dialog">
         {props.open && <PaymentBody {...props} />}
       </DialogContent>
     </Dialog>
