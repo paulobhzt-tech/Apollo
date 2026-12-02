@@ -290,7 +290,7 @@ export function OfflineBadge() {
   );
 }
 
-export default function AppShell({ children, roles }: { children: ReactNode; roles?: Role[] }) {
+export default function AppShell({ children, roles, workspaceOnly = false }: { children: ReactNode; roles?: Role[]; workspaceOnly?: boolean }) {
   const { data: me, isLoading, isError } = useMe();
   const [open, setOpen] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
@@ -392,8 +392,8 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
         </SheetContent>
       </Sheet>
 
-      <div className="apollo-shell-body apollo-navigation flex min-w-0 flex-1 flex-col" data-navigation={menu.navigation ?? "ribbon"}>
-        <header className="relative z-30 @container shrink-0 border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
+      <div className="apollo-shell-body apollo-navigation flex min-w-0 flex-1 flex-col" data-navigation={workspaceOnly ? undefined : menu.navigation ?? "ribbon"}>
+        <header hidden={workspaceOnly} className="relative z-30 @container shrink-0 border-b border-border bg-shell text-foreground" data-testid="apollo-ribbon" data-menu-accent={menu.accent}>
           <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-2 py-0.5 @min-[56rem]:gap-x-2">
             <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={() => setOpen(true)} aria-label="Abrir todas as funções (Ctrl+K)" title="Buscar funções (Ctrl+K)" data-testid="mobile-menu-button"><Menu className="size-5" /></Button>
             <Brand />
@@ -465,7 +465,7 @@ export default function AppShell({ children, roles }: { children: ReactNode; rol
           <NavList role={me.role} />
         </aside>
         <main tabIndex={0} aria-label="Área de trabalho" className="apollo-workspace min-w-0 flex-1 px-3 py-2">
-        {me.role === "admin" && backupChoice.data && !backupChoice.data.destination && loc.pathname !== "/config" && (
+        {!workspaceOnly && me.role === "admin" && backupChoice.data && !backupChoice.data.destination && loc.pathname !== "/config" && (
           <Link to="/config?tab=backup" className="border-b border-amber-600/40 bg-amber-500/15 px-3 py-1 text-center text-xs font-semibold text-foreground" data-testid="backup-setup-required">
             Configuração obrigatória: escolha backup no Google Drive ou no PC em Configurações → Backup.
           </Link>

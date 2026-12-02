@@ -2,7 +2,7 @@ import SaleQuantityInput from "@/components/SaleQuantityInput";
 import { getReceiptPref, printSimpleReceipt } from "@/lib/receipt";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Minus, Plus, ShoppingBag, Trash2, WifiOff, ReceiptText } from "lucide-react";
+import { Maximize, Minimize, Minus, Plus, ShoppingBag, Trash2, WifiOff, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import AppShell, { PageHeader } from "@/components/AppShell";
 import ProductGrid from "@/components/ProductGrid";
@@ -37,6 +37,7 @@ export default function Pdv() {
   const saleRef = useRef(clientRef);
   const [payOpen, setPayOpen] = useState(false);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [workspaceOnly, setWorkspaceOnly] = useState(false);
 
   useEffect(() => { if (products.data) cacheMenu(products.data); }, [products.data]);
   const prodList = (products.data ?? cachedMenu()).filter((product) => product.channels?.includes("caixa") ?? true);
@@ -137,11 +138,21 @@ export default function Pdv() {
   };
 
   return (
-    <AppShell roles={["caixa"]}>
-      <PageHeader title="Frente de Caixa" subtitle="F2 pagamento · F3 buscar · F4 limpar · Enter na busca adiciona o item" actions={
-        offline ? <span className="flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-200" data-testid="pdv-offline-banner"><WifiOff className="size-3.5" /> Contingência offline · {queue.length} na fila</span> : null
+    <AppShell roles={["caixa"]} workspaceOnly={workspaceOnly}>
+      <PageHeader title="Frente de Caixa" actions={
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {offline && <span className="flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-600 dark:text-amber-200" data-testid="pdv-offline-banner"><WifiOff className="size-3.5" /> Contingência offline · {queue.length} na fila</span>}
+          <Button variant="outline" className="min-h-11" aria-pressed={workspaceOnly} onClick={() => setWorkspaceOnly((current) => !current)}>
+            {workspaceOnly ? <Minimize /> : <Maximize />}
+            {workspaceOnly ? "Restaurar navegação" : "Maximizar atendimento"}
+          </Button>
+        </div>
       } />
       <div className="@container min-w-0 border border-border bg-panel" data-testid="pdv-workspace">
+        <details className="border-b border-border px-3 py-2 text-sm text-muted-foreground">
+          <summary className="w-fit cursor-pointer font-medium text-foreground">Atalhos do balcão</summary>
+          <p className="mt-2">F2 pagamento · F3 buscar · F4 limpar · Enter na busca adiciona o item</p>
+        </details>
         <div className="grid min-w-0 @min-[48rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <section className="min-w-0 p-3 @min-[48rem]:max-h-[max(18rem,62dvh)] @min-[48rem]:overflow-y-auto @min-[48rem]:overscroll-contain" aria-label="Catálogo de balcão">
             <h2 className="mb-2 text-base font-semibold text-foreground">Catálogo de balcão</h2>
