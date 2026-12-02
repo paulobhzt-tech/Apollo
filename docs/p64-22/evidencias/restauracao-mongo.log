@@ -1,0 +1,207 @@
+2026-12-02T14:25:32.820+0000	preparing collections to restore from
+2026-12-02T14:25:33.126+0000	reading metadata for `apollo_p40_browser_p6422_restore.login_attempts` from `archive on stdin`
+2026-12-02T14:25:33.128+0000	reading metadata for `apollo_p40_browser_p6422_restore.smart_sync_policy` from `archive on stdin`
+2026-12-02T14:25:33.128+0000	reading metadata for `apollo_p40_browser_p6422_restore.printers` from `archive on stdin`
+2026-12-02T14:25:33.128+0000	reading metadata for `apollo_p40_browser_p6422_restore.expenses` from `archive on stdin`
+2026-12-02T14:25:33.129+0000	reading metadata for `apollo_p40_browser_p6422_restore.operation_receipts` from `archive on stdin`
+2026-12-02T14:25:33.129+0000	reading metadata for `apollo_p40_browser_p6422_restore.operator_terminals` from `archive on stdin`
+2026-12-02T14:25:33.129+0000	reading metadata for `apollo_p40_browser_p6422_restore.sessions` from `archive on stdin`
+2026-12-02T14:25:33.130+0000	reading metadata for `apollo_p40_browser_p6422_restore.commercial_locations` from `archive on stdin`
+2026-12-02T14:25:33.130+0000	reading metadata for `apollo_p40_browser_p6422_restore.access_requests` from `archive on stdin`
+2026-12-02T14:25:33.130+0000	reading metadata for `apollo_p40_browser_p6422_restore.customer_moves` from `archive on stdin`
+2026-12-02T14:25:33.130+0000	reading metadata for `apollo_p40_browser_p6422_restore.cash_sessions` from `archive on stdin`
+2026-12-02T14:25:33.130+0000	reading metadata for `apollo_p40_browser_p6422_restore.fiado_customers` from `archive on stdin`
+2026-12-02T14:25:33.130+0000	reading metadata for `apollo_p40_browser_p6422_restore.tables` from `archive on stdin`
+2026-12-02T14:25:33.130+0000	reading metadata for `apollo_p40_browser_p6422_restore.orders` from `archive on stdin`
+2026-12-02T14:25:33.131+0000	reading metadata for `apollo_p40_browser_p6422_restore.suppliers` from `archive on stdin`
+2026-12-02T14:25:33.131+0000	reading metadata for `apollo_p40_browser_p6422_restore.cash_adjustments` from `archive on stdin`
+2026-12-02T14:25:33.131+0000	reading metadata for `apollo_p40_browser_p6422_restore.public_qr_limits` from `archive on stdin`
+2026-12-02T14:25:33.131+0000	reading metadata for `apollo_p40_browser_p6422_restore.smart_sync_reviews` from `archive on stdin`
+2026-12-02T14:25:33.131+0000	reading metadata for `apollo_p40_browser_p6422_restore.environments` from `archive on stdin`
+2026-12-02T14:25:33.131+0000	reading metadata for `apollo_p40_browser_p6422_restore.smart_sync_devices` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.status_checks` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.commercial_resellers` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.account_categories` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.ingredients` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.products` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.purchases` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.settings` from `archive on stdin`
+2026-12-02T14:25:33.132+0000	reading metadata for `apollo_p40_browser_p6422_restore.kitchen_tickets` from `archive on stdin`
+2026-12-02T14:25:33.133+0000	reading metadata for `apollo_p40_browser_p6422_restore.payment_methods` from `archive on stdin`
+2026-12-02T14:25:33.133+0000	reading metadata for `apollo_p40_browser_p6422_restore.stock_moves` from `archive on stdin`
+2026-12-02T14:25:33.134+0000	reading metadata for `apollo_p40_browser_p6422_restore.commercial_franchises` from `archive on stdin`
+2026-12-02T14:25:33.134+0000	reading metadata for `apollo_p40_browser_p6422_restore.counters` from `archive on stdin`
+2026-12-02T14:25:33.134+0000	reading metadata for `apollo_p40_browser_p6422_restore.invoices` from `archive on stdin`
+2026-12-02T14:25:33.134+0000	reading metadata for `apollo_p40_browser_p6422_restore.categories` from `archive on stdin`
+2026-12-02T14:25:33.135+0000	reading metadata for `apollo_p40_browser_p6422_restore.mfa_audit` from `archive on stdin`
+2026-12-02T14:25:33.135+0000	reading metadata for `apollo_p40_browser_p6422_restore.employees` from `archive on stdin`
+2026-12-02T14:25:33.135+0000	reading metadata for `apollo_p40_browser_p6422_restore.mfa_challenges` from `archive on stdin`
+2026-12-02T14:25:33.195+0000	restoring `apollo_p40_browser_p6422_restore.account_categories` from `archive on stdin`
+2026-12-02T14:25:33.207+0000	finished restoring `apollo_p40_browser_p6422_restore.account_categories` (8 documents, 0 failures)
+2026-12-02T14:25:33.236+0000	restoring `apollo_p40_browser_p6422_restore.employees` from `archive on stdin`
+2026-12-02T14:25:33.300+0000	finished restoring `apollo_p40_browser_p6422_restore.employees` (4 documents, 0 failures)
+2026-12-02T14:25:33.320+0000	restoring `apollo_p40_browser_p6422_restore.payment_methods` from `archive on stdin`
+2026-12-02T14:25:33.331+0000	finished restoring `apollo_p40_browser_p6422_restore.payment_methods` (5 documents, 0 failures)
+2026-12-02T14:25:33.381+0000	restoring `apollo_p40_browser_p6422_restore.ingredients` from `archive on stdin`
+2026-12-02T14:25:33.393+0000	finished restoring `apollo_p40_browser_p6422_restore.ingredients` (3 documents, 0 failures)
+2026-12-02T14:25:33.413+0000	restoring `apollo_p40_browser_p6422_restore.environments` from `archive on stdin`
+2026-12-02T14:25:33.423+0000	finished restoring `apollo_p40_browser_p6422_restore.environments` (4 documents, 0 failures)
+2026-12-02T14:25:33.440+0000	restoring `apollo_p40_browser_p6422_restore.products` from `archive on stdin`
+2026-12-02T14:25:33.451+0000	finished restoring `apollo_p40_browser_p6422_restore.products` (3 documents, 0 failures)
+2026-12-02T14:25:33.482+0000	restoring `apollo_p40_browser_p6422_restore.purchases` from `archive on stdin`
+2026-12-02T14:25:33.500+0000	finished restoring `apollo_p40_browser_p6422_restore.purchases` (3 documents, 0 failures)
+2026-12-02T14:25:33.520+0000	restoring `apollo_p40_browser_p6422_restore.categories` from `archive on stdin`
+2026-12-02T14:25:33.686+0000	finished restoring `apollo_p40_browser_p6422_restore.categories` (3 documents, 0 failures)
+2026-12-02T14:25:33.718+0000	restoring `apollo_p40_browser_p6422_restore.operation_receipts` from `archive on stdin`
+2026-12-02T14:25:33.825+0000	finished restoring `apollo_p40_browser_p6422_restore.operation_receipts` (1 document, 0 failures)
+2026-12-02T14:25:33.837+0000	restoring `apollo_p40_browser_p6422_restore.tables` from `archive on stdin`
+2026-12-02T14:25:33.938+0000	finished restoring `apollo_p40_browser_p6422_restore.tables` (2 documents, 0 failures)
+2026-12-02T14:25:33.986+0000	restoring `apollo_p40_browser_p6422_restore.suppliers` from `archive on stdin`
+2026-12-02T14:25:34.081+0000	finished restoring `apollo_p40_browser_p6422_restore.suppliers` (1 document, 0 failures)
+2026-12-02T14:25:34.100+0000	restoring `apollo_p40_browser_p6422_restore.mfa_audit` from `archive on stdin`
+2026-12-02T14:25:34.112+0000	finished restoring `apollo_p40_browser_p6422_restore.mfa_audit` (2 documents, 0 failures)
+2026-12-02T14:25:34.124+0000	restoring `apollo_p40_browser_p6422_restore.settings` from `archive on stdin`
+2026-12-02T14:25:34.135+0000	finished restoring `apollo_p40_browser_p6422_restore.settings` (1 document, 0 failures)
+2026-12-02T14:25:34.148+0000	restoring `apollo_p40_browser_p6422_restore.login_attempts` from `archive on stdin`
+2026-12-02T14:25:34.162+0000	finished restoring `apollo_p40_browser_p6422_restore.login_attempts` (1 document, 0 failures)
+2026-12-02T14:25:34.193+0000	restoring `apollo_p40_browser_p6422_restore.expenses` from `archive on stdin`
+2026-12-02T14:25:34.206+0000	finished restoring `apollo_p40_browser_p6422_restore.expenses` (0 documents, 0 failures)
+2026-12-02T14:25:34.221+0000	restoring `apollo_p40_browser_p6422_restore.orders` from `archive on stdin`
+2026-12-02T14:25:34.233+0000	finished restoring `apollo_p40_browser_p6422_restore.orders` (1 document, 0 failures)
+2026-12-02T14:25:34.246+0000	restoring `apollo_p40_browser_p6422_restore.counters` from `archive on stdin`
+2026-12-02T14:25:34.277+0000	finished restoring `apollo_p40_browser_p6422_restore.counters` (1 document, 0 failures)
+2026-12-02T14:25:34.292+0000	restoring `apollo_p40_browser_p6422_restore.commercial_resellers` from `archive on stdin`
+2026-12-02T14:25:34.418+0000	finished restoring `apollo_p40_browser_p6422_restore.commercial_resellers` (0 documents, 0 failures)
+2026-12-02T14:25:34.440+0000	restoring `apollo_p40_browser_p6422_restore.invoices` from `archive on stdin`
+2026-12-02T14:25:34.634+0000	finished restoring `apollo_p40_browser_p6422_restore.invoices` (0 documents, 0 failures)
+2026-12-02T14:25:34.698+0000	restoring `apollo_p40_browser_p6422_restore.stock_moves` from `archive on stdin`
+2026-12-02T14:25:34.712+0000	finished restoring `apollo_p40_browser_p6422_restore.stock_moves` (0 documents, 0 failures)
+2026-12-02T14:25:34.781+0000	restoring `apollo_p40_browser_p6422_restore.sessions` from `archive on stdin`
+2026-12-02T14:25:34.794+0000	finished restoring `apollo_p40_browser_p6422_restore.sessions` (1 document, 0 failures)
+2026-12-02T14:25:34.824+0000	restoring `apollo_p40_browser_p6422_restore.customer_moves` from `archive on stdin`
+2026-12-02T14:25:34.838+0000	finished restoring `apollo_p40_browser_p6422_restore.customer_moves` (0 documents, 0 failures)
+2026-12-02T14:25:34.915+0000	restoring `apollo_p40_browser_p6422_restore.status_checks` from `archive on stdin`
+2026-12-02T14:25:34.930+0000	finished restoring `apollo_p40_browser_p6422_restore.status_checks` (0 documents, 0 failures)
+2026-12-02T14:25:34.950+0000	restoring `apollo_p40_browser_p6422_restore.kitchen_tickets` from `archive on stdin`
+2026-12-02T14:25:34.977+0000	finished restoring `apollo_p40_browser_p6422_restore.kitchen_tickets` (0 documents, 0 failures)
+2026-12-02T14:25:34.991+0000	restoring `apollo_p40_browser_p6422_restore.cash_sessions` from `archive on stdin`
+2026-12-02T14:25:35.130+0000	finished restoring `apollo_p40_browser_p6422_restore.cash_sessions` (0 documents, 0 failures)
+2026-12-02T14:25:35.190+0000	restoring `apollo_p40_browser_p6422_restore.commercial_locations` from `archive on stdin`
+2026-12-02T14:25:35.209+0000	finished restoring `apollo_p40_browser_p6422_restore.commercial_locations` (0 documents, 0 failures)
+2026-12-02T14:25:35.233+0000	restoring `apollo_p40_browser_p6422_restore.fiado_customers` from `archive on stdin`
+2026-12-02T14:25:35.246+0000	finished restoring `apollo_p40_browser_p6422_restore.fiado_customers` (0 documents, 0 failures)
+2026-12-02T14:25:35.289+0000	restoring `apollo_p40_browser_p6422_restore.operator_terminals` from `archive on stdin`
+2026-12-02T14:25:35.302+0000	finished restoring `apollo_p40_browser_p6422_restore.operator_terminals` (0 documents, 0 failures)
+2026-12-02T14:25:35.313+0000	restoring `apollo_p40_browser_p6422_restore.mfa_challenges` from `archive on stdin`
+2026-12-02T14:25:35.325+0000	finished restoring `apollo_p40_browser_p6422_restore.mfa_challenges` (0 documents, 0 failures)
+2026-12-02T14:25:35.335+0000	restoring `apollo_p40_browser_p6422_restore.public_qr_limits` from `archive on stdin`
+2026-12-02T14:25:35.348+0000	finished restoring `apollo_p40_browser_p6422_restore.public_qr_limits` (0 documents, 0 failures)
+2026-12-02T14:25:35.380+0000	restoring `apollo_p40_browser_p6422_restore.smart_sync_reviews` from `archive on stdin`
+2026-12-02T14:25:35.399+0000	finished restoring `apollo_p40_browser_p6422_restore.smart_sync_reviews` (0 documents, 0 failures)
+2026-12-02T14:25:35.408+0000	restoring `apollo_p40_browser_p6422_restore.cash_adjustments` from `archive on stdin`
+2026-12-02T14:25:35.421+0000	finished restoring `apollo_p40_browser_p6422_restore.cash_adjustments` (0 documents, 0 failures)
+2026-12-02T14:25:35.435+0000	restoring `apollo_p40_browser_p6422_restore.smart_sync_devices` from `archive on stdin`
+2026-12-02T14:25:35.448+0000	finished restoring `apollo_p40_browser_p6422_restore.smart_sync_devices` (0 documents, 0 failures)
+2026-12-02T14:25:35.479+0000	restoring `apollo_p40_browser_p6422_restore.commercial_franchises` from `archive on stdin`
+2026-12-02T14:25:35.492+0000	finished restoring `apollo_p40_browser_p6422_restore.commercial_franchises` (0 documents, 0 failures)
+2026-12-02T14:25:35.502+0000	restoring `apollo_p40_browser_p6422_restore.smart_sync_policy` from `archive on stdin`
+2026-12-02T14:25:35.514+0000	finished restoring `apollo_p40_browser_p6422_restore.smart_sync_policy` (0 documents, 0 failures)
+2026-12-02T14:25:35.523+0000	restoring `apollo_p40_browser_p6422_restore.access_requests` from `archive on stdin`
+2026-12-02T14:25:35.536+0000	finished restoring `apollo_p40_browser_p6422_restore.access_requests` (0 documents, 0 failures)
+2026-12-02T14:25:35.545+0000	restoring `apollo_p40_browser_p6422_restore.printers` from `archive on stdin`
+2026-12-02T14:25:35.559+0000	finished restoring `apollo_p40_browser_p6422_restore.printers` (0 documents, 0 failures)
+2026-12-02T14:25:35.559+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.operator_terminals` from metadata
+2026-12-02T14:25:35.560+0000	index: &idx.IndexDocument{Options:bson.M{"expireAfterSeconds":0, "name":"expires_ttl", "v":2}, Key:bson.D{bson.E{Key:"expires_at", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.560+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.tables` from metadata
+2026-12-02T14:25:35.560+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.560+0000	index: &idx.IndexDocument{Options:bson.M{"name":"kind_number", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"kind", Value:1}, bson.E{Key:"number", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.560+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.ingredients` from metadata
+2026-12-02T14:25:35.560+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.561+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.invoices` from metadata
+2026-12-02T14:25:35.561+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.561+0000	index: &idx.IndexDocument{Options:bson.M{"name":"emitted_desc", "v":2}, Key:bson.D{bson.E{Key:"emitted_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.580+0000	no indexes to restore for collection `apollo_p40_browser_p6422_restore.settings`
+2026-12-02T14:25:35.580+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.kitchen_tickets` from metadata
+2026-12-02T14:25:35.580+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.580+0000	index: &idx.IndexDocument{Options:bson.M{"name":"order_created", "v":2}, Key:bson.D{bson.E{Key:"order_id", Value:1}, bson.E{Key:"created_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.580+0000	index: &idx.IndexDocument{Options:bson.M{"name":"status_created", "v":2}, Key:bson.D{bson.E{Key:"status", Value:1}, bson.E{Key:"created_at", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.629+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.orders` from metadata
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"status_created", "v":2}, Key:bson.D{bson.E{Key:"status", Value:1}, bson.E{Key:"created_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"paid_at", "v":2}, Key:bson.D{bson.E{Key:"paid_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"channel_created", "v":2}, Key:bson.D{bson.E{Key:"channel", Value:1}, bson.E{Key:"created_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"cash_session", "v":2}, Key:bson.D{bson.E{Key:"cash_session_id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"client_ref", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"client_ref", Value:1}}, PartialFilterExpression:(*bson.D)(0x1b89c9d95de8)}
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.629+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.cash_adjustments` from metadata
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"order", "v":2}, Key:bson.D{bson.E{Key:"order_id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.629+0000	index: &idx.IndexDocument{Options:bson.M{"name":"cash_session", "v":2}, Key:bson.D{bson.E{Key:"cash_session_id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.651+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.public_qr_limits` from metadata
+2026-12-02T14:25:35.651+0000	index: &idx.IndexDocument{Options:bson.M{"expireAfterSeconds":0, "name":"public_qr_limits_ttl", "v":2}, Key:bson.D{bson.E{Key:"expires_at", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.722+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.access_requests` from metadata
+2026-12-02T14:25:35.722+0000	index: &idx.IndexDocument{Options:bson.M{"name":"submitted_at", "v":2}, Key:bson.D{bson.E{Key:"at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.722+0000	no indexes to restore for collection `apollo_p40_browser_p6422_restore.mfa_audit`
+2026-12-02T14:25:35.722+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.employees` from metadata
+2026-12-02T14:25:35.722+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.722+0000	index: &idx.IndexDocument{Options:bson.M{"name":"pin_hash", "v":2}, Key:bson.D{bson.E{Key:"pin_hash", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.722+0000	index: &idx.IndexDocument{Options:bson.M{"name":"access_recovery_protocol", "sparse":true, "unique":true, "v":2}, Key:bson.D{bson.E{Key:"access_recovery.protocol", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.722+0000	index: &idx.IndexDocument{Options:bson.M{"name":"access_recovery_proof", "sparse":true, "v":2}, Key:bson.D{bson.E{Key:"access_recovery.hash", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.722+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.smart_sync_reviews` from metadata
+2026-12-02T14:25:35.722+0000	index: &idx.IndexDocument{Options:bson.M{"name":"review_scope", "v":2}, Key:bson.D{bson.E{Key:"server_id", Value:1}, bson.E{Key:"establishment_id", Value:1}, bson.E{Key:"at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.737+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.status_checks` from metadata
+2026-12-02T14:25:35.737+0000	index: &idx.IndexDocument{Options:bson.M{"name":"timestamp_desc", "v":2}, Key:bson.D{bson.E{Key:"timestamp", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.796+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.commercial_resellers` from metadata
+2026-12-02T14:25:35.796+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.796+0000	index: &idx.IndexDocument{Options:bson.M{"name":"reseller_email", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"email", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.796+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.stock_moves` from metadata
+2026-12-02T14:25:35.796+0000	index: &idx.IndexDocument{Options:bson.M{"name":"created_desc", "v":2}, Key:bson.D{bson.E{Key:"created_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.796+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.login_attempts` from metadata
+2026-12-02T14:25:35.797+0000	index: &idx.IndexDocument{Options:bson.M{"expireAfterSeconds":0, "name":"login_attempts_ttl", "v":2}, Key:bson.D{bson.E{Key:"expires_at", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.817+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.expenses` from metadata
+2026-12-02T14:25:35.817+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.817+0000	index: &idx.IndexDocument{Options:bson.M{"name":"date_desc", "v":2}, Key:bson.D{bson.E{Key:"date", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.856+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.operation_receipts` from metadata
+2026-12-02T14:25:35.856+0000	index: &idx.IndexDocument{Options:bson.M{"name":"receipt_history", "v":2}, Key:bson.D{bson.E{Key:"server_id", Value:1}, bson.E{Key:"establishment_id", Value:1}, bson.E{Key:"epoch", Value:1}, bson.E{Key:"confirmed_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.863+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.cash_sessions` from metadata
+2026-12-02T14:25:35.863+0000	index: &idx.IndexDocument{Options:bson.M{"name":"status", "v":2}, Key:bson.D{bson.E{Key:"status", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.863+0000	index: &idx.IndexDocument{Options:bson.M{"name":"open_cash_per_operator", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"status", Value:1}, bson.E{Key:"opened_by_id", Value:1}}, PartialFilterExpression:(*bson.D)(0x1b89c9d95650)}
+2026-12-02T14:25:35.863+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.863+0000	no indexes to restore for collection `apollo_p40_browser_p6422_restore.account_categories`
+2026-12-02T14:25:35.863+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.categories` from metadata
+2026-12-02T14:25:35.863+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.933+0000	no indexes to restore for collection `apollo_p40_browser_p6422_restore.environments`
+2026-12-02T14:25:35.933+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.products` from metadata
+2026-12-02T14:25:35.933+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.933+0000	index: &idx.IndexDocument{Options:bson.M{"name":"category", "v":2}, Key:bson.D{bson.E{Key:"category_id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:35.953+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.smart_sync_policy` from metadata
+2026-12-02T14:25:35.953+0000	index: &idx.IndexDocument{Options:bson.M{"name":"policy_scope", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"server_id", Value:1}, bson.E{Key:"establishment_id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.017+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.sessions` from metadata
+2026-12-02T14:25:36.017+0000	index: &idx.IndexDocument{Options:bson.M{"name":"token_hash", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"token_hash", Value:1}}, PartialFilterExpression:(*bson.D)(0x1b89c9d94c48)}
+2026-12-02T14:25:36.017+0000	index: &idx.IndexDocument{Options:bson.M{"name":"token", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"token", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.017+0000	index: &idx.IndexDocument{Options:bson.M{"expireAfterSeconds":0, "name":"expires_ttl", "v":2}, Key:bson.D{bson.E{Key:"expires_at", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.018+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.commercial_locations` from metadata
+2026-12-02T14:25:36.018+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.018+0000	index: &idx.IndexDocument{Options:bson.M{"name":"franchise_external_code", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"franchise_id", Value:1}, bson.E{Key:"external_code", Value:1}}, PartialFilterExpression:(*bson.D)(0x1b89c9d94fd8)}
+2026-12-02T14:25:36.018+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.customer_moves` from metadata
+2026-12-02T14:25:36.018+0000	index: &idx.IndexDocument{Options:bson.M{"name":"customer_at", "v":2}, Key:bson.D{bson.E{Key:"customer_id", Value:1}, bson.E{Key:"at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.018+0000	index: &idx.IndexDocument{Options:bson.M{"name":"cash_session", "v":2}, Key:bson.D{bson.E{Key:"cash_session_id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.112+0000	no indexes to restore for collection `apollo_p40_browser_p6422_restore.payment_methods`
+2026-12-02T14:25:36.112+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.commercial_franchises` from metadata
+2026-12-02T14:25:36.112+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.112+0000	index: &idx.IndexDocument{Options:bson.M{"name":"reseller_id", "v":2}, Key:bson.D{bson.E{Key:"reseller_id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.112+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.printers` from metadata
+2026-12-02T14:25:36.112+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.112+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.fiado_customers` from metadata
+2026-12-02T14:25:36.112+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.135+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.smart_sync_devices` from metadata
+2026-12-02T14:25:36.135+0000	index: &idx.IndexDocument{Options:bson.M{"name":"device_proof", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"proof_hash", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.135+0000	index: &idx.IndexDocument{Options:bson.M{"name":"device_scope", "v":2}, Key:bson.D{bson.E{Key:"server_id", Value:1}, bson.E{Key:"establishment_id", Value:1}, bson.E{Key:"created_at", Value:-1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.135+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.135+0000	no indexes to restore for collection `apollo_p40_browser_p6422_restore.counters`
+2026-12-02T14:25:36.135+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.mfa_challenges` from metadata
+2026-12-02T14:25:36.135+0000	index: &idx.IndexDocument{Options:bson.M{"expireAfterSeconds":0, "name":"expires_ttl", "v":2}, Key:bson.D{bson.E{Key:"expires_at", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.141+0000	no indexes to restore for collection `apollo_p40_browser_p6422_restore.suppliers`
+2026-12-02T14:25:36.141+0000	restoring indexes for collection `apollo_p40_browser_p6422_restore.purchases` from metadata
+2026-12-02T14:25:36.141+0000	index: &idx.IndexDocument{Options:bson.M{"name":"ingredient_expiry", "v":2}, Key:bson.D{bson.E{Key:"ingredient_id", Value:1}, bson.E{Key:"expiry_date", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.141+0000	index: &idx.IndexDocument{Options:bson.M{"name":"id", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"id", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-02T14:25:36.212+0000	44 document(s) restored successfully. 0 document(s) failed to restore.
+Coleções restauradas: 37
