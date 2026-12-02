@@ -17,6 +17,7 @@ const COLS: { key: KitchenTicket["status"]; label: string; next?: KitchenTicket[
   { key: "novo", label: "Novos pedidos", next: "preparo", action: "Iniciar preparo" },
   { key: "preparo", label: "Em preparo", next: "pronto", action: "Marcar pronto" },
   { key: "pronto", label: "Pronto / Despachar", next: "entregue", action: "Entregue" },
+  { key: "entregue", label: "Entregues" },
 ];
 
 function beep() {
@@ -41,7 +42,7 @@ export default function Kds() {
   const tickets = useQuery({ queryKey: ["kds"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 5000 });
   const delivered = useQuery({
     queryKey: ["kds", "delivered"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets?delivered=true"),
-    enabled: history, refetchInterval: history ? 8000 : false,
+    enabled: history || (!onlyLate && (phase === "all" || phase === "entregue")), refetchInterval: 8000,
   });
   const seen = useRef<Set<string> | null>(null);
   const envs = useEnvironments();
@@ -71,7 +72,7 @@ export default function Kds() {
   const historyTickets = delivered.data?.map((ticket) => ({
     ...ticket, items: ticket.items.filter((item) => station === "all" || item.station === station),
   })).filter((ticket) => ticket.items.length) ?? [];
-  const columns: typeof COLS = history ? [{ key: "entregue", label: "Entregues recentemente" }] : COLS.filter((column) => phase === "all" || column.key === phase);
+  const columns: typeof COLS = history ? [{ key: "entregue", label: "Entregues recentemente" }] : COLS.filter(column => (!onlyLate || column.key !== "entregue") && (phase === "all" || column.key === phase));
 
   return (
     <AppShell roles={["cozinha", "garcom", "caixa"]}>
@@ -94,23 +95,26 @@ export default function Kds() {
         {!history && <label className="flex flex-wrap items-center gap-2 text-sm">Etapa
           <select aria-label="Etapa" className="max-w-full rounded border border-border bg-elevated px-2 py-1" value={phase} onChange={(event) => setPhase(event.target.value)}>
             <option value="all">Todas</option>
-            {COLS.map((column) => <option key={column.key} value={column.key}>{column.label}</option>)}
+            {COLS.filter(column => !onlyLate || column.key !== "entregue").map((column) => <option key={column.key} value={column.key}>{column.label}</option>)}
           </select>
         </label>}
       </div>
       {!history && tickets.isError && <p role="alert" className="py-4 text-sm text-destructive">Não foi possível atualizar os pedidos da produção.</p>}
       {history && delivered.isPending && <p role="status" className="py-4 text-sm text-muted-foreground">Carregando entregas…</p>}
       {history && delivered.isError && <p role="alert" className="py-4 text-sm text-destructive">Não foi possível carregar o histórico de entregas.</p>}
-      {!history && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm" data-testid="kds-summary"><span>Novos: <strong>{waiting}</strong></span><span>Em preparo: <strong>{preparing}</strong></span><span>Prontos: <strong>{ready}</strong></span><span>Maior espera: <strong>{oldestWaiting} min</strong></span><span className={delayed ? "font-semibold text-amber-300" : ""}>Atrasados (15min+): <strong>{delayed}</strong></span><span className={critical ? "font-semibold text-red-300" : ""}>Críticos (25min+): <strong>{critical}</strong></span><Button size="sm" variant={onlyLate ? "default" : "outline"} onClick={() => setOnlyLate((v) => !v)} data-testid="kds-late-filter" aria-pressed={onlyLate}>{onlyLate ? "Mostrar todos" : "Ver atrasados"}</Button><Button size="sm" variant="outline" onClick={() => setOldestFirst((v) => !v)} data-testid="kds-sort-toggle">{oldestFirst ? "Mais antigos primeiro" : "Mais recentes primeiro"}</Button><Button size="sm" variant="outline" onClick={() => void tickets.refetch()}>Atualizar</Button></div>}
-      <div className={cn("grid min-w-0 items-start gap-4", !history && "grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]")}>
+      {!history && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm" data-testid="kds-summary"><span>Novos: <strong>{waiting}</strong></span><span>Em preparo: <strong>{preparing}</strong></span><span>Prontos: <strong>{ready}</strong></span><span>Maior espera: <strong>{oldestWaiting} min</strong></span><span className={delayed ? "font-semibold text-amber-300" : ""}>Atrasados (15min+): <strong>{delayed}</strong></span><span className={critical ? "font-semibold text-red-300" : ""}>Críticos (25min+): <strong>{critical}</strong></span><Button size="sm" variant={onlyLate ? "default" : "outline"} onClick={() => { if (!onlyLate && phase === "entregue") setPhase("all"); setOnlyLate(!onlyLate); }} data-testid="kds-late-filter" aria-pressed={onlyLate}>{onlyLate ? "Mostrar todos" : "Ver atrasados"}</Button><Button size="sm" variant="outline" onClick={() => setOldestFirst((v) => !v)} data-testid="kds-sort-toggle">{oldestFirst ? "Mais antigos primeiro" : "Mais recentes primeiro"}</Button><Button size="sm" variant="outline" onClick={() => void tickets.refetch()}>Atualizar</Button></div>}
+      <div className={cn("grid min-w-0 items-start gap-4", !history && "grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]")}>
         {columns.map((c) => {
-          const col = history ? historyTickets : list.filter((t) => t.status === c.key);
+          const deliveredColumn = c.key === "entregue";
+          const col = deliveredColumn ? (history || phase === "entregue" ? historyTickets : historyTickets.slice(0, 6)) :
+            list.filter(ticket => ticket.status === c.key);
           return (
             <section key={c.key} className="min-w-0 overflow-hidden rounded-xl border border-border bg-shell" data-testid={`kds-column-${c.key}`}>
               <h3 className="flex items-center justify-between gap-2 border-b border-border bg-panel px-3 py-3 text-sm font-semibold text-foreground">
                 {c.label} <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-white">{col.length}</span>
               </h3>
               <div className="space-y-3 p-3">
+                {deliveredColumn && !history && delivered.isError && <p role="alert" className="text-xs text-destructive">Histórico indisponível.</p>}
                 {col.map((t) => {
                   const m = minutesSince(t.created_at);
                   const urgent = m > 25 && c.key !== "pronto" && c.key !== "entregue";
@@ -121,7 +125,7 @@ export default function Kds() {
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <p className="min-w-0 wrap-anywhere font-heading text-lg font-semibold text-foreground">{t.label}</p>
                         <span className={cn("rounded-md px-2 py-0.5 font-mono text-xs", m < 15 ? "bg-emerald-400/15 text-emerald-300" : m <= 25 ? "bg-amber-400/15 text-amber-300" : "bg-red-400/20 text-red-300")}>
-                          {history ? `Entregue às ${fmtTime(t.updated_at)}` : `${m}min`}
+                          {deliveredColumn ? `Entregue às ${fmtTime(t.updated_at)}` : `${m}min`}
                         </span>
                       </div>
                       <p className="text-[11px] text-zinc-500">
