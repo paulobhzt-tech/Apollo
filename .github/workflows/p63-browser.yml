@@ -1,7 +1,7 @@
 name: P63 - Auditoria visual
 on:
   push:
-    branches: [feat/p63-interface-completa-consumer, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-9-reconstrucao-integral-interface-consumer, feat/p64-10-finalizacao-visual-operacional, feat/p64-11-finalizacao-homologacao-operacional, feat/p64-12-interface-interativa-mesas-cardapio, feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-17-consolidacao-operacional-definitiva, feat/p64-19-homologacao-operacional-definitiva, feat/p64-20-interface-consumer-finalizacao-operacional, feat/p64-21-consolidacao-definitiva-operacional, feat/p64-22-desbloqueio-operacional-definitivo, feat/p64-23-correcao-visual-finalizacao-operacional, feat/p64-24-apollo-auto-fit, feat/p64-24-interfaces-referencias-validadas, feat/p64-25-finalizacao-visual-operacional-definitiva, feat/p64-26-quitacao-autonoma-finalizacao-definitiva, feat/p64-27-consolidacao-homologacao-operacional-final]
+    branches: [feat/p63-interface-completa-consumer, feat/p64-4-finalizacao-liberacao-operacional, feat/p64-5-interface-consumer-operacional, feat/p64-6-finalizacao-interface-homologacao-operacional, feat/p64-7-reconstrucao-completa-interface-consumer, feat/p64-8-correcao-final-homologacao, feat/p64-9-reconstrucao-integral-interface-consumer, feat/p64-10-finalizacao-visual-operacional, feat/p64-11-finalizacao-homologacao-operacional, feat/p64-12-interface-interativa-mesas-cardapio, feat/p64-13-smart-sync-homologacao-integral, feat/p64-12-smart-sync-consolidacao, feat/p64-14-consolidacao-operacional-definitiva, feat/p64-15-finalizacao-homologacao-operacional, feat/p64-16-consolidacao-homologacao-definitiva, feat/p64-17-consolidacao-operacional-definitiva, feat/p64-19-homologacao-operacional-definitiva, feat/p64-20-interface-consumer-finalizacao-operacional, feat/p64-21-consolidacao-definitiva-operacional, feat/p64-22-desbloqueio-operacional-definitivo, feat/p64-23-correcao-visual-finalizacao-operacional, feat/p64-24-apollo-auto-fit, feat/p64-24-interfaces-referencias-validadas, feat/p64-25-finalizacao-visual-operacional-definitiva, feat/p64-26-quitacao-autonoma-finalizacao-definitiva, feat/p64-27-consolidacao-homologacao-operacional-final, feat/p64-28-consolidacao-funcional]
   workflow_dispatch:
 
 permissions:
@@ -64,7 +64,7 @@ jobs:
           done
           exit 1
       - name: Executar bateria completa do backend em bancos descartáveis
-        if: (github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || (github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva' || github.ref_name == 'feat/p64-27-consolidacao-homologacao-operacional-final') || github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-19-homologacao-operacional-definitiva"]'), github.ref_name))))) && matrix.browser == 'chromium'
+        if: (github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || (github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva' || (github.ref_name == 'feat/p64-27-consolidacao-homologacao-operacional-final' || github.ref_name == 'feat/p64-28-consolidacao-funcional')) || github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-19-homologacao-operacional-definitiva"]'), github.ref_name))))) && matrix.browser == 'chromium'
         env:
           APOLLO_DISPOSABLE_TESTS: '1'
         run: |
@@ -119,7 +119,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == feat/p64-24-apollo-auto-fit && "$P47_BROWSER" == chromium ]]; then
             specs+=(p6424-auto-fit.spec.ts)
           fi
-          if [[ "$GITHUB_REF_NAME" == feat/p64-22-reconstrucao-visual-definitiva || "$GITHUB_REF_NAME" == feat/p64-23-interface-aprovada-implementacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-24-interfaces-referencias-validadas || "$GITHUB_REF_NAME" == feat/p64-25-finalizacao-visual-operacional-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final ) ]]; then
+          if [[ "$GITHUB_REF_NAME" == feat/p64-22-reconstrucao-visual-definitiva || "$GITHUB_REF_NAME" == feat/p64-23-interface-aprovada-implementacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-24-interfaces-referencias-validadas || "$GITHUB_REF_NAME" == feat/p64-25-finalizacao-visual-operacional-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final || "$GITHUB_REF_NAME" == feat/p64-28-consolidacao-funcional ) ) ]]; then
             specs=(p6421-payment-precision.spec.ts "${specs[@]}" p6422-purchase-conversion.spec.ts p6422-desktop-mobile.spec.ts)
             if [[ "$P47_BROWSER" == chromium ]]; then
               specs+=(p6422-critical-geometry.spec.ts p6423-ribbon.spec.ts p6424-auto-fit.spec.ts)
@@ -128,14 +128,14 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == feat/p64-23-interface-aprovada-implementacao-definitiva && "$P47_BROWSER" == chromium ]]; then
             specs+=(p6423-approved-interface.spec.ts)
           fi
-          if [[ ( "$GITHUB_REF_NAME" == feat/p64-24-interfaces-referencias-validadas || "$GITHUB_REF_NAME" == feat/p64-25-finalizacao-visual-operacional-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final ) ) && "$P47_BROWSER" == chromium ]]; then
+          if [[ ( "$GITHUB_REF_NAME" == feat/p64-24-interfaces-referencias-validadas || "$GITHUB_REF_NAME" == feat/p64-25-finalizacao-visual-operacional-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final || "$GITHUB_REF_NAME" == feat/p64-28-consolidacao-funcional ) ) ) && "$P47_BROWSER" == chromium ]]; then
             specs+=(p6424-reference-workflows.spec.ts)
-            if [[ "$GITHUB_REF_NAME" == feat/p64-25-finalizacao-visual-operacional-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final ) ]]; then specs+=(p6424-module-captures.spec.ts); fi
-            if [[ ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final ) ]]; then specs+=(p6426-bill-settlement.spec.ts); fi
+            if [[ "$GITHUB_REF_NAME" == feat/p64-25-finalizacao-visual-operacional-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final || "$GITHUB_REF_NAME" == feat/p64-28-consolidacao-funcional ) ) ]]; then specs+=(p6424-module-captures.spec.ts); fi
+            if [[ ( "$GITHUB_REF_NAME" == feat/p64-26-quitacao-autonoma-finalizacao-definitiva || ( "$GITHUB_REF_NAME" == feat/p64-27-consolidacao-homologacao-operacional-final || "$GITHUB_REF_NAME" == feat/p64-28-consolidacao-funcional ) ) ]]; then specs+=(p6426-bill-settlement.spec.ts); fi
           fi
           npx playwright test --config=p47.config.ts "${specs[@]}" --trace retain-on-failure
       - name: Testar interrupção HTTPS com banco próprio
-        if: ((github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || (github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva' || github.ref_name == 'feat/p64-27-consolidacao-homologacao-operacional-final')) && matrix.browser == 'chromium') || (github.ref_name == 'feat/p64-6-finalizacao-interface-homologacao-operacional' || ((github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-19-homologacao-operacional-definitiva"]'), github.ref_name))))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao'))
+        if: ((github.ref_name == 'feat/p64-25-finalizacao-visual-operacional-definitiva' || (github.ref_name == 'feat/p64-26-quitacao-autonoma-finalizacao-definitiva' || (github.ref_name == 'feat/p64-27-consolidacao-homologacao-operacional-final' || github.ref_name == 'feat/p64-28-consolidacao-funcional'))) && matrix.browser == 'chromium') || (github.ref_name == 'feat/p64-6-finalizacao-interface-homologacao-operacional' || ((github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva", "feat/p64-19-homologacao-operacional-definitiva"]'), github.ref_name))))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao'))
         run: |
           set -o pipefail
           export DB_NAME=apollo_p40_browser_p646_offline
@@ -225,7 +225,7 @@ jobs:
           cat evidence/p6413-restaurant.json
           python tools/p6413-cash-pairs.py | tee evidence/p6413-cash-pairs.json
       - name: Compare with the previous interface
-        if: ((github.ref_name == 'feat/p64-20-interface-consumer-finalizacao-operacional' || github.ref_name == 'feat/p64-19-homologacao-operacional-definitiva' || github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva"]'), github.ref_name))))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao') && matrix.browser == 'chromium'
+        if: (github.ref_name == 'feat/p64-28-consolidacao-funcional' || (github.ref_name == 'feat/p64-20-interface-consumer-finalizacao-operacional' || github.ref_name == 'feat/p64-19-homologacao-operacional-definitiva' || github.ref_name == 'feat/p64-9-reconstrucao-integral-interface-consumer' || (github.ref_name == 'feat/p64-10-finalizacao-visual-operacional' || (github.ref_name == 'feat/p64-11-finalizacao-homologacao-operacional' || (github.ref_name == 'feat/p64-12-interface-interativa-mesas-cardapio' || contains(fromJSON('["feat/p64-13-smart-sync-homologacao-integral","feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva"]'), github.ref_name))))) || github.ref_name == 'feat/p64-7-reconstrucao-completa-interface-consumer' || github.ref_name == 'feat/p64-8-correcao-final-homologacao') && matrix.browser == 'chromium'
         run: |
           set -euo pipefail
           baseline=e02b17f6c5183e78700c23d0f97f099720a6e567
@@ -285,6 +285,13 @@ jobs:
             before=p64201
             after=p64202
           fi
+          comparison_spec=p647-visual-comparison.spec.ts
+          if [[ "$GITHUB_REF_NAME" == feat/p64-28-consolidacao-funcional ]]; then
+            baseline=8fc66d92ac80cfaf1a85e367429040d0fde2a017
+            before=p6427
+            after=p6428
+            comparison_spec=p6428-payment-comparison.spec.ts
+          fi
           git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
           previous="$RUNNER_TEMP/apollo-p646"
           tls="$RUNNER_TEMP/apollo-comparison-tls"
@@ -305,7 +312,7 @@ jobs:
               backend_dir="$previous/backend"
               # P64.12 already requires MFA. Keep the fictitious key on both sides of this comparison.
               if [[ "$GITHUB_REF_NAME" != feat/p64-13-smart-sync-homologacao-integral && "$GITHUB_REF_NAME" != feat/p64-12-smart-sync-consolidacao && "$GITHUB_REF_NAME" != feat/p64-14-consolidacao-operacional-definitiva && "$GITHUB_REF_NAME" != feat/p64-15-finalizacao-homologacao-operacional && "$GITHUB_REF_NAME" != feat/p64-16-consolidacao-homologacao-definitiva && "$GITHUB_REF_NAME" != feat/p64-19-homologacao-operacional-definitiva && "$GITHUB_REF_NAME" != feat/p64-20-interface-consumer-finalizacao-operacional ]]; then
-                unset APOLLO_MFA_KEY
+                if [[ "$after" != p6428 ]]; then unset APOLLO_MFA_KEY; fi
               fi
             fi
             python "$backend_dir/p40_seed_ci.py"
@@ -324,7 +331,7 @@ jobs:
               exit 1
             fi
             cd tests
-            npx playwright test --config=p47.config.ts p647-visual-comparison.spec.ts --output="test-results/p647-comparison/$side" --reporter=list --trace retain-on-failure
+            npx playwright test --config=p47.config.ts "$comparison_spec" --output="test-results/p647-comparison/$side" --reporter=list --trace retain-on-failure
           )
           compare "$before" "$previous/frontend/dist"
           compare "$after" "$GITHUB_WORKSPACE/frontend/dist"

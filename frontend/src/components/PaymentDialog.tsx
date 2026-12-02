@@ -106,6 +106,8 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
   const valueCents = value === null ? 0 : Math.round(value * 100);
   const roundedValue = Number.isSafeInteger(valueCents) ? valueCents / 100 : 0;
   const exceedsCredit = availableCreditCents !== null && fiadoCents + valueCents > availableCreditCents;
+  const enteredCash = method === "dinheiro" && amount.trim() ? roundedValue : 0;
+  const entryChange = Math.max(0, Math.round((enteredCash - remaining) * 100) / 100);
   const pixReceived = roundedValue > 0 && roundedValue === confirmedPixAmount;
   const methodsReady = METHODS.some((entry) => entry.m === method);
   const availableBrands = settings.data?.card_brands ?? BRANDS;
@@ -263,6 +265,12 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
             <Button className="w-full justify-between" variant="outline" disabled={!remaining || pending} onClick={() => updateAmount(remaining)}>
               Usar saldo <span className="font-mono">{brl(remaining)}</span>
             </Button>
+            {method === "dinheiro" && (
+              <div role="status" className="flex justify-between rounded-md bg-panel px-2 py-1.5 text-sm">
+                <span>Troco deste lançamento</span>
+                <strong className="font-mono tabular-nums" data-testid="payment-entry-change">{brl(entryChange)}</strong>
+              </div>
+            )}
             {method === "dinheiro" && <div className="grid grid-cols-3 gap-1" aria-label="Valores rápidos">
               {[2, 5, 10, 20, 50, 100].map((quick) => (
                 <Button key={quick} variant="outline" size="sm" disabled={pending || !remaining}
@@ -297,16 +305,18 @@ function PaymentBody({ subtotal, items = [], title, defaultService = 0, partialM
                   {pixKeys.map(({ key, label }) => <option key={label} value={label}>{label} · {key}</option>)}
                 </select>
               </label> : <p className="text-xs text-muted-foreground">Cadastre as chaves em Configurações → Empresa & PIX.</p>}
-              <label className="flex items-start gap-2 text-sm">
-                <Checkbox checked={pixReceived} disabled={roundedValue <= 0} onCheckedChange={(checked) => setConfirmedPixAmount(checked ? roundedValue : null)} />
-                Confirmei {brl(roundedValue)} no extrato do estabelecimento
+              <label className="block text-sm">ID da transação PIX
+                <Input className="mt-1" maxLength={120} value={reference} disabled={pending}
+                  onChange={(event) => { setReference(event.target.value); setConfirmedPixAmount(null); }} />
               </label>
               {duplicatePix && <p role="alert" className="text-sm text-destructive">Esta referência PIX já foi lançada.</p>}
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox checked={pixReceived} disabled={pending || roundedValue <= 0 || !reference.trim() || duplicatePix}
+                  onCheckedChange={(checked) => setConfirmedPixAmount(checked ? roundedValue : null)} />
+                Confirmei {brl(roundedValue)} no extrato do estabelecimento
+              </label>
             </div>
           )}
-          {method === "pix" && <label className="block text-sm">ID da transação PIX
-            <Input className="mt-1" maxLength={120} value={reference} onChange={(event) => { setReference(event.target.value); setConfirmedPixAmount(null); }} />
-          </label>}
           <details className="rounded-md border border-border p-2 text-sm">
             <summary className="cursor-pointer">Dados adicionais</summary>
             {method !== "pix" && <label className="mt-2 block">Referência do comprovante
