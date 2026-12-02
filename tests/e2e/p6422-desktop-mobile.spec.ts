@@ -57,6 +57,7 @@ test("garçom envia uma comanda pelo celular sem acesso a custos", async ({ page
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/login");
   await signInFixture(page, "p40garcom");
+  await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
   await page.goto("/comanda-mobile");
   await page.getByTestId("table-card-402").click();
   const open = page.getByTestId("open-table-button");
