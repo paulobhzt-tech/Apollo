@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDownToLine, ClipboardList, Plus } from "lucide-react";
 import { toast } from "sonner";
-import AppShell, { PageHeader, Stat } from "@/components/AppShell";
+import AppShell, { useWorkspaceFocus, PageHeader, Stat } from "@/components/AppShell";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -449,6 +449,7 @@ function InventoryReports({ isAdmin }: { isAdmin: boolean }) {
 }
 
 export default function Estoque() {
+  const { workspaceOnly, focusControl } = useWorkspaceFocus();
   const { data: me } = useMe();
   const [targetMultiplier, setTargetMultiplier] = useState("2");
   const replenishment = useQuery({ queryKey: ["inventory-replenishment", targetMultiplier], queryFn: () => apiGet<ReplenishmentPlan>(`/inventory/replenishment?target_multiplier=${targetMultiplier}`), refetchInterval: 15000 });
@@ -479,9 +480,9 @@ export default function Estoque() {
   const isAdmin = me?.role === "admin";
 
   return (
-    <AppShell roles={["caixa", "cozinha"]}>
+    <AppShell workspaceOnly={workspaceOnly} roles={["caixa", "cozinha"]}>
       <PageHeader title="Estoque & Insumos" subtitle="Baixa automática por ficha técnica a cada venda (PDV, mesas, QR e delivery)"
-        actions={isAdmin && <Button onClick={() => setEditing("new")} data-testid="new-ingredient-button"><Plus className="size-4" /> Novo insumo</Button>} />
+        actions={<>{focusControl}{isAdmin && <Button onClick={() => setEditing("new")} data-testid="new-ingredient-button"><Plus className="size-4" /> Novo insumo</Button>}</>} />
       <div className="@container">
         <div className="grid min-w-0 items-start gap-3 @min-[64rem]:grid-cols-[minmax(0,1fr)_minmax(14rem,25%)]">
       <Tabs defaultValue="insumos" className="min-w-0 border border-border bg-panel p-3">

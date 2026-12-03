@@ -1,3 +1,4 @@
+import { useOperatorDraft } from "@/lib/operator-draft";
 import SyncControl from "@/components/SyncControl";
 import { DisplayMenu, useDisplayPreferences } from "@/components/DisplayPreferences";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -6,7 +7,7 @@ import { apiGet, apiPut } from "@/lib/api";
 import { Link, NavLink, Navigate, useLocation } from "react-router-dom";
 import {
   Bot, Armchair, Bike, Boxes, ChefHat, LayoutDashboard, LineChart, LogOut, Menu, Music, QrCode, Receipt, ShoppingCart,
-  Users, UtensilsCrossed, Wallet, WifiOff, Wifi, Flame, History, HandCoins, Settings, Printer, Contact, ArrowUpCircle, ArrowDownCircle, Tags, CreditCard, Smartphone, LockKeyhole, Search, Megaphone, ListOrdered, Ellipsis, PanelLeft,
+  Users, UtensilsCrossed, Wallet, WifiOff, Wifi, Flame, History, HandCoins, Settings, Printer, Contact, ArrowUpCircle, ArrowDownCircle, Tags, CreditCard, Smartphone, LockKeyhole, Search, Megaphone, ListOrdered, Ellipsis, PanelLeft, Maximize, Minimize,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -608,6 +609,25 @@ function UserCard({ name, role, onManage }: { name: string; role: Role; onManage
       </Button>
     </div>
   );
+}
+
+export function useWorkspaceFocus() {
+  const { pathname } = useLocation();
+  const { data: operator } = useMe();
+  const [workspaceOnly, setWorkspaceOnly] = useOperatorDraft(
+    `apollo-workspace-focus:${operator?.id}:${pathname}`, false,
+  );
+  const focusControl = (
+    <div className="flex flex-wrap items-center gap-1">
+      {workspaceOnly && <DisplayMenu label="Tela" />}
+      <Button type="button" size="sm" variant="outline" className="min-h-10 whitespace-normal"
+        aria-pressed={workspaceOnly} data-testid="workspace-focus-toggle" onClick={() => setWorkspaceOnly((enabled) => !enabled)}>
+        {workspaceOnly ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
+        {workspaceOnly ? "Restaurar navegação" : "Ampliar área de trabalho"}
+      </Button>
+    </div>
+  );
+  return { workspaceOnly, focusControl };
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {

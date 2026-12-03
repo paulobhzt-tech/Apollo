@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Volume2, VolumeX } from "lucide-react";
-import AppShell, { PageHeader } from "@/components/AppShell";
+import AppShell, { useWorkspaceFocus, PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { apiGet, apiPatch } from "@/lib/api";
 import { errMsg, fmtTime, minutesSince, SOURCE_COLOR } from "@/lib/format";
@@ -34,11 +34,13 @@ function beep() {
     const g = ctx.createGain();
     o.connect(g); g.connect(ctx.destination);
     o.frequency.value = 880; g.gain.value = 0.08;
+    o.onended = () => { void ctx.close().catch(() => undefined); };
     o.start(); o.stop(ctx.currentTime + 0.25);
   } catch (err) { console.warn("Som de novo pedido bloqueado pelo navegador:", err); }
 }
 
 export default function Kds() {
+  const { workspaceOnly, focusControl } = useWorkspaceFocus();
   const [station, setStation] = useState<Station | "all">("cozinha");
   const [history, setHistory] = useState(false);
   const [sound, setSound] = useState(true);
@@ -58,9 +60,12 @@ export default function Kds() {
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
   useEffect(() => {
     if (!tickets.data) return;
-    const ids = new Set(tickets.data.filter((t) => t.status === "novo" && (station === "all" || t.items.some(i => i.station === station))).map((t) => t.id));
+    const newTickets = tickets.data.filter((ticket) => ticket.status === "novo");
+    const ids = new Set(newTickets.map((ticket) => ticket.id));
     if (seen.current) {
-      const fresh = [...ids].filter((id) => !seen.current!.has(id));
+      const previous = seen.current;
+      const fresh = newTickets.filter((ticket) => !previous.has(ticket.id) &&
+        (station === "all" || ticket.items.some((item) => item.station === station)));
       if (fresh.length) { toast.info(`${fresh.length} novo(s) pedido(s) em ${station === "all" ? "todos os ambientes" : (envs.data?.find(e => e.key === station)?.name ?? station)}`); if (sound) beep(); }
     }
     seen.current = ids;
@@ -82,9 +87,10 @@ export default function Kds() {
   const columns: typeof COLS = history ? [{ key: "entregue", label: "Entregues recentemente" }] : COLS.filter(column => (phase === "all" ? column.key !== "entregue" : column.key === phase));
 
   return (
-    <AppShell roles={["cozinha", "garcom", "caixa"]}>
+    <AppShell workspaceOnly={workspaceOnly} roles={["cozinha", "garcom", "caixa"]}>
       <PageHeader title="Cozinha e Bar (KDS)" subtitle="Pedidos por ambiente e tempo de preparo" actions={
         <>
+          {focusControl}
           <div className="flex flex-wrap gap-1 rounded-xl border border-white/8 p-1">
             {STATIONS.map((s) => (
               <button key={s.key} type="button" onClick={() => setStation(s.key)} data-testid={`kds-station-${s.key}`} aria-pressed={station === s.key}

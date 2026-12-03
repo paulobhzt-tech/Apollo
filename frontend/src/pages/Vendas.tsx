@@ -4,7 +4,7 @@ import { Lock, Printer, RotateCcw, Search, X } from "lucide-react";
 import BillSettlementDialog from "@/components/BillSettlementDialog";
 import { printSimpleReceipt } from "@/lib/receipt";
 import { toast } from "sonner";
-import AppShell, { PageHeader, Stat } from "@/components/AppShell";
+import AppShell, { useWorkspaceFocus, PageHeader, Stat } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,7 @@ const orderBadge = (order: Order) => {
 const origin = (o: Order) => o.table_label || (o.table_number ? `Mesa ${o.table_number}` : SOURCE_LABEL[o.source]);
 
 export default function Vendas() {
+  const { workspaceOnly, focusControl } = useWorkspaceFocus();
   const { data: me } = useMe();
   const allowed = canCancel(me);
   const q = useQuery({ queryKey: ["orders-history"], queryFn: () => apiGet<Order[]>("/orders?limit=200"), refetchInterval: 15000 });
@@ -76,9 +77,8 @@ export default function Vendas() {
   const refunded = sales.reduce((t, o) => t + (o.status === "cancelado" && o.paid_at ? o.total : 0) + o.refunded_total, 0);
 
   return (
-    <AppShell roles={["caixa"]}>
-      <PageHeader title="Histórico de Vendas" subtitle="Últimos itens vendidos, estornos e cancelamentos"
-      />
+    <AppShell workspaceOnly={workspaceOnly} roles={["caixa"]}>
+      <PageHeader title="Histórico de Vendas" subtitle="Últimos itens vendidos, estornos e cancelamentos" actions={focusControl} />
       <div className="@container">
       <div className="grid min-w-0 items-start gap-2 @min-[65rem]:grid-cols-[11rem_minmax(0,1fr)]">
       <details ref={filterRef} open className="min-w-0 rounded border border-border bg-panel p-2">

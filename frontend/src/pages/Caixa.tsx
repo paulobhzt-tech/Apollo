@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, LockKeyhole, LockKeyholeOpen, Printer } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import AppShell, { PageHeader, Stat } from "@/components/AppShell";
+import AppShell, { useWorkspaceFocus, PageHeader, Stat } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cashAmount, formatCurrencyTyping } from "@/lib/catalog-form";
@@ -20,6 +20,7 @@ import { Panel } from "./Dashboard";
 const inv = () => { void queryClient.invalidateQueries({ queryKey: ["cash"] }); void queryClient.invalidateQueries({ queryKey: ["dashboard"] }); };
 
 export default function Caixa() {
+  const { workspaceOnly, focusControl } = useWorkspaceFocus();
   const { offline, queue, rejected } = useOffline();
   const current = useQuery({ queryKey: ["cash", "current"], queryFn: () => apiGet<CashSession | null>("/cash/current"), refetchInterval: 15000 });
   const [historyStart, setHistoryStart] = useState("");
@@ -98,8 +99,8 @@ export default function Caixa() {
 
   const updating = needsReview || open.isPending || move.isPending || close.isPending;
   return (
-    <AppShell roles={["caixa"]}>
-      <PageHeader title="Controle de Caixa" subtitle="Abertura, sangria, suprimento e fechamento com conferência cega" />
+    <AppShell workspaceOnly={workspaceOnly} roles={["caixa"]}>
+      <PageHeader title="Controle de Caixa" subtitle="Abertura, sangria, suprimento e fechamento com conferência cega" actions={focusControl} />
       {offline && <p role="status" data-testid="cash-online-required" className="mb-3 text-sm text-amber-800 dark:text-amber-300">Abertura, movimentos e fechamento de caixa exigem conexão.</p>}
       {needsReview && <div role="alert" className="mb-4 rounded-md border border-white/15 p-3">
         Resultado incerto. Consulte o caixa e o histórico antes de repetir a operação.

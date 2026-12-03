@@ -23,6 +23,11 @@ import type { CashSession, Category, ChosenOption, Invoice, PayIn, Product, Quic
 interface CartLine { key: string; product: Product; qty: number; notes: string; options: ChosenOption[]; labels: string[]; extra: number }
 
 export default function Pdv() {
+  const { data: operator } = useMe();
+  return <PdvWorkspace key={operator?.id ?? ""} />;
+}
+
+function PdvWorkspace() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { data: me } = useMe();
   const draftKey = `apollo-pdv-draft:${me?.id}`;

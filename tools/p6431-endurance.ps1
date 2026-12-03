@@ -28,6 +28,12 @@ function Get-HostVolumes {
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $head = (Invoke-NativeChecked git @('-C', $repo, 'rev-parse', 'HEAD')).Trim()
 if ($head -ne $Sha) { throw "Checkout divergente do SHA solicitado: $head." }
+if ($env:DOCKER_HOST) { throw 'Remova DOCKER_HOST da sessão e selecione o Docker Desktop local.' }
+$context = (Invoke-NativeChecked docker @('context', 'show')).Trim()
+$endpoint = (Invoke-NativeChecked docker @('context', 'inspect', $context, '--format', '{{.Endpoints.docker.Host}}')).Trim()
+if ($endpoint -notin @('npipe:////./pipe/dockerDesktopLinuxEngine', 'npipe:////./pipe/docker_engine')) {
+    throw 'Selecione um contexto local do Docker Desktop antes de executar o ensaio.'
+}
 $evidenceFull = (Resolve-Path -LiteralPath $EvidenceParent).Path
 $dockerFull = (Resolve-Path -LiteralPath $DockerDataDirectory).Path
 $repoPrefix = $repo.TrimEnd('\') + '\'
