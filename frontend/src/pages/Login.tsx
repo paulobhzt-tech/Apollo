@@ -148,7 +148,8 @@ export default function Login() {
         <p className="mb-3 text-foreground">Apollo PDV bloqueado</p>
         <button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-white" onClick={() => setOpen(true)}>Abrir login</button>
       </div>}
-      <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }} disablePointerDismissal>
+      {/* The page has no background controls while open. Its visible backdrop is sufficient here. */}
+      <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }} modal="trap-focus" disablePointerDismissal>
         <DialogContent initialFocus={usernameInput} className="max-h-[92dvh] gap-0 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-panel p-0 shadow-xl sm:max-w-md"
           overlayClassName="bg-black/60" data-testid="pin-panel">
           <header className="flex min-h-14 items-center gap-3 border-b border-border bg-elevated px-4 py-2 pr-12">
