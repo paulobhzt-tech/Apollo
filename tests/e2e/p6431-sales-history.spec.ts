@@ -6,9 +6,6 @@ const base = process.env.APOLLO_E2E_BASE_URL || "https://127.0.0.1:8001";
 
 test("filters sales and totals together and restores search with F3", async ({ page }, info) => {
   const comparison = process.env.APOLLO_P647_SIDE;
-  if (!comparison) {
-    await page.addInitScript(() => localStorage.setItem("apollo-pdv-theme", "light"));
-  }
   await page.goto(base);
   await signInFixture(page, "p40caixa2");
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
@@ -31,6 +28,10 @@ test("filters sales and totals together and restores search with F3", async ({ p
   const itemRow = page.getByTestId("history-item-" + order.items[0].id);
   await expect(itemRow).toBeVisible();
   if (!comparison) {
+    const themeToggle = page.getByTestId("theme-toggle");
+    if (await themeToggle.getAttribute("aria-label") === "Ativar modo claro") {
+      await themeToggle.click();
+    }
     await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await expect(itemRow.getByText(order.items[0].name, { exact: true })).toHaveCSS("color", "rgb(17, 24, 39)");
   }
