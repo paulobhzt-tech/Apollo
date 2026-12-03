@@ -402,6 +402,87 @@ async def test_shared_register_refunds_reconcile_in_the_receiving_shift(monkeypa
             await db.operation_receipts.delete_many({"actor_id": operator["id"]})
 
 
+async def test_shared_shift_close_observes_legacy_fiado_receipt(monkeypatch):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+    from lib.auth import current_user
+    from models.schemas import FiadoCustomer
+    from routers import fiado, operations
+
+    if not db.name.startswith("apollo_partial_ci"):
+        pytest.skip("O cenário usa um banco descartável")
+    monkeypatch.setenv("APOLLO_CASH_MODE", "shared")
+    monkeypatch.delenv("APOLLO_REQUIRE_OPERATION_KEYS", raising=False)
+    operator = {"id": "fiado-" + uuid.uuid4().hex, "name": "Caixa fictício", "role": "caixa"}
+    customer = FiadoCustomer(id=operator["id"], name="Cliente fictício", balance=10).model_dump()
+    await db.fiado_customers.insert_one(customer)
+    app = FastAPI()
+    app.include_router(fiado.router)
+    app.include_router(operations.router)
+    app.dependency_overrides[current_user] = lambda: operator
+    publishing = asyncio.Event()
+    resume_receipt = asyncio.Event()
+    claiming_close = asyncio.Event()
+    publish = fiado.publish_customer_move
+    claim = operations.claim_cash
+
+    async def pause_publication(move, *, session=None):
+        publishing.set()
+        await resume_receipt.wait()
+        await publish(move, session=session)
+
+    async def observe_close(cash, *, session=None):
+        claiming_close.set()
+        await claim(cash, session=session)
+
+    monkeypatch.setattr(fiado, "publish_customer_move", pause_publication)
+    monkeypatch.setattr(operations, "claim_cash", observe_close)
+    cash_id = None
+    pending = []
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            opened = await client.post("/cash/open", json={"opening_amount": 100})
+            assert opened.status_code == 200, opened.text
+            cash_id = opened.json()["id"]
+            close_body = {"counted_amount": 100, "expected_session_id": cash_id,
+                          "expected_financial_revision": opened.json()["financial_revision"]}
+            path = f"/customers/{customer['id']}/receive"
+            receipt_body = {"client_ref": uuid.uuid4().hex, "amount": 10, "method": "dinheiro"}
+
+            receipt = asyncio.create_task(client.post(path, json=receipt_body))
+            pending.append(receipt)
+            await asyncio.wait_for(publishing.wait(), timeout=5)
+            # A second observer must see neither side of an uncommitted receipt.
+            assert (await db.fiado_customers.find_one({"id": customer["id"]}))["balance"] == 10
+            assert await db.customer_moves.count_documents({"customer_id": customer["id"]}) == 0
+
+            closing = asyncio.create_task(client.post("/cash/close", json=close_body))
+            pending.append(closing)
+            await asyncio.wait_for(claiming_close.wait(), timeout=5)
+            resume_receipt.set()
+            paid, stale = await asyncio.wait_for(asyncio.gather(receipt, closing), timeout=10)
+            assert paid.status_code == 200, paid.text
+            assert paid.json()["balance"] == 0
+            assert stale.status_code == 409, stale.text
+
+            current = (await client.get("/cash/current")).json()
+            assert current["expected_cash"] == 110
+            close_body.update(counted_amount=110, expected_financial_revision=current["financial_revision"])
+            closed = await client.post("/cash/close", json=close_body)
+            assert closed.status_code == 200, closed.text
+            assert closed.json()["difference"] == 0
+            assert closed.json()["totals_by_method"] == {"dinheiro": 10}
+            replay = await client.post(path, json=receipt_body)
+            assert replay.status_code == 200, replay.text
+            assert await db.customer_moves.count_documents({"customer_id": customer["id"]}) == 1
+    finally:
+        resume_receipt.set()
+        await asyncio.gather(*pending, return_exceptions=True)
+        await db.customer_moves.delete_many({"customer_id": customer["id"]})
+        await db.fiado_customers.delete_one({"id": customer["id"]})
+        await db.cash_sessions.delete_one({"id": cash_id})
+
+
 async def test_two_cashiers_settle_separate_shares_after_requoting(scenario, monkeypatch):
     monkeypatch.setenv("APOLLO_CASH_MODE", "operator")
     table, order = scenario

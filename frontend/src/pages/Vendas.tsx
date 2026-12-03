@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Lock, Printer, RotateCcw, Search, X } from "lucide-react";
 import BillSettlementDialog from "@/components/BillSettlementDialog";
@@ -45,19 +45,35 @@ export default function Vendas() {
   const [statusFilter, setStatusFilter] = useState<Order["status"] | "todos" | "quitado">("todos");
   const [selectedSale, setSelectedSale] = useState<string>();
   const [target, setTarget] = useState<Target | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const filterRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== "F3" || target || document.querySelector('[role="dialog"][data-open]')) return;
+      event.preventDefault();
+      if (filterRef.current) filterRef.current.open = true;
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, [target]);
   const orders = q.isError ? [] : (q.data ?? []).filter(order => {
     if (statusFilter === "todos") return true;
     if (order.closed_by_partial_payments) return (order.bill_balance_cents ?? 0) > 0 ? statusFilter === "em_quitacao" : statusFilter === "quitado";
     return order.status === statusFilter;
   });
   const s = search.trim().toLowerCase();
-
-  const items = useMemo(() => orders.flatMap((o) => o.items.map((i) => ({ o, i })))
-    .filter(({ o, i }) => !s || i.name.toLowerCase().includes(s) || String(o.number).includes(s)), [orders, s]);
-  const sales = orders.filter((o) => !s || String(o.number).includes(s) || o.items.some((i) => i.name.toLowerCase().includes(s)));
+  const exactNumber = /^#(\d+)$/.exec(s)?.[1];
+  const matchesOrderNumber = (order: Order) =>
+    exactNumber ? String(order.number) === exactNumber : String(order.number).includes(s);
+  const matchesItem = (order: Order, item: OrderItem) =>
+    matchesOrderNumber(order) || (!exactNumber && item.name.toLowerCase().includes(s));
+  const sales = orders.filter((order) => matchesOrderNumber(order) || order.items.some((item) => matchesItem(order, item)));
+  const items = sales.flatMap((o) => o.items.filter((item) => matchesItem(o, item)).map((i) => ({ o, i })));
   const detail = sales.find((order) => order.id === selectedSale) ?? sales[0];
-  const paid = orders.filter((o) => o.status === "pago");
-  const refunded = orders.reduce((t, o) => t + (o.status === "cancelado" && o.paid_at ? o.total : 0) + o.refunded_total, 0);
+  const paid = sales.filter((o) => o.status === "pago");
+  const refunded = sales.reduce((t, o) => t + (o.status === "cancelado" && o.paid_at ? o.total : 0) + o.refunded_total, 0);
 
   return (
     <AppShell roles={["caixa"]}>
@@ -65,31 +81,36 @@ export default function Vendas() {
       />
       <div className="@container">
       <div className="grid min-w-0 items-start gap-2 @min-[65rem]:grid-cols-[11rem_minmax(0,1fr)]">
-      <aside aria-label="Filtro do histórico" className="min-w-0 rounded border border-border bg-panel p-2">
+      <details ref={filterRef} open className="min-w-0 rounded border border-border bg-panel p-2">
+        <summary className="mb-2 cursor-pointer text-sm font-semibold">Filtros de vendas <kbd className="text-xs text-muted-foreground">F3</kbd></summary>
         <label htmlFor="history-search" className="text-xs font-semibold">Localizar venda</label>
         <div className="relative mt-1">
           <Search aria-hidden="true" className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input id="history-search" placeholder="Produto ou pedido" value={search} onChange={(e) => setSearch(e.target.value)}
+          <Input ref={searchRef} id="history-search" placeholder="Produto ou pedido" value={search} onChange={(e) => setSearch(e.target.value)}
             className="min-w-0 pl-7" data-testid="history-search-input" />
         </div>
         <label htmlFor="history-status" className="mt-2 block text-xs font-semibold">Situação</label>
         <select id="history-status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
           className="mt-1 w-full rounded border border-border bg-elevated px-2 py-1.5 text-sm">
           <option value="todos">Todas</option>
-          {Object.entries(STATUS_BADGE).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(STATUS_BADGE).filter(([value]) => value !== "em_quitacao").map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
           <option value="em_quitacao">Cotas ou saldo reaberto</option>
           <option value="quitado">Quitado em partes</option>
         </select>
         {(search || statusFilter !== "todos") && <Button size="sm" variant="ghost" className="mt-1" onClick={() => { setSearch(""); setStatusFilter("todos"); }}>Limpar filtros</Button>}
-      </aside>
+      </details>
       <div className="min-w-0">
+      {q.isError && <div role="alert" className="mb-2 flex flex-wrap items-center gap-2 rounded border border-border bg-panel p-2 text-sm">
+        Falha ao carregar o histórico.
+        <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button>
+      </div>}
       {!allowed && (
         <p className="mb-4 flex items-center gap-2 rounded-xl border border-white/8 bg-panel px-4 py-3 text-sm text-zinc-400" data-testid="history-no-permission">
           <Lock className="size-4" /> Você pode consultar o histórico, mas estornos e cancelamentos exigem o PIN de um operador autorizado.
         </p>
       )}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Vendas listadas" value={String(orders.length)} testid="history-count" />
+        <Stat label="Vendas listadas" value={String(sales.length)} testid="history-count" />
         <Stat label="Pagas" value={brl(paid.reduce((t, o) => t + o.total, 0))} hint={`${paid.length} pedidos`} testid="history-paid-total" />
         <Stat label="Itens vendidos" value={String(items.filter(({ i }) => !i.cancelled).reduce((t, { i }) => t + i.qty, 0))} testid="history-items-count" />
         <Stat label="Estornado" value={brl(refunded)} testid="history-refunded" accent="text-red-700 dark:text-red-300" />

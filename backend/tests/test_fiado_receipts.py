@@ -49,6 +49,9 @@ def ledger(monkeypatch):
     ))
     monkeypatch.setattr(fiado, "validate_methods", AsyncMock())
     monkeypatch.setattr(fiado, "current_cash", AsyncMock(return_value={"id": "cash"}))
+    async def standalone_transaction(operation):
+        return await operation(None)
+    monkeypatch.setattr(fiado, "with_order_transaction", standalone_transaction)
     return customer, moves
 
 

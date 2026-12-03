@@ -13,18 +13,19 @@ const PATH = "/physical-homologation";
 const STATUS = { approved: "Aprovado", failed: "Reprovado", repeat: "Repetir" } as const;
 type Status = keyof typeof STATUS;
 type Scenario = { id: string; title: string; instructions: string; expected: string };
-type AttemptInput = { sha: string; id: string; scenario: string; equipment: string; equipment_version: string; observed: string; evidence: string; status: Status };
-type Attempt = Omit<AttemptInput, "equipment_version"> & {
+type AttemptInput = { sha: string; id: string; scenario: string; equipment: string; operating_system: string; equipment_version: string; observed: string; evidence: string; status: Status };
+type Attempt = Omit<AttemptInput, "equipment_version" | "operating_system"> & {
   equipment_version?: string;
+  operating_system?: string;
   expected?: string;
   operator: string;
   operator_id: string;
   recorded_at: string;
 };
-type Report = { sha: string; scenarios: Scenario[]; attempts: Attempt[] };
+type Report = { sha: string; scenarios: Scenario[]; archived_scenarios: Scenario[]; attempts: Attempt[] };
 
 function exportReport(report: Report) {
-  const scenarios = report.scenarios.map(scenario => {
+  const scenarios = [...report.scenarios, ...report.archived_scenarios].map(scenario => {
     const attempts = report.attempts.filter(attempt => attempt.scenario === scenario.id);
     return { ...scenario, status: attempts.at(-1)?.status ?? "pending", attempts };
   });
@@ -51,10 +52,11 @@ export default function HomologacaoFisica() {
     mutationFn: (attempt: AttemptInput) => apiPost<Attempt>(PATH, attempt),
     onSuccess: () => report.refetch(),
   });
-  const scenario = report.data?.scenarios.find(item => item.id === scenarioId);
+  const currentScenario = report.data?.scenarios.find(item => item.id === scenarioId);
+  const scenario = currentScenario ?? report.data?.archived_scenarios.find(item => item.id === scenarioId);
   const attempts = report.data?.attempts.filter(attempt => attempt.scenario === scenarioId) ?? [];
   const position = report.data?.scenarios.findIndex(item => item.id === scenarioId) ?? -1;
-  const nextScenario = report.data?.scenarios[position + 1];
+  const nextScenario = position >= 0 ? report.data?.scenarios[position + 1] : undefined;
 
   function chooseScenario(id: string) {
     setScenarioId(id);
@@ -63,7 +65,7 @@ export default function HomologacaoFisica() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!report.data) return;
+    if (!report.data || !currentScenario) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const data = {
@@ -71,6 +73,7 @@ export default function HomologacaoFisica() {
       sha: report.data.sha,
       status: fields.get("status") as Status,
       equipment: String(fields.get("equipment")).trim(),
+      operating_system: String(fields.get("operating_system")).trim(),
       equipment_version: String(fields.get("equipment_version")).trim(),
       observed: String(fields.get("observed")).trim(),
       evidence: String(fields.get("evidence")).trim(),
@@ -105,14 +108,20 @@ export default function HomologacaoFisica() {
             <select className="rounded-md border bg-background p-2" value={scenarioId} disabled={save.isPending}
               onChange={event => chooseScenario(event.target.value)}>
               {report.data.scenarios.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.title}</option>)}
+              {report.data.archived_scenarios.length > 0 && <optgroup label="Cenários anteriores">
+                {report.data.archived_scenarios.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </optgroup>}
             </select>
           </label>
           <p className="text-sm">{scenario.instructions}</p>
           <div className="text-sm"><h2 className="font-semibold">Resultado esperado</h2><p>{scenario.expected}</p></div>
-          <form key={scenario.id} className="space-y-3" onSubmit={submit}>
+          {currentScenario && <form key={scenario.id} className="space-y-3" onSubmit={submit}>
             <fieldset disabled={save.isPending} className="space-y-3">
               <label className="grid gap-1 text-sm">Equipamento
                 <Input name="equipment" required minLength={2} maxLength={160} />
+              </label>
+              <label className="grid gap-1 text-sm">Sistema operacional
+                <Input name="operating_system" required maxLength={160} placeholder="Ex.: Windows 11, Android, iOS ou Linux" />
               </label>
               <label className="grid gap-1 text-sm">Versão do equipamento ou ambiente
                 <Input name="equipment_version" required maxLength={160} />
@@ -137,14 +146,14 @@ export default function HomologacaoFisica() {
             {save.isSuccess && nextScenario && <Button variant="outline" type="button" onClick={() => chooseScenario(nextScenario.id)}>
               Próximo cenário · {nextScenario.title}
             </Button>}
-          </form>
+          </form>}
         </section>
         <section aria-label="Histórico do cenário" className="min-w-0 space-y-3 rounded-lg border p-4">
           <h2 className="font-semibold">Histórico de {scenario.title}</h2>
           <p className="text-sm">Situação atual · {attempts.length ? STATUS[attempts[attempts.length - 1].status] : "Pendente"}</p>
           {attempts.slice().reverse().map(attempt => <article key={attempt.id} className="space-y-1 break-words rounded-md border p-3 text-sm">
             <p className="font-semibold">{STATUS[attempt.status]} · {fmtDateTime(attempt.recorded_at)}</p>
-            <p>{attempt.equipment} · Versão {attempt.equipment_version ?? "não registrada"} · {attempt.operator}</p>
+            <p>{attempt.equipment} · SO {attempt.operating_system ?? "não registrado"} · Versão {attempt.equipment_version ?? "não registrada"} · {attempt.operator}</p>
             {attempt.expected && <p>Esperado · {attempt.expected}</p>}
             <p className="whitespace-pre-wrap">{attempt.observed}</p>
             <p>Evidência · {attempt.evidence}</p>

@@ -192,3 +192,42 @@ async def test_production_batch_rejects_nonfinite_calculations_without_writing(m
     with pytest.raises(HTTPException) as error:
         await catalog.apply_production_batch(body, {"name": "Operador"})
     assert error.value.status_code == 400
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("counted", "expected_delta"), [(6.75, -3.25), (10.0, 0.0), (12.5, 2.5)])
+async def test_lot_count_audits_stock_delta_in_same_session(monkeypatch, counted, expected_delta):
+    from models.schemas import LotCountIn
+
+    purchases = SimpleNamespace(
+        find_one=AsyncMock(return_value={"id": "p-1", "ingredient_id": "i-1", "remaining_qty": 10.0}),
+        update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1)),
+    )
+    ingredients = SimpleNamespace(
+        find_one=AsyncMock(return_value={"id": "i-1", "unit": "kg", "name": "Carne"}),
+        update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1)),
+    )
+    counts = SimpleNamespace(insert_one=AsyncMock())
+    moves = SimpleNamespace(insert_one=AsyncMock())
+    monkeypatch.setattr(catalog, "db", SimpleNamespace(
+        ingredients=ingredients, purchases=purchases, inventory_counts=counts, stock_moves=moves,
+    ))
+    session = object()
+    result = await catalog.apply_lot_count(LotCountIn(purchase_id="p-1", counted_qty=counted, note="Conferência física"),
+                                          {"name": "Operador"}, session=session)
+
+    assert result["difference"] == expected_delta
+    assert ingredients.update_one.await_args.args[1]["$inc"] == {"stock": expected_delta}
+    count = counts.insert_one.await_args.args[0]
+    assert count["difference"] == expected_delta
+    assert count["purchase_id"] == "p-1"
+    assert counts.insert_one.await_args.kwargs["session"] is session
+    if expected_delta:
+        movement = moves.insert_one.await_args.args[0]
+        assert movement["ingredient_name"] == "Carne"
+        assert movement["type"] == "ajuste"
+        assert movement["qty"] == expected_delta
+        assert movement["stock_ref"] == f"lot-count:{count['id']}"
+        assert moves.insert_one.await_args.kwargs["session"] is session
+    else:
+        moves.insert_one.assert_not_awaited()

@@ -1,14 +1,17 @@
 """Smart Sync exercises real session checks and synthetic MongoDB receipts."""
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi import HTTPException, Response
 
 from lib.auth import COOKIE, create_session
 from lib.db import db
 from lib.smart_devices import COOKIE as DEVICE_COOKIE
 from models.schemas import QuickSaleIn
 from routers.operations import sale_fingerprint
+from routers import smart_sync
 from server import app
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -128,3 +131,36 @@ async def test_device_enforcement_receipt_isolation_and_review(monkeypatch):
     await db.operation_receipts.delete_many({"establishment_id": tenant})
     await db.orders.delete_one({"id": "smart-paid-order"})
     await db.employees.delete_many({"id": {"$in": [admin, worker, outsider]}})
+
+
+@pytest.mark.parametrize("starting_restore", [False, True])
+async def test_receipt_epoch_checks_restore_started_during_legacy_upgrade(monkeypatch, starting_restore):
+    if not db.name.startswith("apollo_restore_test_"):
+        pytest.skip("Requer MongoDB descartável")
+    key = {"_id": "smart_sync_last_restore"}
+    await db.settings.insert_one({**key, "at": datetime.now(timezone.utc)})
+
+    async def upgrade(*args, **kwargs):
+        if starting_restore:
+            await db.settings.update_one(
+                key, {"$set": {"operation_epoch": "restore-in-progress", "operation_ready": False}})
+        return await db.settings.find_one_and_update(*args, **kwargs)
+
+    settings = SimpleNamespace(find_one=db.settings.find_one, find_one_and_update=upgrade)
+    monkeypatch.setattr(smart_sync, "db", SimpleNamespace(settings=settings))
+    try:
+        response = Response()
+        operator = {"id": "epoch-fixture"}
+        if starting_restore:
+            with pytest.raises(HTTPException) as unavailable:
+                await smart_sync.receipt_epoch(response, operator)
+            assert unavailable.value.status_code == 503
+            assert unavailable.value.headers["Cache-Control"] == "no-store"
+            assert (await db.settings.find_one(key))["operation_epoch"] == "restore-in-progress"
+        else:
+            context = await smart_sync.receipt_epoch(response, operator)
+            assert len(context["epoch"]) == 32
+            assert context["epoch"] == (await db.settings.find_one(key))["operation_epoch"]
+            assert response.headers["Cache-Control"] == "no-store"
+    finally:
+        await db.settings.delete_one(key)

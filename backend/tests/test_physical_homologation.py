@@ -17,7 +17,8 @@ from routers import physical_homologation as homologation
 
 SHA = "a" * 40
 ADMIN = {"id": "operator-1", "name": "Operador fictício", "role": "admin"}
-ENTRY = {"sha": SHA, "scenario": "epson", "equipment": "Epson de teste", "equipment_version": "Driver fictício 1.0", "observed": "Corte executado",
+ENTRY = {"sha": SHA, "scenario": "epson", "equipment": "Epson de teste",
+         "operating_system": "Windows 11", "equipment_version": "Driver fictício 1.0", "observed": "Corte executado",
          "evidence": "evidência-fictícia.png", "status": "approved"}
 
 
@@ -58,9 +59,9 @@ def test_admin_can_record_and_repeat_without_rewriting_the_original(laboratory, 
     report = client.get("")
     assert report.status_code == 200
     assert [scenario["id"] for scenario in report.json()["scenarios"]] == [
-        "windows", "login-pin", "cash", "counter", "tables", "division", "payments", "pix",
-        "mixed", "refund", "stock", "android", "iphone", "kds", "epson", "cut", "copies",
-        "sync", "backup", "recovery", "vps",
+        "windows", "login-pin", "cash", "tables", "counter", "android", "iphone", "kds",
+        "bar", "epson", "cut", "copies", "division", "mixed", "pix", "refund", "stock",
+        "offline", "sync", "backup", "recovery",
     ]
     assert report.json()["attempts"] == []
 
@@ -70,6 +71,7 @@ def test_admin_can_record_and_repeat_without_rewriting_the_original(laboratory, 
     assert first.json()["sha"] == SHA
     assert first.json()["operator_id"] == ADMIN["id"]
     assert first.json()["equipment_version"] == ENTRY["equipment_version"]
+    assert first.json()["operating_system"] == ENTRY["operating_system"]
     assert first.json()["expected"] == homologation.SCENARIOS["epson"][2]
     assert client.post("", json=body).json() == first.json()
     assert client.post("", json=dict(body, status="repeat")).status_code == 409
@@ -101,17 +103,22 @@ def test_explicit_outcome_and_known_scenario_are_required(laboratory):
     database.physical_homologation.insert_one.assert_not_awaited()
 
 
-
-def test_requires_equipment_version_for_new_results_and_preserves_legacy(laboratory):
+def test_requires_equipment_details_and_preserves_legacy(laboratory):
     _, client, database = laboratory
     identifier = str(uuid4())
-    legacy = {key: value for key, value in ENTRY.items() if key != "equipment_version"}
+    no_version = {key: value for key, value in ENTRY.items() if key != "equipment_version"}
+    assert client.post("", json=dict(no_version, id=identifier)).status_code == 422
+    legacy = {key: value for key, value in ENTRY.items() if key != "operating_system"}
     assert client.post("", json=dict(legacy, id=identifier)).status_code == 422
-    assert client.post("", json=dict(legacy, id=identifier, equipment_version="  ")).status_code == 422
+    assert client.post("", json=dict(legacy, id=identifier, operating_system="  ")).status_code == 422
     database.physical_homologation.insert_one.assert_not_awaited()
 
-    row = dict(legacy, id=identifier, operator_id=ADMIN["id"],
+    row = dict(legacy, id=identifier, scenario="vps", operator_id=ADMIN["id"],
                operator=ADMIN["name"], recorded_at="2026-12-02T18:00:00+00:00")
     database.physical_homologation.find.return_value.sort.return_value.to_list.side_effect = None
     database.physical_homologation.find.return_value.sort.return_value.to_list.return_value = [row]
-    assert client.get("").json()["attempts"] == [row]
+    report = client.get("").json()
+    assert report["attempts"] == [row]
+    assert [scenario["id"] for scenario in report["archived_scenarios"]] == ["vps"]
+    assert client.post("", json=dict(ENTRY, id=str(uuid4()), scenario="vps")).status_code == 422
+    database.physical_homologation.insert_one.assert_not_awaited()

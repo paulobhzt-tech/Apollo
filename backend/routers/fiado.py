@@ -7,7 +7,7 @@ from pymongo.errors import DuplicateKeyError
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from lib.audit import audit_event
-from lib.cash_scope import cash_scope, claim_cash, independent_cash
+from lib.cash_scope import cash_scope, claim_cash
 from lib.auth import require
 from lib.db import db
 from lib.operation_receipts import run_operation, with_order_transaction
@@ -135,9 +135,7 @@ async def receive(id: str, body: ReceiveIn, user: dict = Depends(require("caixa"
         return FiadoCustomer.model_validate(await apply_receive(id, body, user, session=session))
 
     async def legacy():
-        if independent_cash():
-            return await with_order_transaction(lambda session: apply_receive(id, body, user, session=session))
-        return await apply_receive(id, body, user)
+        return await with_order_transaction(lambda session: apply_receive(id, body, user, session=session))
 
     return await run_operation(request, user, "fiado_receive", id, body.model_dump(mode="json", exclude={"client_ref"}),
         apply, legacy=legacy)

@@ -424,7 +424,7 @@ async def apply_lot_count(body: LotCountIn, user: dict, *, session=None):
     if not purchase or "remaining_qty" not in purchase:
         raise HTTPException(404, "Lote não encontrado")
     ingredient_id = purchase["ingredient_id"]
-    ingredient = await db.ingredients.find_one({"id": ingredient_id}, {"unit": 1}, **options)
+    ingredient = await db.ingredients.find_one({"id": ingredient_id}, {"unit": 1, "name": 1}, **options)
     if not ingredient:
         raise HTTPException(409, "O insumo vinculado ao lote não está disponível")
     if ingredient.get("unit") == "un" and not body.counted_qty.is_integer():
@@ -441,10 +441,16 @@ async def apply_lot_count(body: LotCountIn, user: dict, *, session=None):
         {"id": ingredient_id}, {"$inc": {"stock": delta}, "$set": {"updated_at": now()}}, **options)
     if stock.matched_count != 1:
         raise HTTPException(409, "O insumo foi alterado durante a conferência")
-    await db.inventory_counts.insert_one({
-        "id": __import__("uuid").uuid4().hex, "ingredient_id": ingredient_id,
-        "purchase_id": purchase["id"], "counted_qty": counted, "previous_qty": previous,
-        "difference": delta, "note": body.note, "by_name": user["name"], "created_at": now()}, **options)
+    count = InventoryCount(ingredient_id=ingredient_id, counted_qty=counted, previous_qty=previous,
+                           difference=delta, note=body.note, by_name=user["name"]).model_dump()
+    await db.inventory_counts.insert_one({**count, "purchase_id": purchase["id"]}, **options)
+    if delta:
+        await db.stock_moves.insert_one(StockMove(
+            ingredient_id=ingredient_id, ingredient_name=ingredient.get("name") or purchase.get("ingredient_name") or ingredient_id,
+            type="ajuste", qty=delta,
+            stock_ref=f"lot-count:{count['id']}", note=f"Conferência de lote {purchase['id']}: {body.note}",
+            by_name=user["name"], created_at=count["created_at"],
+        ).model_dump(), **options)
     return {"ok": True, "difference": delta, "remaining_qty": counted}
 
 

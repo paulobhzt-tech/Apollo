@@ -278,16 +278,18 @@ class OperationLookup(BaseModel):
 @router.get("/operations/epoch")
 async def receipt_epoch(response: Response, user: dict = Depends(current_user)):
     response.headers["Cache-Control"] = "no-store"
-    marker = await db.settings.find_one({"_id": "smart_sync_last_restore"}, {"operation_epoch": 1, "operation_ready": 1})
-    if marker and marker.get("operation_ready") is False:
-        raise HTTPException(503, "Restauração em andamento.")
-    if marker and not marker.get("operation_epoch"):
+    key = {"_id": "smart_sync_last_restore"}
+    projection = {"operation_epoch": 1, "operation_ready": 1}
+    marker = await db.settings.find_one(key, projection)
+    if marker and marker.get("operation_ready") is not False and not marker.get("operation_epoch"):
         # Upgrade markers written by P64.12 without reauthorizing old references.
         marker = await db.settings.find_one_and_update(
-            {"_id": "smart_sync_last_restore", "operation_epoch": None},
-            {"$set": {"operation_epoch": uuid.uuid4().hex}}, return_document=True)
+            {**key, "operation_epoch": None, "operation_ready": {"$ne": False}},
+            {"$set": {"operation_epoch": uuid.uuid4().hex}}, projection=projection, return_document=True)
         if not marker:
-            marker = await db.settings.find_one({"_id": "smart_sync_last_restore"})
+            marker = await db.settings.find_one(key, projection)
+    if marker and (marker.get("operation_ready") is False or not marker.get("operation_epoch")):
+        raise HTTPException(503, "Restauração em andamento.", headers={"Cache-Control": "no-store"})
     return {"epoch": marker.get("operation_epoch") if marker else None, **await sync_context(user)}
 
 
