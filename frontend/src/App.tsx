@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { Component, lazy, Suspense, type ReactNode } from "react";
 import PwaUpdateNotice from "@/components/PwaUpdateNotice";
 import { DisplayPreferences } from "@/components/DisplayPreferences";
 import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
@@ -76,6 +76,26 @@ function DemoNotice() {
   );
 }
 
+class RouteLoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section role="alert" className="mx-auto max-w-lg p-4">
+        <h1 className="text-lg font-semibold">Módulo indisponível</h1>
+        <p className="my-2 text-sm">Confira a conexão e recarregue para tentar abrir o módulo novamente.</p>
+        <button type="button" onClick={() => window.location.reload()}
+          className="rounded-md bg-primary px-3 py-2 text-primary-foreground">Recarregar Apollo</button>
+      </section>
+    );
+  }
+}
+
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
   return (
@@ -84,6 +104,7 @@ export default function App() {
     <DemoNotice />
     <PwaUpdateNotice />
     <div className="apollo-route">
+    <RouteLoadBoundary>
     <Suspense fallback={<div role="status" className="p-4">Carregando módulo…</div>}>
     <Routes>
       <Route path="/login" element={<Login />} />
@@ -123,6 +144,7 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    </RouteLoadBoundary>
     </div>
     </div>
     </DisplayPreferences>

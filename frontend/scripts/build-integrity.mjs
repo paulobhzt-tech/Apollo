@@ -56,7 +56,8 @@ const publicFiles = (await files(root))
 publicFiles.push('/index.html', '/offline.html', '/manifest.webmanifest', '/apple-touch-icon.png');
 publicFiles.sort();
 const version = createHash('sha256');
-version.update(worker);
+const precacheList = JSON.stringify([...precacheFiles].sort());
+version.update(worker).update(precacheList);
 const precache = {};
 for (const file of publicFiles) {
   const digest = createHash('sha256').update(await readFile(path.join(root, file))).digest('base64');
@@ -68,7 +69,7 @@ for (const file of precacheFiles) {
 }
 await writeFile(workerPath, worker
   .replace('/* BUILD_CACHE */ null', JSON.stringify('apollo-public-v6-' + version.digest('hex')))
-  .replace('/* BUILD_PRECACHE */ null', JSON.stringify([...precacheFiles].sort()))
+  .replace('/* BUILD_PRECACHE */ null', precacheList)
   .replace('/* BUILD_ASSETS */ null', JSON.stringify(precache)));
 
 const hashes = {};
