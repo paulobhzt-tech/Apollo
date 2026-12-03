@@ -107,6 +107,9 @@ jobs:
           test -s evidence/health.json || { cat evidence/backend.log; exit 1; }
           cd tests
           specs=(p63-visual.spec.ts p63-quantity-footer.spec.ts p63-selected-items.spec.ts)
+          if [[ "$GITHUB_REF_NAME" == feat/p64-28-reconstrucao-visual-operacional-definitiva && "$P47_BROWSER" == chromium ]]; then
+            specs+=(p6422-critical-geometry.spec.ts)
+          fi
           if [[ "$P47_BROWSER" == chromium ]]; then
             specs+=(p64-display-payment.spec.ts p64-admin-mfa.spec.ts p64-access-recovery.spec.ts p64-smart-sync.spec.ts)
             if [[ ( "$GITHUB_REF_NAME" == feat/p64-13-smart-sync-homologacao-integral || "$GITHUB_REF_NAME" == feat/p64-12-smart-sync-consolidacao || "$GITHUB_REF_NAME" == feat/p64-14-consolidacao-operacional-definitiva || "$GITHUB_REF_NAME" == feat/p64-15-finalizacao-homologacao-operacional || "$GITHUB_REF_NAME" == feat/p64-16-consolidacao-homologacao-definitiva || "$GITHUB_REF_NAME" == feat/p64-17-consolidacao-operacional-definitiva ) ]]; then

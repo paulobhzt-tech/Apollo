@@ -49,7 +49,18 @@ test("mantém ações essenciais de mesa e pagamento nos 182 pares de resoluçã
   const open = page.getByTestId("open-table-button");
   if (await open.isVisible()) await open.click();
   await expect(page.getByTestId("table-order-total")).toBeVisible();
-  const tableFailures = await geometry("Mesas", ["table-order-total", "send-to-kitchen-button", "table-workspace-close"]);
+  await page.getByTestId("product-card-p40product").click();
+  await expect(page.getByTestId("table-draft-total")).toContainText("10,00");
+  await expect(page.getByTestId("table-service-total")).toContainText("10,00");
+  const tableFailures = await geometry("Mesas", [
+    "table-workspace-footer", "table-order-total", "table-draft-total", "table-service-total",
+    "request-bill-button", "send-to-kitchen-button", "close-table-button", "table-workspace-close",
+  ]);
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.evaluate(() => document.documentElement.style.setProperty("--apollo-display-zoom", "175%"));
+  await expect(page.getByTestId("table-workspace-footer")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("atendimento-800x600-175.png"), animations: "disabled" });
+  await page.evaluate(() => document.documentElement.style.removeProperty("--apollo-display-zoom"));
 
   const opening = await page.request.post("/api/cash/open", {
     data: { opening_amount: 0 }, headers: { Origin: new URL(baseURL!).origin },
