@@ -430,6 +430,11 @@ body:has(.apollo-station-window[data-open]) [data-sonner-toaster][data-y-positio
   top: max(.5rem, env(safe-area-inset-top));
   bottom: auto;
 }
+body:has(.apollo-station-window[data-open]) [data-sonner-toast][data-y-position="bottom"] {
+  top: 0;
+  bottom: auto;
+  --lift: 1;
+}
 
 body:has(.apollo-station-window[data-open]) .toaster,
 body:has(.apollo-station-window[data-open]) .toaster [data-sonner-toast] {
