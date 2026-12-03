@@ -57,6 +57,35 @@ jobs:
             $graphics.Dispose()
             $bmp.Dispose()
           }
+      - name: Verificar perfil econômico TM-T20X sem imprimir
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -Path desktop/scripts/ApolloAgentReceipt.cs -ReferencedAssemblies System.Drawing
+          $bitmap = New-Object Drawing.Bitmap(800, 2400)
+          $bitmap.SetResolution(203, 203)
+          $graphics = [Drawing.Graphics]::FromImage($bitmap)
+          $font = New-Object Drawing.Font('Courier New', 9)
+          try {
+            if ([ApolloAgentReceipt]::EpsonPrintableWidth -ne 284) { throw 'Largura útil divergente.' }
+            $results = foreach ($quantity in 1, 18, 100) {
+              [string[]]$lines = @(1..$quantity | ForEach-Object { "Item $_   R$ 12,50" })
+              $pages = [ApolloAgentReceipt]::LayoutEpsonTmT20X($graphics, $font, $lines)
+              if (($pages.Text -join '') -cne ($lines -join "`n")) { throw 'Texto truncado.' }
+              if ($quantity -eq 1 -and ($pages.Count -ne 1 -or $pages[0].Height -ge 394)) { throw 'Perfil curto não econômico.' }
+              if ($quantity -eq 18 -and ($pages.Count -ne 1 -or $pages[0].Height -le 120)) { throw 'Comprimento não acompanha o conteúdo.' }
+              if ($quantity -eq 100 -and $pages.Count -lt 2) { throw 'Ticket longo não paginado.' }
+              foreach ($page in $pages) {
+                if ($page.Width -ne 315 -or $page.Height -lt 120 -or $page.Height -gt 1130) { throw 'Dimensões divergentes.' }
+              }
+              @{ quantidade = $quantity; paginas = $pages.Count; alturas = @($pages.Height) }
+            }
+            $results | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 evidence/epson-tm-t20x.json
+          } finally {
+            $font.Dispose()
+            $graphics.Dispose()
+            $bitmap.Dispose()
+          }
       - name: Exercitar registro e remoção do autoinício em perfil fictício
         if: contains(fromJSON('["feat/p64-4-liberacao-final-apollo","feat/p64-4-finalizacao-liberacao-operacional","feat/p64-5-interface-consumer-operacional","feat/p64-6-finalizacao-interface-homologacao-operacional","feat/p64-7-reconstrucao-completa-interface-consumer", "feat/p64-8-correcao-final-homologacao", "feat/p64-9-reconstrucao-integral-interface-consumer", "feat/p64-10-finalizacao-visual-operacional", "feat/p64-11-finalizacao-homologacao-operacional", "feat/p64-12-interface-interativa-mesas-cardapio", "feat/p64-13-smart-sync-homologacao-integral", "feat/p64-12-smart-sync-consolidacao", "feat/p64-14-consolidacao-operacional-definitiva", "feat/p64-15-finalizacao-homologacao-operacional", "feat/p64-16-consolidacao-homologacao-definitiva", "feat/p64-17-consolidacao-operacional-definitiva"]'), github.ref_name)
         shell: powershell

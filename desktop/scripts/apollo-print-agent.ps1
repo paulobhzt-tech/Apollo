@@ -6,6 +6,10 @@ param(
     [Parameter(Mandatory, ParameterSetName='Pair')][switch]$Pair,
     [Parameter(Mandatory, ParameterSetName='ListPrinters')][switch]$ListPrinters,
     [Parameter(ParameterSetName='Pair')][ValidateSet(58, 80)][int]$PaperWidthMm = 80,
+    [Parameter(Mandatory, ParameterSetName='UpdateReceipt')][switch]$UpdateReceipt,
+    [Parameter(ParameterSetName='Pair')]
+    [Parameter(Mandatory, ParameterSetName='UpdateReceipt')]
+    [ValidateSet('generic', 'epson-tm-t20x')][string]$ReceiptProfile = 'generic',
     [ValidatePattern('^[A-Za-z0-9_-]{1,40}$')][string]$Profile = 'default'
 )
 $ErrorActionPreference = 'Stop'
@@ -60,8 +64,9 @@ try {
         if ([string]::IsNullOrWhiteSpace($Queue) -or $Queue -cnotin [Drawing.Printing.PrinterSettings]::InstalledPrinters) {
             throw 'Informe o nome exato de uma fila Windows instalada.'
         }
+        if ($ReceiptProfile -eq 'epson-tm-t20x' -and $PaperWidthMm -ne 80) { throw 'TM-T20X requer bobina de 80 mm.' }
         $credential = Read-Host 'Credencial única do terminal Apollo' -AsSecureString
-        Write-State $configPath @{ server = $Server.GetLeftPart('Authority'); queue = $Queue; paperWidthMm = $PaperWidthMm; secret = ($credential | ConvertFrom-SecureString) }
+        Write-State $configPath @{ server = $Server.GetLeftPart('Authority'); queue = $Queue; paperWidthMm = $PaperWidthMm; receiptProfile = $ReceiptProfile; secret = ($credential | ConvertFrom-SecureString) }
         Write-Output 'Terminal configurado. Execute o script sem argumentos para iniciar.'
         return
     }
@@ -71,6 +76,18 @@ try {
     Assert-Origin ([uri]$config.server)
     $paperWidth = if ($null -eq $config.paperWidthMm) { 80 } else { [int]$config.paperWidthMm }
     if ($paperWidth -notin 58, 80) { throw 'Largura inválida no perfil da impressora.' }
+    if ($UpdateReceipt) {
+        if (Test-Path -LiteralPath $pendingPath) { throw 'Confira o trabalho pendente antes de alterar o perfil de impressão.' }
+        if ($ReceiptProfile -eq 'epson-tm-t20x' -and $paperWidth -ne 80) { throw 'TM-T20X requer bobina de 80 mm.' }
+        $config | Add-Member -NotePropertyName receiptProfile -NotePropertyValue $ReceiptProfile -Force
+        Write-State $configPath $config
+        Write-Output 'Perfil de impressão atualizado. As preferências do driver Windows foram preservadas.'
+        return
+    }
+    $selectedReceipt = if ($null -eq $config.receiptProfile) { 'generic' } else { [string]$config.receiptProfile }
+    if ($selectedReceipt -notin 'generic', 'epson-tm-t20x' -or ($selectedReceipt -eq 'epson-tm-t20x' -and $paperWidth -ne 80)) {
+        throw 'Perfil de impressão inválido.'
+    }
     $secure = ConvertTo-SecureString $config.secret
     $credential = [Net.NetworkCredential]::new('', $secure).Password
     $request = @{ Method='Post'; Headers=@{ Authorization="Bearer $credential" }; TimeoutSec=10; MaximumRedirection=0; UseBasicParsing=$true }
@@ -99,7 +116,12 @@ try {
                         $pending.started = $copy
                         Write-State $pendingPath $pending
                         $lines = @("VIA $copy/$($job.copies)") + @($job.lines)
-                        [ApolloAgentReceipt]::Submit($config.queue, [string[]]$lines, "Apollo $($job.attempt_id) $copy", $paperWidth)
+                        $documentName = "Apollo $($job.attempt_id) $copy"
+                        if ($selectedReceipt -eq 'epson-tm-t20x') {
+                            [ApolloAgentReceipt]::SubmitEpsonTmT20X($config.queue, [string[]]$lines, $documentName)
+                        } else {
+                            [ApolloAgentReceipt]::Submit($config.queue, [string[]]$lines, $documentName, $paperWidth)
+                        }
                         $pending.accepted = $copy
                         if ($copy -eq $job.copies) { $pending.outcome = 'spooler_accepted' }
                         Write-State $pendingPath $pending
