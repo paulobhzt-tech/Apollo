@@ -164,12 +164,12 @@ class Endurance:
     def progressive(self) -> None:
         directory = self.out / "progressive"
         (directory / "evidence").mkdir(parents=True)
-        self.configure("apollo_p40_browser_load_p6414_" + uuid4().hex, directory)
+        self.configure("apollo_p40_browser_load_p6414_" + uuid4().hex[:16], directory)
         self.run_python([str(ROOT / "tools/p45-load.py")], directory, directory / "load.log", 480)
         self.event("progressive_completed")
 
     def restaurant(self, directory: Path) -> None:
-        self.configure("apollo_p40_browser_p6413_restaurant_" + uuid4().hex, directory)
+        self.configure("apollo_p40_browser_p6413_restaurant_" + uuid4().hex[:16], directory)
         restart = self.scratch / f"restart-{self.cycle}"
         restart.mkdir()
         self.env["APOLLO_LAB_RESTART_SIGNAL_DIRECTORY"] = str(restart)
