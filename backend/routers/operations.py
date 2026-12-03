@@ -9,6 +9,7 @@ from fastapi import Request, APIRouter, Depends, HTTPException, Query
 from pymongo.errors import DuplicateKeyError
 
 from lib.demo_guard import delivery_simulation_enabled
+from lib.bill_allocation import money_cents
 from lib.cash_register_gate import cash_register_gate
 from lib.audit_alerts import summarize_audit_alerts
 from lib.audit import audit_event, verify_event
@@ -19,7 +20,7 @@ from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.db import db
 from lib.operation_receipts import operation_device, run_operation, with_device_transaction
 from lib.operation_receipts import with_order_transaction as order_transaction
-from lib.orders import (MARKET_FEES, allocate_item_refund, build_items, commercial_sales_count, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
+from lib.orders import (MARKET_FEES, allocate_item_refund, build_items, commercial_sales_count, compute_subtotal, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
                         fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, refresh_totals)
 from models.schemas import (CancelIn, CashCloseIn, CashMovement, CashMoveIn, CashOpenIn, CashSession,
                             DeliveryStatusIn, EmitInvoiceIn, Invoice, KitchenTicket, Order, OrderItem,
@@ -32,6 +33,8 @@ router = APIRouter()
 def sale_fingerprint(body: QuickSaleIn) -> str:
     """Bind the idempotency reference to the validated request, without storing PII twice."""
     payload = body.model_dump(mode="json", exclude={"client_ref", "sync_context"})
+    if payload["expected_subtotal_cents"] is None:
+        payload.pop("expected_subtotal_cents")
     if payload.get("expected_cash_session_id") is None:
         payload.pop("expected_cash_session_id", None)
     # Preserve the reference fingerprint for queues created before payment details existed.
@@ -117,7 +120,15 @@ async def record_counter_sale(body: QuickSaleIn, user: dict, *, session=None):
     if independent_cash() and body.sync_context is not None and body.expected_cash_session_id is None:
         raise HTTPException(422, "Fila antiga sem identificação de turno. Solicite revisão administrativa antes de receber.")
     items = await build_items(body.items, channel="caixa")
-    order = await new_order(channel="balcao", source="pdv", items=[i.model_dump() for i in items],
+    recorded_items = [item.model_dump() for item in items]
+    if body.expected_subtotal_cents is not None:
+        current_subtotal = money_cents(compute_subtotal({"items": recorded_items}))
+        if current_subtotal != body.expected_subtotal_cents:
+            raise HTTPException(400, {
+                "code": "counter_subtotal_changed",
+                "message": "O subtotal mudou. Confira os preços no catálogo e adicione novamente os itens afetados.",
+            })
+    order = await new_order(channel="balcao", source="pdv", items=recorded_items,
                             client_ref=body.client_ref, request_fingerprint=sale_fingerprint(body),
                             customer={"name": body.customer_name, "cpf": body.customer_cpf},
                             waiter_id=user["id"], waiter_name=user["name"], stock_completion="pending",

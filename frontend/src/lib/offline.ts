@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 import { useSyncExternalStore } from "react";
 import { ApiError, apiGet, apiPost } from "./api";
+import { errMsg } from "./format";
 import { queryClient } from "./queryClient";
 import type { PayIn, Product, QuickSaleIn } from "./types";
 import { deviceTag, kv } from "./desktop";
@@ -277,8 +278,7 @@ async function performSyncQueue(force: boolean, context: QueueContext): Promise<
         // network errors, 5xx, 401 and transient concurrent replay conflicts (409) stay queued and are retried
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 409, 425, 429].includes(e.status)) {
           failed++;
-          const body = e.body as { detail?: unknown } | null;
-          rejected.push({ ...s, error: typeof body?.detail === "string" ? body.detail : `Erro ${e.status}`, rejected_at: new Date().toISOString() });
+          rejected.push({ ...s, error: errMsg(e), rejected_at: new Date().toISOString() });
         } else {
           // Preserve FIFO after a connection/authentication failure. Sending the
           // rest would hammer an unavailable server and reorder cash sales.

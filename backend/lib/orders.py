@@ -13,6 +13,7 @@ from pymongo.errors import DuplicateKeyError
 
 from lib.audit import audit_event
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
+from lib.bill_allocation import money_cents
 from lib.db import PIX_REFERENCE_INDEX, db
 from models.schemas import CustomerMove, Invoice, InvoiceItem, KitchenItem, KitchenTicket, OrderItem, OrderItemIn, PayIn, PRODUCT_CHANNELS, ProductChannel, StockMove
 
@@ -291,7 +292,11 @@ async def create_ticket(order: dict, items: list[OrderItem], *, session=None) ->
 
 
 def compute_subtotal(order: dict) -> float:
-    return round(sum(i["qty"] * i["unit_price"] for i in order["items"] if not i.get("cancelled")), 2)
+    amount = sum(
+        Decimal(str(item["qty"])) * Decimal(str(item["unit_price"]))
+        for item in order["items"] if not item.get("cancelled")
+    )
+    return money_cents(amount) / 100
 
 
 async def refresh_totals(order_id: str, *, session=None) -> dict:

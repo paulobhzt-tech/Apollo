@@ -621,8 +621,20 @@ async def test_counter_payment_rolls_back_on_insufficient_stock_and_retries(monk
         await db.ingredients.update_one({"id": ingredient_id}, {"$set": {"stock": 1}})
         await db.purchases.insert_one({"id": prefix + "-lot", "ingredient_id": ingredient_id,
                                        "remaining_qty": 0.75, "expiry_date": "2099-01-01", "created_at": now()})
+        body.expected_subtotal_cents = 1000
+        await db.products.update_one({"id": product_id}, {"$set": {"price": 18}})
+        with pytest.raises(HTTPException) as stale:
+            await operations.quick_sale(body, actor)
+        assert stale.value.status_code == 400
+        assert stale.value.detail["code"] == "counter_subtotal_changed"
+        assert await db.orders.count_documents({"client_ref": prefix}) == 0
+        assert await db.stock_moves.count_documents({"ingredient_id": ingredient_id}) == 0
+
+        await db.products.update_one({"id": product_id}, {"$set": {"price": 20}})
         paid = await operations.quick_sale(body, actor)
+        await db.products.update_one({"id": product_id}, {"$set": {"price": 18}})
         replay = await operations.quick_sale(body, actor)
+        assert replay["order"]["total"] == 10
         assert paid["order"]["id"] == replay["order"]["id"]
         assert replay["order"]["stock_completion"] == "complete"
         assert (await db.ingredients.find_one({"id": ingredient_id}))["stock"] == 0.5

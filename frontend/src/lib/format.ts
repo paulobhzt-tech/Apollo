@@ -48,6 +48,8 @@ export function errMsg(e: unknown): string {
   if (e instanceof ApiError) {
     const b = e.body as { detail?: unknown } | null;
     if (typeof b?.detail === "string") return b.detail;
+    if (b?.detail && typeof b.detail === "object" && "message" in b.detail &&
+        typeof b.detail.message === "string") return b.detail.message;
     if (Array.isArray(b?.detail)) return "Dados inválidos. Verifique os campos.";
     return `Erro ${e.status}`;
   }

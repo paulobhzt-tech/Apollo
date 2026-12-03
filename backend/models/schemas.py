@@ -439,6 +439,7 @@ class SyncContext(BaseModel):
 
 
 class QuickSaleIn(PayIn):
+    expected_subtotal_cents: Optional[int] = Field(default=None, ge=0, strict=True)
     expected_cash_session_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
     sync_context: Optional[SyncContext] = None
     client_ref: str = Field(min_length=6)

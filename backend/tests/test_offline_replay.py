@@ -127,7 +127,9 @@ def test_payment_details_keep_legacy_sale_fingerprint_compatible():
     from models.schemas import PaymentDetails
 
     body = sale_body()
-    legacy = body.model_dump(mode="json", exclude={"client_ref", "sync_context", "discount_reason", "expected_cash_session_id"})
+    legacy = body.model_dump(mode="json", exclude={
+        "client_ref", "sync_context", "discount_reason", "expected_cash_session_id", "expected_subtotal_cents",
+    })
     for payment in legacy["payments"]:
         del payment["details"]
     expected = hashlib.sha256(json.dumps(legacy, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()

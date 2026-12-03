@@ -47,7 +47,14 @@ function PdvWorkspace() {
   useEffect(() => { if (products.data) cacheMenu(products.data); }, [products.data]);
   const prodList = (products.data ?? cachedMenu()).filter((product) => product.channels?.includes("caixa") ?? true);
   const itemCount = cart.reduce((sum, line) => sum + line.qty, 0);
-  const subtotal = Math.round(cart.reduce((s, l) => s + l.qty * (l.product.price + l.extra), 0) * 100) / 100;
+  // Catalog prices use cents and sale quantities allow four decimal places.
+  const scaledCents = cart.reduce((sum, line) => {
+    const quantity = BigInt(Math.round(line.qty * 10_000));
+    const unitCents = BigInt(Math.round((line.product.price + line.extra) * 100));
+    return sum + quantity * unitCents;
+  }, 0n);
+  const subtotalCents = Number((scaledCents + 5_000n) / 10_000n);
+  const subtotal = subtotalCents / 100;
 
   const [optFor, setOptFor] = useState<Product | null>(null);
   const push = (p: Product, picked?: Picked) => setCart((c) => {
@@ -101,6 +108,11 @@ function PdvWorkspace() {
             toast.warning("Confira a referência na fila local.");
           }
         }
+        const detail = (e.body as { detail?: { code?: string } } | null)?.detail;
+        if (e.status === 400 && detail?.code === "counter_subtotal_changed") {
+          setPayOpen(false);
+          void queryClient.invalidateQueries({ queryKey: ["products"] });
+        }
         toast.error(errMsg(e));
       }
     },
@@ -122,6 +134,7 @@ function PdvWorkspace() {
     const reference = (saleRef.current ??= newClientRef());
     setClientRef(reference);
     const payload: QuickSaleIn = {
+      expected_subtotal_cents: subtotalCents,
       ...pay, expected_cash_session_id: cash.data.id, sync_context: context ?? undefined, client_ref: reference, customer_name: customer, send_to_kitchen: kitchen,
       items: cart.map((l) => ({ product_id: l.product.id, qty: l.qty, notes: l.notes, options: l.options })),
     };

@@ -268,3 +268,12 @@ async def test_service_fee_rounds_half_cent_up_before_settlement(payment_context
     assert result["service_fee"] == 0.02
     assert result["total"] == 0.17
     assert result["change"] == 0
+
+
+def test_fractional_subtotal_rounds_once_to_the_nearest_cent():
+    assert orders.compute_subtotal({"items": [
+        {"qty": 0.125, "unit_price": 0.04},
+        {"qty": 0.125, "unit_price": 0.12},
+        {"qty": 1, "unit_price": 100, "cancelled": True},
+    ]}) == 0.02
+    assert orders.compute_subtotal({"items": [{"qty": 0.125, "unit_price": 0.04}]}) == 0.01
