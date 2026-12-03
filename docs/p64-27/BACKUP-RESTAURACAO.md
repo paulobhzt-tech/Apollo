@@ -3,3 +3,10 @@
 A bateria do backend executou a restauração descartável com dados fictícios. A cópia externa histórica e a periodicidade de 15 minutos na VPS aguardam acesso autorizado ao laboratório e aos logs de backup. A restauração de campo deve comparar coleções, registros, totais financeiros, integridade, alertas e tempo de recuperação.
 
 A migração OAuth própria segue adiada. A revogação das credenciais experimentais expostas e a descontinuação anunciada do Client ID compartilhado do Rclone seguem como pendências de continuidade. Consulte o [procedimento operacional](../p64-32/BACKUP-OPERACIONAL.md).
+
+
+## Restauração local do banco de carga
+
+O arquivo de laboratório passou em `gzip -t` e na verificação SHA-256. A primeira tentativa atingiu o limite de arquivos abertos da réplica descartável. O reteste usou MongoDB 7.0.37 no loopback, com limite suficiente e um namespace vazio. A restauração confirmou 614 documentos, 38 coleções e 96 índices em 1,010 s. Foram comparados os totais da carga e duas restaurações independentes do mesmo arquivo. As 25 vendas somaram R$ 250,00, com estoque 75 e diferença de caixa de R$ 0,00. [Comparação da restauração](evidencias/restauracao-mongo.json)
+
+Após reiniciar a réplica local, a conferência repetiu a quantidade de vendas, o total, o estoque e a diferença de caixa. [Resultado do reinício](evidencias/reinicio-mongo.json)

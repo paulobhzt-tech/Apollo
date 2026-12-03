@@ -20,3 +20,14 @@ Capturas do Chromium com dados fictícios e o build Web do SHA `49af9b0a676ee9db
 - [Central Smart Sync](evidencias/smart-sync-central-mobile.png)
 
 [Hashes das capturas e do manifesto](evidencias/SHA256SUMS.txt)
+
+- [Login após a correção da camada invisível](evidencias/00-login-reteste.png), SHA `796e6745d57135f51b6c3125d6f7450f41ebd613`.
+
+## Pagamentos e gestão na revisão final
+
+Capturas reais do build `1c64b1df9d857599df8e0d62f0762284b6a096b8` no banco fictício.
+
+- [Dinheiro](evidencias/pagamento-dinheiro.png), [PIX](evidencias/pagamento-pix.png), [crédito](evidencias/pagamento-credito.png), [débito](evidencias/pagamento-debito.png) e [fiado](evidencias/pagamento-fiado.png).
+- [Venda com pagamento misto reconciliada](evidencias/venda-mista.png).
+- [Compras e validade](evidencias/compras-validade.png), [ficha técnica](evidencias/ficha-tecnica.png), [relatórios de estoque](evidencias/relatorios-estoque.png) e [DRE](evidencias/dre.png).
+- [Colaboradores](evidencias/colaboradores.png) e [Central de Impressão](evidencias/central-impressao.png).

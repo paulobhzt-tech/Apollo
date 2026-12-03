@@ -1,0 +1,70 @@
+{
+  "tested_sha": "49af9b0a676ee9db90f6f0f03bbb64b82f4d4a98",
+  "read_phases": [
+    {
+      "sessions": 10,
+      "duration_seconds": 30,
+      "requests": 2446,
+      "throughput_rps": 81.39301767186092,
+      "p50_seconds": 0.014499625999974342,
+      "p99_seconds": 0.14496671100005187,
+      "p95_seconds": 0.07825297099998352,
+      "max_seconds": 0.2003883099999939,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 30,
+      "duration_seconds": 30,
+      "requests": 6396,
+      "throughput_rps": 212.46500583220964,
+      "p50_seconds": 0.03844670600005884,
+      "p99_seconds": 0.17175983200002065,
+      "p95_seconds": 0.10175494700001764,
+      "max_seconds": 0.23623608299999432,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 50,
+      "duration_seconds": 30,
+      "requests": 8373,
+      "throughput_rps": 277.55381215124953,
+      "p50_seconds": 0.07847251800001231,
+      "p99_seconds": 0.1927219619999505,
+      "p95_seconds": 0.15444556499994633,
+      "max_seconds": 0.26818029199989724,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    },
+    {
+      "sessions": 100,
+      "duration_seconds": 30,
+      "requests": 10408,
+      "throughput_rps": 344.05304959128523,
+      "p50_seconds": 0.19366916299998138,
+      "p99_seconds": 0.3260234480000008,
+      "p95_seconds": 0.2906171390000054,
+      "max_seconds": 0.3924965300000167,
+      "errors": [],
+      "error_rate": 0.0,
+      "disconnects": 0
+    }
+  ],
+  "financial": {
+    "financial_p95_seconds": 0.6955112050000025,
+    "financial_p50_seconds": 0.5448803990000215,
+    "financial_p99_seconds": 0.7029253980000476,
+    "replays": 25,
+    "financial_http_errors": 0,
+    "concurrent_requests": 50,
+    "unique_sales": 25,
+    "stock_before": 100.0,
+    "stock_after": 75.0,
+    "cash_expected": 125,
+    "cash_difference": 0.0
+  }
+}

@@ -18,3 +18,7 @@ O CP00 foi criado no SHA publicado da P64.26, `1cb9ee605f69d38e0105a272b35ef9399
 A restauração do CP00 foi ensaiada em clone independente. A verificação SHA-256, o SHA de HEAD e `git fsck --full` passaram. SHA-256 do bundle `e8d961ba601c9168709a0c43ff1993fcb4e29f0900d9ced21c4861e3673c4896`.
 
 Para reproduzir, crie uma referência local para o SHA do CP00, rode `git bundle create Apollo-CP00.bundle checkpoint/p64-27-cp00`, gere um manifesto com `sha256sum` e restaure com `git clone -b checkpoint/p64-27-cp00 Apollo-CP00.bundle Apollo-restaurado`. Confira o manifesto, a integridade do Git e o SHA restaurado antes de usá-lo.
+
+A segunda revisão funcional, `cb123f534c67cee361aa63adf759692097f49682`, tem build e manifesto próprios. O [pacote Docker](https://github.com/paulobhzt-tech/Apollo/actions/runs/47050339511/artifacts/15693390122) inclui o bundle da revisão, restaurado na CI, e a imagem de rollback fixada na P64.33. O commit posterior de documentação registra as evidências dos SHAs de execução.
+
+O bundle da revisão de login `796e6745d57135f51b6c3125d6f7450f41ebd613` foi recriado, restaurado em repositório independente e conferido por `git fsck --full` e pelo SHA da árvore. SHA-256 `2d17afe4ee20b90274060ef67b67f736a3aaec2d8fade73804f5fc7c90a8eb3b`.

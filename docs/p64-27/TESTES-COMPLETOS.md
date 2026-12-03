@@ -8,7 +8,7 @@ A revisão funcional `49af9b0a676ee9db90f6f0f03bbb64b82f4d4a98` foi compilada e 
 | Frontend, Vitest | 72 | 0 | 0 |
 | Chromium, Playwright | 6 | 0 | 0 |
 
-O Playwright cobriu perda da resposta após commit, cadastro e revogação de terminal, 182 pares de resolução e zoom, captura de doze módulos, quitação independente com estorno e modo maximizado do balcão. A primeira tentativa de casos administrativos usou a configuração incompleta do helper de MFA. O reteste com o helper de laboratório corretamente habilitado passou os cinco casos repetidos. O caso de perda da resposta passou na primeira execução.
+O Playwright cobriu perda da resposta após commit, cadastro e revogação de terminal, 182 pares de resolução e zoom, captura de doze módulos, quitação independente com estorno e modo maximizado do balcão. A primeira tentativa encerrou com 2 casos aprovados e 4 falhas de configuração do helper de MFA nos casos administrativos. O reteste com o helper de laboratório corretamente habilitado passou os cinco casos repetidos. O caso de perda da resposta passou na primeira execução.
 
 [Manifesto Web verificado](evidencias/build-integrity.json) · [Capturas](PREVIAS-VISUAIS.md)
 
@@ -17,3 +17,36 @@ O caso transacional do balcão confirma que uma prévia desatualizada não grava
 A revisão dos arquivos de CI passou no Actionlint. A CI organiza os jobs de navegador, Docker, instalador Windows em canal de teste, Print Agent e restauração fictícia. Resultados remotos devem ser conferidos pelo SHA da execução.
 
 [Execuções de GitHub Actions](https://github.com/paulobhzt-tech/Apollo/actions?query=branch%3Afeat%2Fp64-27-finalizacao-operacional-definitiva)
+
+
+## Segunda revisão funcional
+
+O SHA `cb123f534c67cee361aa63adf759692097f49682` unificou o cálculo de quantidades fracionárias entre a prévia, a divisão, a junção de mesas e a quitação. Nessa revisão passaram 527 testes de backend, 72 de frontend e sete casos de Chromium, incluindo atendimento mobile emulado, interrupção HTTPS do PWA, perda de resposta e quitação independente. O manifesto Web de 103 arquivos também foi verificado. [Manifesto da segunda revisão](evidencias/build-integrity-centavos.json)
+
+A carga progressiva da primeira revisão executou 30 segundos por fase, em Linux com banco fictício separado.
+
+| Sessões | Leituras | P95 | Erros HTTP e desconexões |
+| ---: | ---: | ---: | ---: |
+| 10 | 2.446 | 78 ms | 0 |
+| 30 | 6.396 | 102 ms | 0 |
+| 50 | 8.373 | 154 ms | 0 |
+| 100 | 10.408 | 291 ms | 0 |
+
+As 50 requisições financeiras simultâneas produziram 25 vendas únicas e 25 reenvios do recibo, com estoque de 100 para 75 e diferença de caixa de R$ 0,00. [Métricas da carga](evidencias/carga-local.json)
+
+O ensaio de seis operadores da segunda revisão incluiu dois caixas, três garçons, administrador, filas fictícias de cozinha e bar, reenvio offline, recuperação após reinício do backend e R$ 0,00 de diferença nos dois caixas. Os aceites de impressão do ensaio vieram de agentes fictícios. [Resultado do ensaio](evidencias/seis-operadores.json)
+
+## Correção de acesso
+
+A matriz da revisão anterior registrou interceptação intermitente do botão Entrar por uma camada invisível do diálogo. O SHA `796e6745d57135f51b6c3125d6f7450f41ebd613` mantém o foco no formulário e usa a camada de fundo já visível para o diálogo de login. Validação em Chromium aprovou clique em desktop, clique a 175% em 800 × 600, toque em Pixel 5 emulado e cinco regressões de PWA, MFA, garçom mobile e balcão. Os 72 testes Vitest passaram e os 103 arquivos do build foram verificados. [Manifesto dessa revisão](evidencias/build-integrity-login.json) · [Matriz remota dessa revisão](https://github.com/paulobhzt-tech/Apollo/actions/runs/47051575229)
+
+A matriz remota da revisão de login registrou Chrome 12, Edge 12, Firefox 8, WebKit 8, Android emulado 6 e Chromium 17 testes aprovados, mais quatro cenários de interrupção HTTPS em Chromium. A compilação dos pacotes e o instalador virtual Windows 2022/2025 passaram no mesmo SHA. [Matriz remota](https://github.com/paulobhzt-tech/Apollo/actions/runs/47051575229)
+
+
+A comparação de desempenho da revisão de login encontrou uma falha no script de medição, que referenciava a API de tempo do Node dentro do navegador. O ajuste em `1c64b1df9d857599df8e0d62f0762284b6a096b8` usa `window.performance` no navegador. O reteste local passou tanto na P64.32 quanto na candidata. Na amostra com CPU do navegador limitada a 4×, o JavaScript inicial observado foi de 1.640.641 para 614.134 bytes. A abertura inicial do PDV e de Mesas foi mais lenta na candidata nessa amostra. [Métricas da comparação](evidencias/desempenho-lite.json) · [Manifesto final do build Web](evidencias/build-integrity-final.json)
+
+O diagnóstico `Page.getInstallabilityErrors` do Chromium Linux retornou zero erros para o build final servido por HTTPS no laboratório. A instalação e o uso em aparelhos físicos continuam como etapas de homologação. [Diagnóstico de instalabilidade](evidencias/pwa-instalabilidade.json)
+
+## CI do SHA final do código
+
+O [workflow final](https://github.com/paulobhzt-tech/Apollo/actions/runs/47052971482) terminou com sucesso. A bateria em Chromium registrou 17 casos funcionais, quatro casos de interrupção HTTPS e dois casos de comparação de desempenho. A matriz completa somou 69 execuções Playwright aprovadas. Os 527 testes de backend também passaram no job Chromium, com zero testes ignorados na bateria descartável.

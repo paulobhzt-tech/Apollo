@@ -1,0 +1,38 @@
+{
+  "runs": [
+    {
+      "sha": "d7c6e096c54a55d6c1a18fd9c7cd5b79417a9907",
+      "side": "p6432",
+      "cpuThrottling": 4,
+      "advertisedDeviceMemoryGiB": null,
+      "initialJsBytes": 1640641,
+      "timingsMs": {
+        "loginVisible": 1067,
+        "pdvVisible": 519,
+        "productSearch": 109,
+        "addItem": 166,
+        "paymentVisible": 193,
+        "tablesVisible": 608,
+        "tablesManualRefresh": 119
+      },
+      "automaticTablePollsObserved": 3
+    },
+    {
+      "sha": "1c64b1df9d857599df8e0d62f0762284b6a096b8",
+      "side": "p6427",
+      "cpuThrottling": 4,
+      "advertisedDeviceMemoryGiB": 4,
+      "initialJsBytes": 614134,
+      "timingsMs": {
+        "loginVisible": 821,
+        "pdvVisible": 1120,
+        "productSearch": 61,
+        "addItem": 157,
+        "paymentVisible": 187,
+        "tablesVisible": 1188,
+        "tablesManualRefresh": 100
+      },
+      "automaticTablePollsObserved": 3
+    }
+  ]
+}
