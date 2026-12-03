@@ -1,8 +1,15 @@
 import { ApiError } from "./api";
-import type { PayMethod, Role, Source } from "./types";
+import type { OrderItem, PayMethod, Role, Source } from "./types";
 
 const brlFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export const brl = (v: number) => brlFmt.format(v || 0);
+const saleQuantityFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
+const kilogramFormat = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+
+export function formatSaleQuantity(quantity: number, unit: OrderItem["sale_unit"] = "un"): string {
+  const formatter = unit === "kg" ? kilogramFormat : saleQuantityFormat;
+  return `${formatter.format(quantity)} ${unit === "un" ? "un." : unit}`;
+}
 export const fmtDateTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
 export const fmtTime = (iso: string | null) =>

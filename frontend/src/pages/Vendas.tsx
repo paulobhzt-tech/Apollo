@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiGet, apiPost } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { brl, canCancel, errMsg, fmtDateTime, payLabel, SOURCE_LABEL } from "@/lib/format";
+import { brl, canCancel, errMsg, fmtDateTime, formatSaleQuantity, payLabel, SOURCE_LABEL } from "@/lib/format";
 import { queryClient } from "@/lib/queryClient";
 import type { Order, OrderItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -72,6 +72,13 @@ export default function Vendas() {
     matchesOrderNumber(order) || (!exactNumber && item.name.toLowerCase().includes(s));
   const sales = orders.filter((order) => matchesOrderNumber(order) || order.items.some((item) => matchesItem(order, item)));
   const items = sales.flatMap((o) => o.items.filter((item) => matchesItem(o, item)).map((i) => ({ o, i })));
+  const quantities = new Map<NonNullable<OrderItem["sale_unit"]>, number>();
+  for (const { i } of items) {
+    if (i.cancelled) continue;
+    const unit = i.sale_unit ?? "un";
+    quantities.set(unit, (quantities.get(unit) ?? 0) + i.qty);
+  }
+  const quantitySummary = [...quantities].map(([unit, qty]) => formatSaleQuantity(qty, unit)).join(" · ");
   const detail = sales.find((order) => order.id === selectedSale) ?? sales[0];
   const paid = sales.filter((o) => o.status === "pago");
   const refunded = sales.reduce((t, o) => t + (o.status === "cancelado" && o.paid_at ? o.total : 0) + o.refunded_total, 0);
@@ -112,7 +119,7 @@ export default function Vendas() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Vendas listadas" value={String(sales.length)} testid="history-count" />
         <Stat label="Pagas" value={brl(paid.reduce((t, o) => t + o.total, 0))} hint={`${paid.length} pedidos`} testid="history-paid-total" />
-        <Stat label="Itens vendidos" value={String(items.filter(({ i }) => !i.cancelled).reduce((t, { i }) => t + i.qty, 0))} testid="history-items-count" />
+        <Stat label="Itens vendidos" value={quantitySummary || "0"} testid="history-items-count" />
         <Stat label="Estornado" value={brl(refunded)} testid="history-refunded" accent="text-red-700 dark:text-red-300" />
       </div>
       <Tabs defaultValue="itens">
@@ -131,7 +138,7 @@ export default function Vendas() {
                     <TableCell label="Produto" className={cn("text-foreground", i.cancelled && "line-through")}>
                       {i.name}{i.cancelled && <span className="block text-xs text-red-700 dark:text-red-300 no-underline">Cancelado: {i.cancel_reason}</span>}
                     </TableCell>
-                    <TableCell label="Quantidade" className="text-right font-mono">{i.qty}</TableCell>
+                    <TableCell label="Quantidade" className="text-right font-mono">{formatSaleQuantity(i.qty, i.sale_unit)}</TableCell>
                     <TableCell label="Valor" className="text-right font-mono">{brl(i.qty * i.unit_price)}</TableCell>
                     <TableCell label="Origem" className="text-foreground">{origin(o)}</TableCell>
                     <TableCell label="Pedido"><span className="font-mono">#{o.number}</span> <Badge variant="outline" className={orderBadge(o).cls}>{orderBadge(o).label}</Badge></TableCell>
@@ -189,7 +196,7 @@ function SaleDetails({ order: o, onRequest }: { order: Order; onRequest: (target
       <ul className="mt-2 space-y-0.5 text-sm">
         {o.items.map((i) => (
           <li key={i.id} className={cn("flex justify-between gap-2 wrap-anywhere", i.cancelled && "text-muted-foreground line-through")}>
-            <span>{i.qty}x {i.name}</span><span className="font-mono">{brl(i.qty * i.unit_price)}</span>
+            <span>{formatSaleQuantity(i.qty, i.sale_unit)} · {i.name}</span><span className="font-mono">{brl(i.qty * i.unit_price)}</span>
           </li>
         ))}
       </ul>
@@ -236,7 +243,7 @@ function ReasonDialog({ target, allowed, onClose }: { target: Target | null; all
       <DialogContent className="border-white/10 bg-elevated sm:max-w-md" data-testid="refund-dialog">
         <DialogHeader>
           <DialogTitle className="font-heading text-foreground">
-            {target?.kind === "order" ? `Estornar venda #${target.order.number}` : `Cancelar ${target?.kind === "item" ? `${target.item.qty}x ${target.item.name}` : ""}`}
+            {target?.kind === "order" ? `Estornar venda #${target.order.number}` : `Cancelar ${target?.kind === "item" ? `${formatSaleQuantity(target.item.qty, target.item.sale_unit)} · ${target.item.name}` : ""}`}
           </DialogTitle>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
