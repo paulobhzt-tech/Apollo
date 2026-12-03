@@ -83,7 +83,8 @@ try {
     $fixtureScript = Join-Path $PSScriptRoot 'smoke-connection-server.js'
     $fixtureOut = Join-Path $env:RUNNER_TEMP 'apollo-smoke-fixture-out.txt'
     $fixtureErr = Join-Path $env:RUNNER_TEMP 'apollo-smoke-fixture-err.txt'
-    $fixture = Start-Process -FilePath (Get-Command node -CommandType Application).Source `
+    $node = Get-Command node -CommandType Application | Select-Object -First 1
+    $fixture = Start-Process -FilePath $node.Source `
       -ArgumentList @('"' + $fixtureScript + '"', '"' + $portFile + '"') -PassThru `
       -RedirectStandardOutput $fixtureOut -RedirectStandardError $fixtureErr
     try {
