@@ -1,5 +1,18 @@
 # Checkpoints P64.27
 
+## Checkpoint desta execução
+
+| Referência | SHA |
+| --- | --- |
+| Build anterior informado | `3162be2b7cd3994b12060c47659283e1efe97daa` |
+| P64.26 informada | `1cb9ee605f69d38e0105a272b35ef939994303a0` |
+| Base inicial efetiva P64.33 | `647a546bfdc0dd752e15c3eba69aee39c55d1df0` |
+| Revisão funcional compilada e testada localmente | `49af9b0a676ee9db90f6f0f03bbb64b82f4d4a98` |
+
+O bundle inicial foi verificado e clonado em um diretório novo com checkout explícito da branch. `git fsck --full`, SHA do commit e SHA da árvore coincidiram. SHA-256 do bundle inicial `2f86af93cbf319db345b774f836e7c8b6e02f925b4120c218a29708594c43837`. A ponta publicada inclui também a documentação e a configuração de CI.
+
+## Checkpoint da execução anterior
+
 O CP00 foi criado no SHA publicado da P64.26, `1cb9ee605f69d38e0105a272b35ef939994303a0`. O SHA anteriormente testado é `3162be2b7cd3994b12060c47659283e1efe97daa`. Entre eles existem três commits que afetam documentação, evidências e o workflow de carga. O diff de backend, frontend, desktop, testes e ferramentas está vazio.
 
 A restauração do CP00 foi ensaiada em clone independente. A verificação SHA-256, o SHA de HEAD e `git fsck --full` passaram. SHA-256 do bundle `e8d961ba601c9168709a0c43ff1993fcb4e29f0900d9ced21c4861e3673c4896`.
