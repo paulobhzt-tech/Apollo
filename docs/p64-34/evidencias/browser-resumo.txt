@@ -1,0 +1,16 @@
+  ✓  1 [desktop] › e2e/p63-visual.spec.ts:13:7 › audit the Apollo routes in dark theme (39.3s)
+  ✓  2 [desktop] › e2e/p63-visual.spec.ts:13:7 › audit the Apollo routes in light theme (28.1s)
+  ✓  3 [desktop] › e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom (25.8s)
+  ✘  4 [desktop] › e2e/p6422-desktop-mobile.spec.ts:4:5 › preserva catálogo, rascunho e ações nas cinco larguras de atendimento (9.5s)
+  ✓  5 [desktop] › e2e/p6422-desktop-mobile.spec.ts:55:5 › garçom envia uma comanda pelo celular sem acesso a custos (4.8s)
+  ✓  6 [desktop] › e2e/p6426-bill-settlement.spec.ts:4:5 › confirma e estorna cotas independentes com reenvio e estoque único (15.9s)
+  1) [desktop] › e2e/p6422-desktop-mobile.spec.ts:4:5 › preserva catálogo, rascunho e ações nas cinco larguras de atendimento
+    Error: expect(locator).toBeEnabled() failed
+        at /workspace/work/Apollo/tests/e2e/p6422-desktop-mobile.spec.ts:17:22
+  1 failed
+    [desktop] › e2e/p6422-desktop-mobile.spec.ts:4:5 › preserva catálogo, rascunho e ações nas cinco larguras de atendimento
+  5 passed (2.1m)
+
+Repetição com nome exclusivo para o produto fracionado:
+  ✓  1 [desktop] › e2e/p6422-desktop-mobile.spec.ts:4:5 › preserva catálogo, rascunho e ações nas cinco larguras de atendimento (6.9s)
+  1 passed (8.2s)

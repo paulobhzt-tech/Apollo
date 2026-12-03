@@ -1,0 +1,3 @@
+# Homologacao Fisica
+
+**Etapa inicial no Windows 11 experimental.** Baixe o [artefato do instalador](https://github.com/paulobhzt-tech/Apollo/actions/runs/47151237340) e extraia em uma pasta de laboratório. No PowerShell dessa pasta, execute `Get-FileHash -Algorithm SHA256 .\Apollo-PDV-Setup.exe` e `Get-AuthenticodeSignature .\Apollo-PDV-Setup.exe | Select-Object Status`. Compare o hash com o manifesto do pacote e registre o resultado junto da versão do Windows. Com a identidade confirmada, prossiga com o [fluxo físico de laboratório](../p64-32/HOMOLOGACAO-FISICA.md), usando dois caixas, dois dispositivos móveis, KDS e Epson, exclusivamente com dados fictícios. Exporte os registros sem identificadores pessoais.

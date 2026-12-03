@@ -1,0 +1,56 @@
+2026-12-03T16:38:58Z
+mongod cumulative_cpu_percent=2.5 rss_KiB=179376
+uvicorn cumulative_cpu_percent=82.8 rss_KiB=79916
+database_directory_KiB=312088
+2026-12-03T16:39:08Z
+mongod cumulative_cpu_percent=2.7 rss_KiB=185384
+uvicorn cumulative_cpu_percent=92.7 rss_KiB=86560
+database_directory_KiB=313152
+2026-12-03T16:39:18Z
+mongod cumulative_cpu_percent=2.8 rss_KiB=177688
+uvicorn cumulative_cpu_percent=95.2 rss_KiB=94588
+database_directory_KiB=313156
+2026-12-03T16:39:28Z
+mongod cumulative_cpu_percent=2.8 rss_KiB=178120
+uvicorn cumulative_cpu_percent=96.4 rss_KiB=105236
+database_directory_KiB=313156
+2026-12-03T16:39:38Z
+mongod cumulative_cpu_percent=3.1 rss_KiB=178796
+uvicorn cumulative_cpu_percent=88.6 rss_KiB=112920
+database_directory_KiB=313168
+2026-12-03T16:39:48Z
+mongod cumulative_cpu_percent=3.4 rss_KiB=178836
+uvicorn cumulative_cpu_percent=79.2 rss_KiB=113020
+database_directory_KiB=313168
+2026-12-03T16:39:59Z
+mongod cumulative_cpu_percent=3.7 rss_KiB=173624
+uvicorn cumulative_cpu_percent=72.7 rss_KiB=113032
+database_directory_KiB=313184
+2026-12-03T16:40:09Z
+mongod cumulative_cpu_percent=4.3 rss_KiB=175320
+uvicorn cumulative_cpu_percent=70.8 rss_KiB=113884
+database_directory_KiB=314212
+2026-12-03T16:40:19Z
+mongod cumulative_cpu_percent=4.9 rss_KiB=173840
+uvicorn cumulative_cpu_percent=71.1 rss_KiB=113884
+database_directory_KiB=314240
+2026-12-03T16:40:29Z
+mongod cumulative_cpu_percent=5.5 rss_KiB=174052
+uvicorn cumulative_cpu_percent=71.1 rss_KiB=113884
+database_directory_KiB=314240
+2026-12-03T16:40:39Z
+mongod cumulative_cpu_percent=6.1 rss_KiB=174096
+uvicorn cumulative_cpu_percent=72.2 rss_KiB=114376
+database_directory_KiB=314244
+2026-12-03T16:40:49Z
+mongod cumulative_cpu_percent=6.8 rss_KiB=172504
+uvicorn cumulative_cpu_percent=73.5 rss_KiB=114388
+database_directory_KiB=314244
+2026-12-03T16:40:59Z
+mongod cumulative_cpu_percent=7.5 rss_KiB=171600
+uvicorn cumulative_cpu_percent=74.4 rss_KiB=114416
+database_directory_KiB=314244
+2026-12-03T16:41:09Z
+mongod cumulative_cpu_percent=8.2 rss_KiB=171864
+uvicorn cumulative_cpu_percent=75.7 rss_KiB=117316
+database_directory_KiB=314396

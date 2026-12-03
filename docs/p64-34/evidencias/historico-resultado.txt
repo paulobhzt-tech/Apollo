@@ -1,0 +1,1 @@
+PASS: API de venda, R$ 52,00, quantidade por unidade, F3 e dois temas
