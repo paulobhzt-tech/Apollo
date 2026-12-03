@@ -48,9 +48,9 @@ export default function Kds() {
   const [phase, setPhase] = useState("all");
   const [oldestFirst, setOldestFirst] = useState(true);
   const [, tick] = useState(0);
-  const tickets = useQuery({ queryKey: ["kds"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 5000 });
+  const tickets = useQuery({ queryKey: ["kds"], queryFn: ({ signal }) => apiGet<KitchenTicket[]>("/kds/tickets", signal), refetchInterval: 5000 });
   const delivered = useQuery({
-    queryKey: ["kds", "delivered"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets?delivered=true"),
+    queryKey: ["kds", "delivered"], queryFn: ({ signal }) => apiGet<KitchenTicket[]>("/kds/tickets?delivered=true", signal),
     enabled: history || phase === "entregue", refetchInterval: 8000,
   });
   const seen = useRef<Set<string> | null>(null);

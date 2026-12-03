@@ -52,6 +52,7 @@ export default defineConfig(async () => {
   const emergentOverlay = await loadEmergentOverlay();
   const visualEditsPlugin = await loadVisualEdits();
   return {
+    build: { manifest: true },
     plugins: [
       react(),
       tailwindcss(),

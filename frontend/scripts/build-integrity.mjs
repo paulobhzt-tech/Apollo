@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = path.resolve('dist');
@@ -27,6 +27,29 @@ async function files(dir) {
 // responses in its cache. Each build owns a distinct, complete asset set.
 const workerPath = path.join(root, 'sw.js');
 const worker = await readFile(workerPath, 'utf8');
+const graphPath = path.join(root, '.vite', 'manifest.json');
+const graph = JSON.parse(await readFile(graphPath, 'utf8'));
+await unlink(graphPath);
+const offlinePages = new Set(['Dashboard', 'Pdv', 'Mesas', 'OfflineTables']);
+const offlineChunks = new Set();
+const visited = new Set();
+const precacheFiles = new Set(['/index.html', '/offline.html', '/manifest.webmanifest', '/apple-touch-icon.png']);
+function includeChunk(key) {
+  if (visited.has(key)) return;
+  const chunk = graph[key];
+  if (!chunk) throw new Error('Offline dependency missing from build graph: ' + key);
+  visited.add(key);
+  for (const file of [chunk.file, ...(chunk.css ?? []), ...(chunk.assets ?? [])]) {
+    precacheFiles.add('/' + file);
+  }
+  for (const dependency of chunk.imports ?? []) includeChunk(dependency);
+}
+for (const [key, chunk] of Object.entries(graph)) {
+  const module = path.posix.basename(key, '.tsx');
+  if (offlinePages.has(module)) offlineChunks.add(module);
+  if (chunk.isEntry || offlineChunks.has(module)) includeChunk(key);
+}
+if (offlineChunks.size !== offlinePages.size) throw new Error('Offline pages missing from the Vite build graph');
 const publicFiles = (await files(root))
   .map(file => '/' + path.relative(root, file).split(path.sep).join('/'))
   .filter(file => file.startsWith('/assets/'));
@@ -40,8 +63,12 @@ for (const file of publicFiles) {
   precache[file] = 'sha256-' + digest;
   version.update(file).update(digest);
 }
+for (const file of precacheFiles) {
+  if (!precache[file]) throw new Error('Offline asset is neither public nor hashed: ' + file);
+}
 await writeFile(workerPath, worker
-  .replace('/* BUILD_CACHE */ null', JSON.stringify('apollo-public-v5-' + version.digest('hex')))
+  .replace('/* BUILD_CACHE */ null', JSON.stringify('apollo-public-v6-' + version.digest('hex')))
+  .replace('/* BUILD_PRECACHE */ null', JSON.stringify([...precacheFiles].sort()))
   .replace('/* BUILD_ASSETS */ null', JSON.stringify(precache)));
 
 const hashes = {};

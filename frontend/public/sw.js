@@ -1,21 +1,35 @@
 /* Only the static, public build is cached. API and session data stay out of CacheStorage. */
 const CACHE = /* BUILD_CACHE */ null;
 const ASSETS = /* BUILD_ASSETS */ null;
+const PRECACHE = /* BUILD_PRECACHE */ null;
 const SHELL_ROUTES = new Set(['/', '/login', '/pdv', '/mesas', '/comanda-mobile', '/mesas-offline']);
 
 self.addEventListener('install', event => {
   // Let open tabs finish with the worker and assets they loaded.
   event.waitUntil((async () => {
-    if (!CACHE || !ASSETS) throw new Error('Apollo: missing build asset list');
+    if (!CACHE || !ASSETS || !PRECACHE) throw new Error('Apollo: missing build asset list');
     const cache = await caches.open(CACHE);
-    await cache.addAll(Object.entries(ASSETS).map(([url, integrity]) => new Request(url, {
+    await cache.addAll(PRECACHE.map(url => new Request(url, {
       cache: 'reload',
       credentials: 'omit',
       redirect: 'error',
-      integrity,
+      integrity: ASSETS[url],
     })));
   })());
 });
+
+async function staticAsset(pathname) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(pathname);
+  if (cached) return cached;
+  const response = await fetch(pathname, {
+    cache: 'reload', credentials: 'omit', redirect: 'error', integrity: ASSETS[pathname],
+  });
+  if (response.ok) {
+    await cache.put(pathname, response.clone()).catch(() => {});
+  }
+  return response;
+}
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -63,11 +77,6 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith(navigate(request, pathname));
   } else if (Object.hasOwn(ASSETS, pathname)) {
-    event.respondWith(caches.open(CACHE).then(cache => cache.match(pathname)).then(response => response || fetch(request, {
-      cache: 'reload',
-      credentials: 'omit',
-      redirect: 'error',
-      integrity: ASSETS[pathname],
-    })));
+    event.respondWith(staticAsset(pathname));
   }
 });

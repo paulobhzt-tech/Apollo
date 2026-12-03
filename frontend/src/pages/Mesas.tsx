@@ -108,7 +108,7 @@ export default function Mesas() {
     const timer = window.setInterval(() => setClock(Date.now()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
-  const tables = useQuery({ queryKey: ["tables"], queryFn: () => apiGet<Table[]>("/tables"), refetchInterval: 8000, refetchOnWindowFocus: "always" });
+  const tables = useQuery({ queryKey: ["tables"], queryFn: ({ signal }) => apiGet<Table[]>("/tables", signal), refetchInterval: 8000, refetchOnWindowFocus: "always" });
   const splitAlerts = useQuery({
     queryKey: ["pending-split-requests"],
     queryFn: () => apiGet<{ table_id: string; number: number; kind: string; subtotal: number }[]>("/tables/split-requests/pending"),
@@ -117,7 +117,7 @@ export default function Mesas() {
   });
   const pendingSplits = splitAlerts.data ?? [];
   const [showReady, setShowReady] = useState(true);
-  const readyTickets = useQuery({ queryKey: ["waiter-ready-tickets"], queryFn: () => apiGet<KitchenTicket[]>("/kds/tickets"), refetchInterval: 5000 });
+  const readyTickets = useQuery({ queryKey: ["waiter-ready-tickets"], queryFn: ({ signal }) => apiGet<KitchenTicket[]>("/kds/tickets", signal), refetchInterval: 5000 });
   const [selId, setSelId] = useState<string | null>(null);
   const [drafts, setDrafts] = useOperatorDraft<Record<string, Pending[]>>(`apollo-table-drafts:${me?.id}`, {});
   useEffect(() => {
@@ -528,8 +528,8 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
     enabled: !!table.order_id,
     refetchInterval: 8000,
   });
-  const products = useQuery({ queryKey: ["products"], queryFn: () => apiGet<Product[]>("/products") });
-  const categories = useQuery({ queryKey: ["categories"], queryFn: () => apiGet<Category[]>("/categories") });
+  const products = useQuery({ queryKey: ["products"], queryFn: ({ signal }) => apiGet<Product[]>("/products", signal) });
+  const categories = useQuery({ queryKey: ["categories"], queryFn: ({ signal }) => apiGet<Category[]>("/categories", signal), staleTime: 60_000 });
   const [people, setPeople] = useState("2");
   const [name, setName] = useState("");
   const pending = draft ?? [];

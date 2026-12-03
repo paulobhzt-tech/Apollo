@@ -22,7 +22,7 @@ const inv = () => { void queryClient.invalidateQueries({ queryKey: ["cash"] }); 
 export default function Caixa() {
   const { workspaceOnly, focusControl } = useWorkspaceFocus();
   const { offline, queue, rejected } = useOffline();
-  const current = useQuery({ queryKey: ["cash", "current"], queryFn: () => apiGet<CashSession | null>("/cash/current"), refetchInterval: 15000 });
+  const current = useQuery({ queryKey: ["cash", "current"], queryFn: ({ signal }) => apiGet<CashSession | null>("/cash/current", signal), refetchInterval: 15000 });
   const [historyStart, setHistoryStart] = useState("");
   const [historyEnd, setHistoryEnd] = useState("");
   const validHistory = !historyStart || !historyEnd || historyStart <= historyEnd;

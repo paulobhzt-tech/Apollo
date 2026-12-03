@@ -32,9 +32,9 @@ function PdvWorkspace() {
   const { data: me } = useMe();
   const draftKey = `apollo-pdv-draft:${me?.id}`;
   const { offline, queue, context } = useOffline();
-  const products = useQuery({ queryKey: ["products"], queryFn: () => apiGet<Product[]>("/products") });
-  const cash = useQuery({ queryKey: ["cash", "current"], queryFn: () => apiGet<CashSession | null>("/cash/current"), enabled: Boolean(me) });
-  const categories = useQuery({ queryKey: ["categories"], queryFn: () => apiGet<Category[]>("/categories") });
+  const products = useQuery({ queryKey: ["products"], queryFn: ({ signal }) => apiGet<Product[]>("/products", signal) });
+  const cash = useQuery({ queryKey: ["cash", "current"], queryFn: ({ signal }) => apiGet<CashSession | null>("/cash/current", signal), enabled: Boolean(me) });
+  const categories = useQuery({ queryKey: ["categories"], queryFn: ({ signal }) => apiGet<Category[]>("/categories", signal), staleTime: 60_000 });
   const [cart, setCart] = useOperatorDraft<CartLine[]>(`${draftKey}:items`, []);
   const [customer, setCustomer] = useOperatorDraft(`${draftKey}:customer`, "");
   const [kitchen, setKitchen] = useOperatorDraft(`${draftKey}:kitchen`, true);

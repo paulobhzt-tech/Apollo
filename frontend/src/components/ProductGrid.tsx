@@ -93,7 +93,7 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
           >
             {!listMode && p.image && (
               <div className="aspect-[2/1] overflow-hidden bg-muted">
-                {p.image && <img src={p.image} alt={p.name} loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />}
+                {p.image && <img src={p.image} alt={p.name} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />}
               </div>
             )}
             <div className={cn("p-2 pr-9 pointer-coarse:pr-14", listMode && "flex flex-wrap items-center justify-between gap-2")}>

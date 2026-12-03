@@ -7,9 +7,10 @@ import { desktop, kv, type DesktopDisplayState } from "@/lib/desktop";
 const levels = Array.from({ length: 26 }, (_, index) => 50 + index * 5);
 const densities = { normal: "Automática", compact: "Compacto", spacious: "Confortável" } as const;
 type Density = keyof typeof densities;
-type Preferences = { zoom: number | "auto"; density: Density; lowEffects: boolean; collapseShortcuts: boolean };
+type PerformanceProfile = "auto" | "lite" | "standard";
+type Preferences = { performance: PerformanceProfile; zoom: number | "auto"; density: Density; lowEffects: boolean; collapseShortcuts: boolean };
 const storageKey = "apollo-display-preferences";
-const defaults: Preferences = { zoom: "auto", density: "normal", lowEffects: false, collapseShortcuts: true };
+const defaults: Preferences = { performance: "auto", zoom: "auto", density: "normal", lowEffects: false, collapseShortcuts: true };
 
 function readPreferences(): Preferences {
   try {
@@ -18,6 +19,7 @@ function readPreferences(): Preferences {
     return {
       zoom: zoom === "auto" || levels.includes(zoom) ? zoom : defaults.zoom,
       density: saved?.density === "compact" || saved?.density === "spacious" ? saved.density : defaults.density,
+      performance: saved?.performance === "lite" || saved?.performance === "standard" ? saved.performance : "auto",
       lowEffects: saved?.lowEffects === true,
       collapseShortcuts: saved?.collapseShortcuts !== false,
     };
@@ -55,6 +57,10 @@ export function DisplayPreferences({ children }: { children: ReactNode }) {
   const [native, setNative] = useState<DesktopDisplayState>();
   const [fullScreenError, setFullScreenError] = useState("");
   const bridge = desktop();
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const lite = preferences.performance === "lite" ||
+    (preferences.performance === "auto" && ((memory !== undefined && memory <= 4) || window.matchMedia("(prefers-reduced-motion: reduce)").matches));
+  const lowEffects = lite || preferences.lowEffects;
   const actual = preferences.zoom === "auto" ? 100 : preferences.zoom;
   const small = layout.width <= 1024 || layout.height < 720;
   const density = preferences.density === "normal" && preferences.zoom === "auto" && small ? "compact" : preferences.density;
@@ -115,11 +121,12 @@ export function DisplayPreferences({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.style.setProperty("--apollo-display-zoom", `${actual}%`);
     root.dataset.apolloDensity = density;
-    root.dataset.apolloLowEffects = String(preferences.lowEffects);
+    root.dataset.apolloLowEffects = String(lowEffects);
+    root.dataset.apolloPerformance = lite ? "lite" : "standard";
     root.dataset.apolloViewport = workPane ? "work-pane" : "flow";
     root.dataset.apolloEnvironment = bridge ? "windows" : layout.pwa ? "pwa" : "browser";
     root.dataset.apolloWindow = fullScreen ? "fullscreen" : native?.maximized ? "maximized" : native ? "restored" : "browser";
-  }, [actual, density, preferences.lowEffects, workPane, bridge, layout.pwa, fullScreen, native]);
+  }, [actual, density, lowEffects, lite, workPane, bridge, layout.pwa, fullScreen, native]);
 
   const update = (value: Partial<Preferences>) => {
     const next = { ...preferences, ...value };
@@ -178,6 +185,13 @@ export function DisplayControls() {
       </select>
       <Button type="button" variant="ghost" size="sm" aria-pressed={preferences.collapseShortcuts}
         onClick={() => update({ collapseShortcuts: !preferences.collapseShortcuts })}>Recolher atalhos automaticamente</Button>
+      <select aria-label="Perfil de desempenho" value={preferences.performance}
+        className="min-h-9 max-w-full rounded-md border border-border bg-elevated px-1.5 text-xs text-foreground"
+        onChange={event => update({ performance: event.target.value as PerformanceProfile })}>
+        <option value="auto">Desempenho automático</option>
+        <option value="lite">Apollo Lite</option>
+        <option value="standard">Desempenho padrão</option>
+      </select>
       <Button type="button" variant={preferences.lowEffects ? "secondary" : "ghost"} size="sm" aria-pressed={preferences.lowEffects}
         onClick={() => update({ lowEffects: !preferences.lowEffects })}>Reduzir efeitos</Button>
     </div>

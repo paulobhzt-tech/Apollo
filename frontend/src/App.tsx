@@ -1,40 +1,42 @@
+import { lazy, Suspense } from "react";
 import PwaUpdateNotice from "@/components/PwaUpdateNotice";
 import { DisplayPreferences } from "@/components/DisplayPreferences";
 import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import Login from "@/pages/Login";
-import OfflineTables from "@/pages/OfflineTables";
-import Auditoria from "@/pages/Auditoria";
-import HomologacaoFisica from "@/pages/HomologacaoFisica";
-import ApolloIA from "@/pages/ApolloIA";
-import Dashboard from "@/pages/Dashboard";
-import Pdv from "@/pages/Pdv";
-import Mesas from "@/pages/Mesas";
-import AdminMobile from "@/pages/AdminMobile";
-import Kds from "@/pages/Kds";
-import Delivery from "@/pages/Delivery";
-import Caixa from "@/pages/Caixa";
-import Notas from "@/pages/Notas";
-import Produtos from "@/pages/Produtos";
-import Estoque from "@/pages/Estoque";
-import Financeiro from "@/pages/Financeiro";
-import MusicaAoVivo from "@/pages/MusicaAoVivo";
-import Funcionarios from "@/pages/Funcionarios";
-import QrCodes from "@/pages/QrCodes";
-import Cardapio from "@/pages/Cardapio";
-import PedirDelivery from "@/pages/PedirDelivery";
-import Vendas from "@/pages/Vendas";
-import Fiado from "@/pages/Fiado";
-import Config from "@/pages/Config";
-import Impressao from "@/pages/Impressao";
-import Pessoas from "@/pages/Pessoas";
-import Contas from "@/pages/Contas";
-import FinCadastros from "@/pages/FinCadastros";
 import AppShell from "@/components/AppShell";
 import { NAV, homeFor, useMe } from "@/lib/auth";
 
 import { useSessionLock } from "@/lib/session";
+
+const OfflineTables = lazy(() => import("@/pages/OfflineTables"));
+const Auditoria = lazy(() => import("@/pages/Auditoria"));
+const HomologacaoFisica = lazy(() => import("@/pages/HomologacaoFisica"));
+const ApolloIA = lazy(() => import("@/pages/ApolloIA"));
+const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const Pdv = lazy(() => import("@/pages/Pdv"));
+const Mesas = lazy(() => import("@/pages/Mesas"));
+const AdminMobile = lazy(() => import("@/pages/AdminMobile"));
+const Kds = lazy(() => import("@/pages/Kds"));
+const Delivery = lazy(() => import("@/pages/Delivery"));
+const Caixa = lazy(() => import("@/pages/Caixa"));
+const Notas = lazy(() => import("@/pages/Notas"));
+const Produtos = lazy(() => import("@/pages/Produtos"));
+const Estoque = lazy(() => import("@/pages/Estoque"));
+const Financeiro = lazy(() => import("@/pages/Financeiro"));
+const MusicaAoVivo = lazy(() => import("@/pages/MusicaAoVivo"));
+const Funcionarios = lazy(() => import("@/pages/Funcionarios"));
+const QrCodes = lazy(() => import("@/pages/QrCodes"));
+const Cardapio = lazy(() => import("@/pages/Cardapio"));
+const PedirDelivery = lazy(() => import("@/pages/PedirDelivery"));
+const Vendas = lazy(() => import("@/pages/Vendas"));
+const Fiado = lazy(() => import("@/pages/Fiado"));
+const Config = lazy(() => import("@/pages/Config"));
+const Impressao = lazy(() => import("@/pages/Impressao"));
+const Pessoas = lazy(() => import("@/pages/Pessoas"));
+const Contas = lazy(() => import("@/pages/Contas"));
+const FinCadastros = lazy(() => import("@/pages/FinCadastros"));
 
 function AuthenticatedRoutes() {
   const locked = useSessionLock();
@@ -82,6 +84,7 @@ export default function App() {
     <DemoNotice />
     <PwaUpdateNotice />
     <div className="apollo-route">
+    <Suspense fallback={<div role="status" className="p-4">Carregando módulo…</div>}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/mesas-offline" element={<OfflineTables />} />
@@ -119,6 +122,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
     </div>
     </div>
     </DisplayPreferences>
