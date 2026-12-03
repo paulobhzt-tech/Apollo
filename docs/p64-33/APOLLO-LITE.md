@@ -6,7 +6,7 @@ Use o Windows de 4 processadores lógicos e 3,89 GB de RAM informados como clien
 
 Em **Visualização → Perfil de desempenho**, escolha **Apollo Lite** ou **Desempenho automático**. O automático usa a indicação de até 4 GiB do navegador ou a preferência por movimento reduzido. Em navegadores que omitem a memória, a seleção manual continua disponível. Os perfis mantêm o mesmo catálogo, pagamentos, filas e permissões.
 
-O login e o shell carregam primeiro. Os módulos entram por rota. O service worker instala o conjunto necessário ao shell offline, incluindo balcão, mesas e contingência. Outros módulos públicos são guardados quando acessados, com integridade conferida e cache separado por build. Dados de API e sessão ficam fora do CacheStorage. Consultas de leitura em mesas, KDS, balcão e caixa encaminham o sinal de cancelamento. A cadência de atualização ativa dos pedidos foi preservada.
+O login e o shell carregam primeiro. Os módulos entram por rota. O service worker instala o conjunto necessário ao shell offline, incluindo balcão, mesas e contingência. Outros módulos públicos são baixados por rota e usam o cache HTTP dos arquivos versionados, com integridade conferida. O CacheStorage guarda apenas o conjunto estático preparado na instalação e separado por build. Dados de API e sessão ficam fora do CacheStorage. Consultas de leitura em mesas, KDS, balcão e caixa encaminham o sinal de cancelamento. A cadência de atualização ativa dos pedidos foi preservada.
 
 ## Benchmark
 

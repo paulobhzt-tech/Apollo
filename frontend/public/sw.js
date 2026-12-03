@@ -9,12 +9,14 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     if (!CACHE || !ASSETS || !PRECACHE) throw new Error('Apollo: missing build asset list');
     const cache = await caches.open(CACHE);
-    await cache.addAll(PRECACHE.map(url => new Request(url, {
-      cache: 'reload',
-      credentials: 'omit',
-      redirect: 'error',
-      integrity: ASSETS[url],
-    })));
+    const selected = new Set(PRECACHE);
+    await cache.addAll(Object.entries(ASSETS).filter(([url]) => selected.has(url))
+      .map(([url, integrity]) => new Request(url, {
+        cache: 'reload',
+        credentials: 'omit',
+        redirect: 'error',
+        integrity,
+      })));
   })());
 });
 
@@ -22,13 +24,9 @@ async function staticAsset(pathname) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(pathname);
   if (cached) return cached;
-  const response = await fetch(pathname, {
-    cache: 'reload', credentials: 'omit', redirect: 'error', integrity: ASSETS[pathname],
+  return fetch(pathname, {
+    cache: 'force-cache', credentials: 'omit', redirect: 'error', integrity: ASSETS[pathname],
   });
-  if (response.ok) {
-    await cache.put(pathname, response.clone()).catch(() => {});
-  }
-  return response;
 }
 
 self.addEventListener('activate', event => {
