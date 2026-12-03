@@ -1,0 +1,2 @@
+git status --porcelain=v1: nenhuma alteração
+SHA inicial: 1cb9ee605f69d38e0105a272b35ef939994303a0

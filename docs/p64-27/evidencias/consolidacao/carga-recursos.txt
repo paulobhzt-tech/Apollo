@@ -1,0 +1,53 @@
+2026-12-03T15:50:10Z
+apollo-p6427-definitiva-mongo cpu=116.03% ram=2.233GiB / 8GiB
+uvicorn(cumulative) cpu%=91.5 rssKiB=93160
+2026-12-03T15:50:19Z
+apollo-p6427-definitiva-mongo cpu=116.92% ram=2.241GiB / 8GiB
+uvicorn(cumulative) cpu%=94.1 rssKiB=100572
+2026-12-03T15:50:28Z
+apollo-p6427-definitiva-mongo cpu=120.77% ram=2.249GiB / 8GiB
+uvicorn(cumulative) cpu%=95.5 rssKiB=107444
+2026-12-03T15:50:37Z
+apollo-p6427-definitiva-mongo cpu=75.33% ram=2.219GiB / 8GiB
+uvicorn(cumulative) cpu%=89.1 rssKiB=114512
+2026-12-03T15:50:46Z
+apollo-p6427-definitiva-mongo cpu=77.64% ram=2.221GiB / 8GiB
+uvicorn(cumulative) cpu%=81.0 rssKiB=114588
+2026-12-03T15:50:55Z
+apollo-p6427-definitiva-mongo cpu=77.80% ram=2.22GiB / 8GiB
+uvicorn(cumulative) cpu%=75.3 rssKiB=114596
+2026-12-03T15:51:04Z
+apollo-p6427-definitiva-mongo cpu=147.74% ram=2.198GiB / 8GiB
+uvicorn(cumulative) cpu%=71.9 rssKiB=115064
+2026-12-03T15:51:13Z
+apollo-p6427-definitiva-mongo cpu=165.11% ram=2.199GiB / 8GiB
+uvicorn(cumulative) cpu%=72.4 rssKiB=115064
+2026-12-03T15:51:23Z
+apollo-p6427-definitiva-mongo cpu=233.70% ram=2.201GiB / 8GiB
+uvicorn(cumulative) cpu%=72.6 rssKiB=115068
+2026-12-03T15:51:32Z
+apollo-p6427-definitiva-mongo cpu=157.83% ram=2.158GiB / 8GiB
+uvicorn(cumulative) cpu%=73.1 rssKiB=115072
+2026-12-03T15:51:41Z
+apollo-p6427-definitiva-mongo cpu=166.34% ram=2.164GiB / 8GiB
+uvicorn(cumulative) cpu%=74.1 rssKiB=115928
+2026-12-03T15:51:50Z
+apollo-p6427-definitiva-mongo cpu=211.83% ram=2.167GiB / 8GiB
+uvicorn(cumulative) cpu%=75.3 rssKiB=115932
+2026-12-03T15:52:30Z
+apollo-p6427-definitiva-mongo cpu=195.99% ram=2.182GiB / 8GiB
+uvicorn(cumulative) cpu%=79.4 rssKiB=118876
+2026-12-03T15:52:35Z
+apollo-p6427-definitiva-mongo cpu=57.74% ram=1.994GiB / 8GiB
+2026-12-03T15:52:40Z
+apollo-p6427-definitiva-mongo cpu=2.48% ram=1.982GiB / 8GiB
+2026-12-03T15:52:45Z
+apollo-p6427-definitiva-mongo cpu=3.62% ram=1.982GiB / 8GiB
+2026-12-03T15:52:50Z
+apollo-p6427-definitiva-mongo cpu=222.54% ram=2.428GiB / 8GiB
+2026-12-03T15:52:55Z
+apollo-p6427-definitiva-mongo cpu=219.57% ram=2.45GiB / 8GiB
+2026-12-03T15:53:00Z
+apollo-p6427-definitiva-mongo cpu=146.40% ram=2.462GiB / 8GiB
+2026-12-03T15:53:05Z
+apollo-p6427-definitiva-mongo cpu=16.83% ram=2.385GiB / 8GiB

@@ -50,3 +50,22 @@ O diagnóstico `Page.getInstallabilityErrors` do Chromium Linux retornou zero er
 ## CI do SHA final do código
 
 O [workflow final](https://github.com/paulobhzt-tech/Apollo/actions/runs/47052971482) terminou com sucesso. A bateria em Chromium registrou 17 casos funcionais, quatro casos de interrupção HTTPS e dois casos de comparação de desempenho. A matriz completa somou 69 execuções Playwright aprovadas. Os 527 testes de backend também passaram no job Chromium, com zero testes ignorados na bateria descartável.
+
+## Branch de consolidação
+
+| Execução | Resultado observado |
+| --- | --- |
+| Compilação Web/PWA e manifesto | Aprovada. Build funcional `3a00c95321fa29be1d9d5d3f94a2547bc0908548`. |
+| Bateria local em réplica MongoDB descartável | [527 testes e 3 subtestes aprovados](evidencias/consolidacao/backend-resumo.txt). Resultado dos quatro grupos: 492, 5, 23 e 7. |
+| Chromium nos dois temas, atalhos e estações operacionais | Seis testes aprovados na repetição. A comparação de Pix foi ignorada nessa rodada porque requer bancos separados para cada lado. |
+| Primeiras execuções no Chromium | Duas auditorias pararam no login antes da configuração da fixture MFA. O primeiro teste de contraste falhou ao tentar selecionar o tema pelo armazenamento do navegador. O teste passou após selecionar o tema pelo menu do Apollo. Uma execução parcial foi interrompida por falta de disco. |
+| Rollback Docker, bundle e empacotamento | [CI aprovada no build funcional](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142214741). |
+| Backup e restauração | [Restauração MongoDB local aprovada](evidencias/consolidacao/restore-resumo.txt) e [CI de backup externo fictício aprovada](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142214562). |
+| Segurança e compilação | [CI aprovada no build funcional](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142214653). |
+| Print Agent | [CI Windows aprovada no build funcional](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142214618). |
+| Carga 10, 30, 50 e 100 sessões | Workflow habilitado para a revisão `fd07d18cf3a19068adcf1ca54634fe6e15bd0a97`. [Execução e evidências](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142795074). |
+| Matriz de geometria no Chromium | 182 pares por fluxo em mesas e recebimento, nas sete resoluções, com zoom de 50% a 175% em passos de 5%. Passaram também os testes de cinco larguras de atendimento e Garçom Mobile. [Resultados](evidencias/consolidacao/geometria-resumo.txt) |
+| Carga local progressiva | 30 s por nível. p95 de 51, 181, 300 e 579 ms em 10, 30, 50 e 100 sessões. Zero erros e desconexões. 50 requisições financeiras concorrentes, 25 vendas únicas, 25 reenvios, diferença de R$ 0,00. [Resultados e amostras de recursos](evidencias/consolidacao/) |
+| Instalador experimental | [Geração, instalação e abertura no Windows Server 2025 e instalação limpa no Windows Server 2022 aprovadas na CI](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142795221). Authenticode registrou `NotSigned`. |
+| Primeira rodada da matriz de navegadores no GitHub | Seis perfis falharam na pré-condição de tema do teste de contraste. A revisão seguinte passou a selecionar o tema pelo menu do Apollo. [Resultado da primeira rodada](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142214457) |
+| Offline HTTPS no Chromium | Interrupção de transporte e recuperação aprovadas. Rascunhos do administrador e do caixa foram recuperados após a queda. O garçom parou na pré-condição em banco reutilizado, com mesa de fixture ocupada, e passou em banco recém-semeado. [Resultados](evidencias/consolidacao/offline-resumo.txt) |

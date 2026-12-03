@@ -31,3 +31,9 @@ Capturas reais do build `1c64b1df9d857599df8e0d62f0762284b6a096b8` no banco fict
 - [Venda com pagamento misto reconciliada](evidencias/venda-mista.png).
 - [Compras e validade](evidencias/compras-validade.png), [ficha técnica](evidencias/ficha-tecnica.png), [relatórios de estoque](evidencias/relatorios-estoque.png) e [DRE](evidencias/dre.png).
 - [Colaboradores](evidencias/colaboradores.png) e [Central de Impressão](evidencias/central-impressao.png).
+
+## Branch de consolidação
+
+O build `3a00c95321fa29be1d9d5d3f94a2547bc0908548` foi executado no Chromium com dados fictícios. As novas capturas abrangem 28 telas no [tema claro](evidencias/consolidacao/claro), 37 no [tema escuro](evidencias/consolidacao/escuro) e nove [estados de operação](evidencias/consolidacao/operacao). A [venda filtrada no tema claro](evidencias/consolidacao/operacao/historico-venda-filtrada.png) registra a correção de contraste testada. A correspondência individual continua pendente para os 76 originais.
+
+As seis [capturas de geometria e Garçom Mobile](evidencias/consolidacao/geometria) elevam o total desta rodada para 80. A matriz de resolução e zoom tem [resultado próprio](evidencias/consolidacao/geometria-resumo.txt).

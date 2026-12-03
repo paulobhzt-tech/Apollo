@@ -1,0 +1,13 @@
+  ✓  1 [desktop] › e2e/p48-offline-interruption.spec.ts:7:5 › P48 offline navigation with real server interruption and no network emulation (6.0s)
+  ✓  2 [desktop] › e2e/p55-offline-tables.spec.ts:11:5 › P55 p40admin reopens encrypted drafts and replays automatically after HTTPS interruption (31.9s)
+  ✓  3 [desktop] › e2e/p55-offline-tables.spec.ts:11:5 › P55 p40caixa1 reopens encrypted drafts and replays automatically after HTTPS interruption (30.6s)
+  ✘  4 [desktop] › e2e/p55-offline-tables.spec.ts:11:5 › P55 p40garcom reopens encrypted drafts and replays automatically after HTTPS interruption (5.2s)
+  1) [desktop] › e2e/p55-offline-tables.spec.ts:11:5 › P55 p40garcom reopens encrypted drafts and replays automatically after HTTPS interruption
+        at /workspace/work/Apollo/tests/e2e/p55-offline-tables.spec.ts:66:32
+  1 failed
+    [desktop] › e2e/p55-offline-tables.spec.ts:11:5 › P55 p40garcom reopens encrypted drafts and replays automatically after HTTPS interruption
+  3 passed (1.3m)
+
+Repetição com banco fictício recém-semeado:
+  ✓  1 [desktop] › e2e/p55-offline-tables.spec.ts:11:5 › P55 p40garcom reopens encrypted drafts and replays automatically after HTTPS interruption (24.3s)
+  1 passed (25.7s)

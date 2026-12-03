@@ -1,0 +1,5 @@
+Build 3a00c95321fa29be1d9d5d3f94a2547bc0908548
+Restauração experimental: 52 documentos, 38 coleções, 0 falhas.
+Rede Docker: none.
+Validação estrutural de 38 coleções: aprovada.
+SHA256: 8601da0c82ff9c8c62c5d5160468377df3611d3ccc65f892985fa7106baf70ff

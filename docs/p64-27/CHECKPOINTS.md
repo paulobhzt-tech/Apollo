@@ -22,3 +22,13 @@ Para reproduzir, crie uma referência local para o SHA do CP00, rode `git bundle
 A segunda revisão funcional, `cb123f534c67cee361aa63adf759692097f49682`, tem build e manifesto próprios. O [pacote Docker](https://github.com/paulobhzt-tech/Apollo/actions/runs/47050339511/artifacts/15693390122) inclui o bundle da revisão, restaurado na CI, e a imagem de rollback fixada na P64.33. O commit posterior de documentação registra as evidências dos SHAs de execução.
 
 O bundle da revisão de login `796e6745d57135f51b6c3125d6f7450f41ebd613` foi recriado, restaurado em repositório independente e conferido por `git fsck --full` e pelo SHA da árvore. SHA-256 `2d17afe4ee20b90274060ef67b67f736a3aaec2d8fade73804f5fc7c90a8eb3b`.
+
+## Branch de consolidação desta rodada
+
+O checkout inicial estava limpo em `1cb9ee605f69d38e0105a272b35ef939994303a0`. A tag local `p64-27-consolidacao-definitiva-checkpoint-00` marca esse commit. O bundle incluiu as refs coletadas e foi verificado e restaurado em diretório independente. O SHA-256 foi `db031239402e13626cb51493b1975d4ef3d7c97f893252856a24f3df572cb587`. A restauração confirmou HEAD, árvore de trabalho limpa e integridade do Git.
+
+A branch local avançou por fast-forward até `ed8bdb30332850e3bca9ab1e03093c63a8a41ff2`, seis commits à frente da P64.33 e já contendo a primeira branch P64.27 e as P64.28 a P64.33. A tag local `p64-27-consolidacao-definitiva-checkpoint-01` marca essa base antes das edições.
+
+O checkpoint local `p64-27-consolidacao-definitiva-checkpoint-02` marca a revisão de CI `fd07d18cf3a19068adcf1ca54634fe6e15bd0a97`. O [pacote dessa revisão](https://github.com/paulobhzt-tech/Apollo/actions/runs/47142794901/artifacts/15744713554) inclui imagem experimental, imagem de rollback, bundle restaurado pelo workflow, manifesto e hashes.
+
+[Refs e SHAs coletados](evidencias/consolidacao/refs-iniciais.txt) · [Status inicial](evidencias/consolidacao/status-inicial.txt)

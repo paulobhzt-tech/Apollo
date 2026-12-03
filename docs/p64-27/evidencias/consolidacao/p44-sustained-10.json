@@ -1,0 +1,13 @@
+{
+  "sessions": 10,
+  "duration_seconds": 30,
+  "requests": 2359,
+  "throughput_rps": 78.49557959344212,
+  "p50_seconds": 0.025877991999891492,
+  "p99_seconds": 0.08105371499993907,
+  "p95_seconds": 0.05124374900003659,
+  "max_seconds": 0.1422626669999545,
+  "errors": [],
+  "error_rate": 0.0,
+  "disconnects": 0
+}

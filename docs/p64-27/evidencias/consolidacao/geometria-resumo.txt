@@ -1,0 +1,4 @@
+  ✓  1 [desktop] › e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom (30.6s)
+  ✓  2 [desktop] › e2e/p6422-desktop-mobile.spec.ts:4:5 › preserva catálogo, rascunho e ações nas cinco larguras de atendimento (8.8s)
+  ✓  3 [desktop] › e2e/p6422-desktop-mobile.spec.ts:55:5 › garçom envia uma comanda pelo celular sem acesso a custos (5.1s)
+  3 passed (46.2s)

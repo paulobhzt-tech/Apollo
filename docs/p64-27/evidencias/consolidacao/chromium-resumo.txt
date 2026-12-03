@@ -1,0 +1,9 @@
+  ✓  1 [desktop] › e2e/p63-visual.spec.ts:13:7 › audit the Apollo routes in dark theme (37.4s)
+  ✓  2 [desktop] › e2e/p63-visual.spec.ts:13:7 › audit the Apollo routes in light theme (27.2s)
+  -  3 [desktop] › e2e/p6428-payment-comparison.spec.ts:8:5 › compare o lançamento em dinheiro e a conferência manual de PIX
+  ✓  4 [desktop] › e2e/p6429-counter-workspace.spec.ts:6:5 › maximizes the counter while keeping the sale draft and shortcuts available (5.3s)
+  ✓  5 [desktop] › e2e/p6430-table-workspace.spec.ts:6:5 › folds the table header while keeping the order draft and actions accessible (5.8s)
+  ✓  6 [desktop] › e2e/p6431-sales-history.spec.ts:7:5 › filters sales and totals together and restores search with F3 (4.3s)
+  ✓  7 [desktop] › e2e/p6432-workspace-focus.spec.ts:12:5 › keeps navigation recoverable in the four operational workspaces (9.5s)
+  1 skipped
+  6 passed (1.5m)
