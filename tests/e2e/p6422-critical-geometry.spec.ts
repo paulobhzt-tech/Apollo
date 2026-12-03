@@ -44,10 +44,12 @@ test("mantém ações essenciais de mesa e pagamento nos 182 pares de resoluçã
     return failures;
   };
 
-  await page.goto("/mesas");
-  await page.getByTestId("table-card-401").click();
-  const open = page.getByTestId("open-table-button");
-  if (await open.isVisible()) await open.click();
+  const headers = { Origin: new URL(baseURL!).origin };
+  const table = await page.request.post("/api/tables", { headers, data: { kind: "mesa", number: 88262 } });
+  expect(table.ok(), await table.text()).toBe(true);
+  await page.goto("/mesas?numero=88262");
+  await page.getByTestId("table-card-88262").click();
+  await page.getByTestId("open-table-button").click();
   await expect(page.getByTestId("table-order-total")).toBeVisible();
   await page.getByTestId("product-card-p40product").click();
   await expect(page.getByTestId("table-draft-total")).toContainText("10,00");
@@ -63,7 +65,7 @@ test("mantém ações essenciais de mesa e pagamento nos 182 pares de resoluçã
   await page.evaluate(() => document.documentElement.style.removeProperty("--apollo-display-zoom"));
 
   const opening = await page.request.post("/api/cash/open", {
-    data: { opening_amount: 0 }, headers: { Origin: new URL(baseURL!).origin },
+    data: { opening_amount: 0 }, headers,
   });
   expect([200, 400, 409]).toContain(opening.status());
   await page.goto("/pdv");
