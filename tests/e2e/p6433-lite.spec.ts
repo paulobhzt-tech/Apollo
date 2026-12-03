@@ -34,7 +34,7 @@ test("measures a cashier journey in a resource-limited browser", async ({ page, 
     await page.goto(base + "/login");
     await expect(page.getByLabel("Usuário", { exact: true })).toBeVisible();
   });
-  const initialJs = await page.evaluate(() => performance.getEntriesByType("resource")
+  const initialJs = await page.evaluate(() => window.performance.getEntriesByType("resource")
     .filter(entry => new URL(entry.name).pathname.endsWith(".js"))
     .map(entry => ({ path: new URL(entry.name).pathname, bytes: (entry as PerformanceResourceTiming).encodedBodySize })));
   if (!before) {
