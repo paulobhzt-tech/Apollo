@@ -24,7 +24,7 @@ import { useMe } from "@/lib/auth";
 import { withRequestTimeout } from "@/lib/request-timeout";
 import { isOffline, onlineMutation, onlineOperation, UncertainOperationError, useOffline } from "@/lib/offline";
 import { clearTableSubmission, pauseAutomaticTableSubmission, readTableSubmission, reserveTableSubmission, tableSubmissionKey, type TableSubmission } from "@/lib/table-submission";
-import { brl, canCancel, errMsg, fmtTime, kindLabel, minutesSince, tableLabel, uid } from "@/lib/format";
+import { brl, canCancel, errMsg, fmtTime, kindLabel, minutesSince, saleSubtotalCents, tableLabel, uid } from "@/lib/format";
 import { useOperatorDraft } from "@/lib/operator-draft";
 import { queryClient } from "@/lib/queryClient";
 import type { Category, ChosenOption, Invoice, KitchenTicket, OkOut, Order, OrderItem, PayIn, PrintAttempt, Product, SaleResult, Table, TableIn } from "@/lib/types";
@@ -819,7 +819,12 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
     const manager_pin = canCancel(me) ? undefined : window.prompt("Sem permissão. PIN de um operador autorizado:") ?? "";
     cancelTable.mutate({ reason, manager_pin });
   };
-  const draftTotal = pending.reduce((sum, item) => sum + item.qty * (item.product.price + item.extra), 0);
+  const draftCents = saleSubtotalCents(pending.map((item) => ({
+    qty: item.qty, unitPrice: item.product.price + item.extra,
+  })));
+  const draftTotal = draftCents / 100;
+  const confirmedCents = Math.round((o?.status === "em_quitacao" ? table.total : o?.total ?? table.total) * 100);
+  const serviceTotal = (confirmedCents + draftCents) / 100;
   const confirmedCount = items.reduce((sum, item) => item.cancelled ? sum : sum + item.qty, 0);
 
   return (
@@ -1054,16 +1059,17 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                 </div>
           </section>}
         </div>
-        {table.order_id && <footer className="apollo-station-footer">
-          <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs">
-            {pending.length > 0 && <div><dt className="text-muted-foreground">Rascunho</dt><dd className="font-mono font-semibold" data-testid="table-draft-total">{brl(draftTotal)}</dd></div>}
-            <div><dt className="text-muted-foreground">Enviados</dt><dd className="font-semibold">{confirmedCount}</dd></div>
-            <div><dt className="text-muted-foreground">Subtotal</dt><dd className="font-semibold">{brl(o?.subtotal ?? table.total)}</dd></div>
-            {!!o?.discount && <div><dt className="text-muted-foreground">Desconto</dt><dd>{brl(o.discount)}</dd></div>}
-            {!!o?.service_fee && <div><dt className="text-muted-foreground">Serviço</dt><dd>{brl(o.service_fee)}</dd></div>}
-            <div><dt className="text-muted-foreground">Total</dt><dd className="font-mono text-base font-semibold" data-testid="table-order-total">{brl(o?.status === "em_quitacao" ? table.total : o?.total ?? table.total)}</dd></div>
+        {table.order_id && <footer className="apollo-station-footer" data-testid="table-workspace-footer">
+          <dl className="apollo-station-totals text-xs">
+            <div><dt className="text-muted-foreground">Confirmado</dt><dd className="font-mono font-semibold" data-testid="table-order-total">{brl(confirmedCents / 100)}</dd></div>
+            <div><dt className="text-muted-foreground">Rascunho</dt><dd className="font-mono font-semibold" data-testid="table-draft-total">{brl(draftTotal)}</dd></div>
+            <div><dt className="text-muted-foreground">Total previsto</dt><dd className="font-mono text-base font-semibold" data-testid="table-service-total">{brl(serviceTotal)}</dd></div>
+            {!!(o?.discount || o?.service_fee) && <div className="apollo-station-adjustments text-muted-foreground">
+              <dt>Ajustes do confirmado</dt>
+              <dd>Subtotal {brl(o?.subtotal ?? table.total)}{o?.discount ? ` · Desconto ${brl(o.discount)}` : ""}{o?.service_fee ? ` · Serviço ${brl(o.service_fee)}` : ""}</dd>
+            </div>}
           </dl>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="apollo-station-actions">
             <Button variant="outline" size="sm" onClick={() => setPreBill("view")} disabled={!hasItems} data-testid="request-bill-button"><Receipt className="size-4" /> Pré-conta</Button>
             <Button variant="outline" size="sm" disabled={(!pending.length && !submission) || send.isPending || (pendingConfirmation && !submission)} onClick={() => setReviewOpen(true)} data-testid="send-to-kitchen-button"><Send className="size-4" /> {submission ? "Conferir envio pendente" : `Revisar envio (${pending.length})`}</Button>
             {me?.role === "garcom" && <Button size="sm" variant="outline" onClick={() => { if (window.confirm("Solicitar fechamento desta conta ao caixa?")) status.mutate("conta"); }} disabled={offline || status.isPending || pendingConfirmation || !!pending.length || !hasItems || table.status === "conta"} data-testid="waiter-request-close">{table.status === "conta" ? "Conta solicitada" : "Solicitar fechamento"}</Button>}

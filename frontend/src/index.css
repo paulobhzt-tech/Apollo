@@ -283,7 +283,32 @@
   background: var(--panel);
 }
 .apollo-station-header { border-bottom: 1px solid var(--border); }
-.apollo-station-footer { border-top: 1px solid var(--border); }
+.apollo-station-footer {
+  border-top: 1px solid var(--border);
+  gap: .3rem .75rem;
+}
+.apollo-station-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1 1 16rem;
+  min-width: 0;
+  align-items: baseline;
+  column-gap: .45rem;
+}
+.apollo-station-totals dd { overflow-wrap: anywhere; }
+.apollo-station-adjustments { grid-column: 1 / -1; }
+.apollo-station-actions {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .35rem;
+}
+@container (width < 43rem) {
+  .apollo-station-actions { justify-content: flex-start; }
+}
+
 .apollo-station-header button,
 .apollo-station-footer button { white-space: normal; height: auto; }
 .apollo-station-body {
@@ -400,7 +425,12 @@
   }
 }
 
-/* Notifications remain visible above the station while its own controls receive input. */
+/* Keep temporary feedback away from the station's payment and review actions. */
+body:has(.apollo-station-window[data-open]) [data-sonner-toaster][data-y-position="bottom"] {
+  top: max(.5rem, env(safe-area-inset-top));
+  bottom: auto;
+}
+
 body:has(.apollo-station-window[data-open]) .toaster,
 body:has(.apollo-station-window[data-open]) .toaster [data-sonner-toast] {
   pointer-events: none;

@@ -10,6 +10,15 @@ export function formatSaleQuantity(quantity: number, unit: OrderItem["sale_unit"
   const formatter = unit === "kg" ? kilogramFormat : saleQuantityFormat;
   return `${formatter.format(quantity)} ${unit === "un" ? "un." : unit}`;
 }
+export function saleSubtotalCents(lines: readonly { qty: number; unitPrice: number }[]): number {
+  const scaledCents = lines.reduce((sum, { qty, unitPrice }) => {
+    const quantity = BigInt(Math.round(qty * 10_000));
+    const cents = BigInt(Math.round(unitPrice * 100));
+    return sum + quantity * cents;
+  }, 0n);
+  return Number((scaledCents + 5_000n) / 10_000n);
+}
+
 export const fmtDateTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
 export const fmtTime = (iso: string | null) =>

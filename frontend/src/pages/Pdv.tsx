@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
-import { brl, errMsg, uid } from "@/lib/format";
+import { brl, errMsg, saleSubtotalCents, uid } from "@/lib/format";
 import { cacheMenu, cachedMenu, confirmDirectSale, discardUncommittedDirectSale, enqueue, newClientRef, requiresPaymentReview, useOffline } from "@/lib/offline";
 import { useMe } from "@/lib/auth";
 import { useOperatorDraft } from "@/lib/operator-draft";
@@ -47,13 +47,9 @@ function PdvWorkspace() {
   useEffect(() => { if (products.data) cacheMenu(products.data); }, [products.data]);
   const prodList = (products.data ?? cachedMenu()).filter((product) => product.channels?.includes("caixa") ?? true);
   const itemCount = cart.reduce((sum, line) => sum + line.qty, 0);
-  // Catalog prices use cents and sale quantities allow four decimal places.
-  const scaledCents = cart.reduce((sum, line) => {
-    const quantity = BigInt(Math.round(line.qty * 10_000));
-    const unitCents = BigInt(Math.round((line.product.price + line.extra) * 100));
-    return sum + quantity * unitCents;
-  }, 0n);
-  const subtotalCents = Number((scaledCents + 5_000n) / 10_000n);
+  const subtotalCents = saleSubtotalCents(cart.map((line) => ({
+    qty: line.qty, unitPrice: line.product.price + line.extra,
+  })));
   const subtotal = subtotalCents / 100;
 
   const [optFor, setOptFor] = useState<Product | null>(null);
