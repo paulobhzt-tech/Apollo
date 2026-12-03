@@ -1,0 +1,2 @@
+  ✓  1 [desktop] › e2e/p6426-bill-settlement.spec.ts:4:5 › confirma e estorna cotas independentes com reenvio e estoque único (18.6s)
+  1 passed (20.6s)

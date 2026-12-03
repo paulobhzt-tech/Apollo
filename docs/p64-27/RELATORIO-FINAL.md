@@ -7,7 +7,7 @@
 | SHA inicial P64.26 | `1cb9ee605f69d38e0105a272b35ef939994303a0` |
 | Base efetiva antes das edições | `ed8bdb30332850e3bca9ab1e03093c63a8a41ff2`, com as duas P64.27 e as entregas até P64.33 |
 | Build local funcional | `3a00c95321fa29be1d9d5d3f94a2547bc0908548` |
-| Histórico nesta rodada | Três commits próprios após a base efetiva. A branch contém 29 commits posteriores à base P64.26, incluindo o trabalho herdado. |
+| Histórico nesta rodada | Quatro commits próprios após a base efetiva. A branch contém 30 commits posteriores à base P64.26, incluindo o trabalho herdado. |
 | Revisão da bateria e dos pacotes finais | `fd07d18cf3a19068adcf1ca54634fe6e15bd0a97` |
 | Alterações nesta rodada | Contraste do histórico no tema claro. Semântica e prioridade do F3. Cobertura de regressão, CI experimental e verificador de migração Rclone. |
 | Funcionalidades preservadas | Recebimento e arredondamento já integrados, quitação autônoma, Apollo Lite, Smart Sync, AppShell e perfil Epson. A base foi preservada por fast-forward. |
