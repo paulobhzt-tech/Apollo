@@ -50,7 +50,7 @@ export default function Vendas() {
   const filterRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
-      if (event.key !== "F3" || target || document.querySelector('[role="dialog"][data-open]')) return;
+      if (event.key !== "F3" || event.defaultPrevented || target || document.querySelector('[role="dialog"][data-open]')) return;
       event.preventDefault();
       if (filterRef.current) filterRef.current.open = true;
       searchRef.current?.focus();
@@ -86,7 +86,7 @@ export default function Vendas() {
         <label htmlFor="history-search" className="text-xs font-semibold">Localizar venda</label>
         <div className="relative mt-1">
           <Search aria-hidden="true" className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input ref={searchRef} id="history-search" placeholder="Produto ou pedido" value={search} onChange={(e) => setSearch(e.target.value)}
+          <Input ref={searchRef} id="history-search" aria-keyshortcuts="F3" placeholder="Produto ou pedido" value={search} onChange={(e) => setSearch(e.target.value)}
             className="min-w-0 pl-7" data-testid="history-search-input" />
         </div>
         <label htmlFor="history-status" className="mt-2 block text-xs font-semibold">Situação</label>
@@ -105,7 +105,7 @@ export default function Vendas() {
         <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button>
       </div>}
       {!allowed && (
-        <p className="mb-4 flex items-center gap-2 rounded-xl border border-white/8 bg-panel px-4 py-3 text-sm text-zinc-400" data-testid="history-no-permission">
+        <p className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-panel px-4 py-3 text-sm text-muted-foreground" data-testid="history-no-permission">
           <Lock className="size-4" /> Você pode consultar o histórico, mas estornos e cancelamentos exigem o PIN de um operador autorizado.
         </p>
       )}
@@ -121,14 +121,14 @@ export default function Vendas() {
           <TabsTrigger value="vendas" data-testid="tab-history-sales">Vendas</TabsTrigger>
         </TabsList>
         <TabsContent value="itens" className="mt-4">
-          <div className="rounded-2xl border border-white/5 bg-panel">
+          <div className="rounded-2xl border border-border bg-panel">
             <Table stacked aria-label="Itens do histórico de vendas">
               <TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Produto</TableHead><TableHead className="text-right">Qtd</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Origem</TableHead><TableHead>Pedido</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
                 {items.slice(0, 300).map(({ o, i }) => (
                   <TableRow key={i.id} className={cn(i.cancelled && "opacity-50")} data-testid={`history-item-${i.id}`}>
-                    <TableCell label="Data" className="text-xs text-zinc-400">{fmtDateTime(o.paid_at ?? o.created_at)}</TableCell>
-                    <TableCell label="Produto" className={cn("text-white", i.cancelled && "line-through")}>
+                    <TableCell label="Data" className="text-xs text-muted-foreground">{fmtDateTime(o.paid_at ?? o.created_at)}</TableCell>
+                    <TableCell label="Produto" className={cn("text-foreground", i.cancelled && "line-through")}>
                       {i.name}{i.cancelled && <span className="block text-xs text-red-700 dark:text-red-300 no-underline">Cancelado: {i.cancel_reason}</span>}
                     </TableCell>
                     <TableCell label="Quantidade" className="text-right font-mono">{i.qty}</TableCell>
@@ -144,7 +144,7 @@ export default function Vendas() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {items.length === 0 && <TableRow><TableCell colSpan={7} className="py-10 text-center text-zinc-500">Nenhum item encontrado.</TableCell></TableRow>}
+                {items.length === 0 && <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">Nenhum item encontrado.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
@@ -182,23 +182,23 @@ function SaleDetails({ order: o, onRequest }: { order: Order; onRequest: (target
   return (
     <article className="min-w-0 rounded border border-border bg-panel p-3" data-testid={`history-sale-${o.number}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-foreground">#{o.number} <span className="text-xs text-zinc-500">· {origin(o)}</span></span>
+        <span className="font-mono text-foreground">#{o.number} <span className="text-xs text-muted-foreground">· {origin(o)}</span></span>
         <Badge variant="outline" className={orderBadge(o).cls}>{orderBadge(o).label}</Badge>
       </div>
-      <p className="text-xs text-zinc-500">{fmtDateTime(o.paid_at ?? o.created_at)}{o.waiter_name && ` · ${o.waiter_name}`}</p>
+      <p className="text-xs text-muted-foreground">{fmtDateTime(o.paid_at ?? o.created_at)}{o.waiter_name && ` · ${o.waiter_name}`}</p>
       <ul className="mt-2 space-y-0.5 text-sm">
         {o.items.map((i) => (
-          <li key={i.id} className={cn("flex justify-between gap-2 wrap-anywhere", i.cancelled && "text-zinc-600 line-through")}>
+          <li key={i.id} className={cn("flex justify-between gap-2 wrap-anywhere", i.cancelled && "text-muted-foreground line-through")}>
             <span>{i.qty}x {i.name}</span><span className="font-mono">{brl(i.qty * i.unit_price)}</span>
           </li>
         ))}
       </ul>
-      {o.payments.length > 0 && <p className="mt-2 text-xs text-zinc-400">{o.payments.map((p) => `${payLabel(p.method, p.brand)} ${brl(p.amount)}`).join(" + ")}</p>}
+      {o.payments.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{o.payments.map((p) => `${payLabel(p.method, p.brand)} ${brl(p.amount)}`).join(" + ")}</p>}
       {o.refunds.map((r, idx) => (
         <p key={idx} className="text-xs text-red-700 dark:text-red-300">Estorno {brl(r.amount)} · {r.item_name} · {r.reason} ({r.by_name})</p>
       ))}
       {o.status === "cancelado" && o.cancel_reason && <p className="text-xs text-red-700 dark:text-red-300">Motivo: {o.cancel_reason}{o.cancelled_by && ` · por ${o.cancelled_by}`}</p>}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <span className="font-mono text-lg text-foreground">{brl(o.total)}</span>
         {o.status === "pago" && (
           <Button size="sm" variant="outline" onClick={() => void printSimpleReceipt(o)} data-testid={`history-receipt-${o.number}`}><Printer className="size-3.5" /> Cupom</Button>
@@ -235,12 +235,12 @@ function ReasonDialog({ target, allowed, onClose }: { target: Target | null; all
     <Dialog open={!!target} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="border-white/10 bg-elevated sm:max-w-md" data-testid="refund-dialog">
         <DialogHeader>
-          <DialogTitle className="font-heading text-white">
+          <DialogTitle className="font-heading text-foreground">
             {target?.kind === "order" ? `Estornar venda #${target.order.number}` : `Cancelar ${target?.kind === "item" ? `${target.item.qty}x ${target.item.name}` : ""}`}
           </DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-zinc-400">
-          Valor: <span className="font-mono text-white">{brl(value)}</span>. Os insumos voltam ao estoque
+        <p className="text-sm text-muted-foreground">
+          Valor: <span className="font-mono text-foreground">{brl(value)}</span>. Os insumos voltam ao estoque
           {target?.order.status === "pago" ? " e o valor sai do caixa e dos relatórios." : "."}
         </p>
         <Input placeholder="Motivo (obrigatório)" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="refund-reason-input" />
