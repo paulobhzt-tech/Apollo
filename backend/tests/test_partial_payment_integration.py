@@ -28,12 +28,19 @@ def scenario():
 
 
 async def test_fractional_split_preserves_the_rounded_bill():
+    from lib.orders import compute_subtotal
     from routers.tables import partial_bill_totals
 
     selected, remaining = partial_bill_totals(
         {"portion": {"qty": 0.6, "unit_price": 0.01}}, {"portion": 0.3},
     )
     assert (selected, remaining) == (0.01, 0.0)
+
+    # Half-cent quantities must reconcile with the full order subtotal.
+    items = {"fracionado": {"qty": 0.25, "unit_price": 0.04}}
+    selected, remaining = partial_bill_totals(items, {"fracionado": 0.125})
+    assert (selected, remaining) == (0, 0.01)
+    assert selected + remaining == compute_subtotal({"items": items.values()})
 
 
 async def test_refund_allocation_excludes_change_and_previous_refunds():

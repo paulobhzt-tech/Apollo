@@ -18,7 +18,7 @@ from lib.auth import authenticated_identity, cancel_authorizer, current_user, re
 from lib.db import db
 from lib.sync_identity import sync_context, validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
-from lib.orders import (build_items, card_payment_audit, create_ticket, current_cash, finalize_payment, free_table, insert_payment_receipt,
+from lib.orders import (build_items, card_payment_audit, compute_subtotal, create_ticket, current_cash, finalize_payment, free_table, insert_payment_receipt,
                         move_stock, new_order, next_seq, now, order_for_operator, payment_service_fee, record_fiado_payment, refresh_totals,
                         validate_fiado_payment, validate_methods, validate_payment_details)
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
@@ -821,7 +821,7 @@ async def merge_tables(id: str, body: MergeTablesIn, user: dict = Depends(requir
             raise HTTPException(409, "Itens duplicados entre comandas; revise antes de juntar")
         all_items = target_items + source_items
         active = [i for i in all_items if not i.get("cancelled")]
-        subtotal = round(sum(float(i.get("qty", 0)) * float(i.get("unit_price", 0)) for i in active), 2)
+        subtotal = compute_subtotal({"items": active})
         guests = list(dict.fromkeys((dst.get("customers") or []) + (src.get("customers") or [])))
         result = await db.orders.update_one(
             {"id": target["id"], "status": "aberto"},
@@ -897,12 +897,12 @@ async def clear_split_request(id: str, _: dict = Depends(require("caixa"))):
 
 def partial_bill_totals(available: dict, quantities: dict) -> tuple[float, float]:
     """Preserve the rounded value of the open bill when splitting fractional units."""
-    before = round(sum(item["qty"] * item["unit_price"] for item in available.values()), 2)
-    remaining = round(sum(
-        round(item["qty"] - quantities.get(item_id, 0), 4) * item["unit_price"]
+    before = compute_subtotal({"items": available.values()})
+    remaining = compute_subtotal({"items": [
+        {**item, "qty": round(item["qty"] - quantities.get(item_id, 0), 4)}
         for item_id, item in available.items()
-    ), 2)
-    return round(before - remaining, 2), remaining
+    ]})
+    return (money_cents(before) - money_cents(remaining)) / 100, remaining
 
 
 def partial_bill_revision(order: dict, table: dict) -> str:

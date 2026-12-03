@@ -12,7 +12,7 @@ from lib.cash_register_gate import cash_register_gate
 from lib.cash_scope import cash_scope, claim_cash
 from lib.db import db
 from lib.operation_receipts import operation_device, run_operation
-from lib.orders import (card_payment_audit, current_cash, free_table, insert_payment_receipt, method_totals, next_seq,
+from lib.orders import (card_payment_audit, compute_subtotal, current_cash, free_table, insert_payment_receipt, method_totals, next_seq,
                         now, validate_methods, validate_payment_details)
 from models.schemas import Order, PayIn, Refund
 from routers.operations import record_refund_adjustment
@@ -125,7 +125,7 @@ async def create_division(table_id: str, body: CreateDivision, request: Request,
         if not all(names) or len({name.casefold() for name in names}) != len(names):
             raise HTTPException(400, "Informe nomes distintos para os participantes.")
         items = [item for item in order["items"] if not item.get("cancelled")]
-        total = money_cents(round(sum(item["qty"] * item["unit_price"] for item in items), 2))
+        total = money_cents(compute_subtotal(order))
         if total != body.expected_total_cents:
             raise HTTPException(409, "O total mudou. Confirme a prévia da comanda inteira.")
         try:
