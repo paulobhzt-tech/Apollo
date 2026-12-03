@@ -170,6 +170,7 @@ jobs:
           path: |
             ${{ runner.temp }}/apollo-smoke-out.txt
             ${{ runner.temp }}/apollo-smoke-err.txt
+            ${{ runner.temp }}/apollo-smoke-fixture-err.txt
             ${{ runner.temp }}/apollo-installer-diagnostics.txt
           if-no-files-found: ignore
           retention-days: 14
@@ -184,6 +185,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           name: Apollo-PDV-Setup-${{ needs.build-windows.outputs.channel }}
@@ -217,6 +221,7 @@ jobs:
           path: |
             ${{ runner.temp }}/apollo-smoke-out.txt
             ${{ runner.temp }}/apollo-smoke-err.txt
+            ${{ runner.temp }}/apollo-smoke-fixture-err.txt
             ${{ runner.temp }}/apollo-installer-diagnostics.txt
           if-no-files-found: ignore
           retention-days: 14

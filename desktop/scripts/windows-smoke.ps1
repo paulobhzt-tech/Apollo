@@ -79,16 +79,29 @@ try {
     throw "O aplicativo instalado nao confirmou a versao $version"
   }
   if ($Channel -eq 'test') {
-    $portFile = Join-Path $env:RUNNER_TEMP 'apollo-smoke-port.txt'
+    $portFile = Join-Path $env:RUNNER_TEMP "apollo-smoke-port-$PID.txt"
     $fixtureScript = Join-Path $PSScriptRoot 'smoke-connection-server.js'
-    $fixture = Start-Process -FilePath (Get-Command node).Source -ArgumentList @('"' + $fixtureScript + '"', '"' + $portFile + '"') -PassThru -WindowStyle Hidden
+    $fixtureOut = Join-Path $env:RUNNER_TEMP 'apollo-smoke-fixture-out.txt'
+    $fixtureErr = Join-Path $env:RUNNER_TEMP 'apollo-smoke-fixture-err.txt'
+    $fixture = Start-Process -FilePath (Get-Command node -CommandType Application).Source `
+      -ArgumentList @('"' + $fixtureScript + '"', '"' + $portFile + '"') -PassThru `
+      -RedirectStandardOutput $fixtureOut -RedirectStandardError $fixtureErr
     try {
-      $fixtureDeadline = (Get-Date).AddSeconds(10)
-      while (-not (Test-Path -LiteralPath $portFile) -and (Get-Date) -lt $fixtureDeadline) {
+      $fixtureDeadline = (Get-Date).AddSeconds(30)
+      $port = $null
+      do {
+        $fixture.Refresh()
+        if ($fixture.HasExited) {
+          $fixtureError = Get-Content -LiteralPath $fixtureErr -Raw -ErrorAction SilentlyContinue
+          throw "Servidor simulado encerrou com codigo $($fixture.ExitCode). $fixtureError"
+        }
+        if (Test-Path -LiteralPath $portFile) {
+          $port = Get-Content -LiteralPath $portFile -Raw -ErrorAction SilentlyContinue
+        }
+        if ($port -match '^\d+$') { break }
         Start-Sleep -Milliseconds 200
-      }
-      $port = Get-Content -LiteralPath $portFile -Raw
-      if ($port -notmatch '^\d+$') { throw 'Servidor simulado de homologacao nao iniciou' }
+      } while ((Get-Date) -lt $fixtureDeadline)
+      if ($port -notmatch '^\d+$') { throw 'Servidor simulado de homologacao nao publicou a porta em 30 segundos' }
       $env:PDV_SMOKE = 'diagnostic'
       $configDir = Join-Path $env:APPDATA $profile
       New-Item -ItemType Directory -Path $configDir -Force | Out-Null
