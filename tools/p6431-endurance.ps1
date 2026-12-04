@@ -70,6 +70,7 @@ $archive = "$stage.zip"
 $ownsNetwork = $false
 $ownsMongo = $false
 $ownsRunner = $false
+$watchdog = $null
 try {
     New-Item -ItemType Directory -Path $output, $stage | Out-Null
     Invoke-NativeChecked git @('-C', $repo, 'archive', '--format=zip', "-o$archive", $Sha, 'tools', 'local-server/gerar-certificado.py')
@@ -80,6 +81,14 @@ try {
         network = $network; mongo = $mongo; runner = $runner; database_volume = $volume; smoke = $Smoke.IsPresent
         launcher_pid = $PID; utc = [DateTimeOffset]::UtcNow.ToString('o')
     } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 (Join-Path $output 'launcher.json')
+
+    $watchdog = Start-Job -FilePath (Join-Path $PSScriptRoot 'p6434-host-watchdog.ps1') -ArgumentList $output, $PID
+    $watchdogReady = Join-Path $output 'watchdog.ready'
+    for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path -LiteralPath $watchdogReady); $attempt++) {
+        if ($watchdog.State -in 'Failed', 'Stopped', 'Completed') { break }
+        Start-Sleep -Seconds 1
+    }
+    if (-not (Test-Path -LiteralPath $watchdogReady)) { throw 'Monitor de energia indisponível.' }
 
     Invoke-NativeChecked docker @('network', 'create', '--internal', '--label', "apollo.lab=$id", $network) | Out-Null
     $ownsNetwork = $true
@@ -112,6 +121,9 @@ try {
 
     Write-Host "Acompanhe o progresso em $output. Contêiner: $runner."
     while ((Invoke-NativeChecked docker @('inspect', '--format', '{{.State.Running}}', $runner)) -eq 'true') {
+        if ($watchdog.State -ne 'Running' -or (Test-Path -LiteralPath (Join-Path $output 'watchdog.failed'))) {
+            throw 'O monitor independente interrompeu o ensaio. Consulte host-watchdog.jsonl.'
+        }
         $metrics = @{ utc = [DateTimeOffset]::UtcNow.ToString('o'); volumes = @(Get-HostVolumes) }
         $metrics['containers'] = @(Invoke-NativeChecked docker @('stats', '--no-stream', '--format', '{{json .}}', $runner, $mongo))
         ConvertTo-Json -InputObject $metrics -Compress -Depth 5 | Add-Content -Encoding UTF8 (Join-Path $output 'host-resources.jsonl')
@@ -127,18 +139,29 @@ try {
     if ($result.sha -ne $Sha -or $result.status -ne $expected -or (-not $Smoke -and $result.elapsed_seconds -lt 28800)) {
         throw 'Resultado inconsistente com o SHA, o modo ou a duração solicitada.'
     }
+    New-Item -ItemType File -Path (Join-Path $output 'watchdog.stop') | Out-Null
+    Wait-Job $watchdog -Timeout 25 | Out-Null
+    if ($watchdog.State -ne 'Completed') { throw 'O monitor não confirmou a continuidade do host.' }
     $result
 }
 finally {
+    if ($watchdog) {
+        if ($watchdog.State -eq 'Running') {
+            New-Item -ItemType File -Path (Join-Path $output 'watchdog.stop') -Force | Out-Null
+            Wait-Job $watchdog -Timeout 25 | Out-Null
+        }
+        if ($watchdog.State -eq 'Running') { Stop-Job $watchdog }
+        Receive-Job $watchdog -ErrorAction Continue 2>&1 |
+            Set-Content -Encoding UTF8 (Join-Path $output 'watchdog-job.log')
+        Remove-Job $watchdog
+    }
     if ($ownsRunner) {
         & docker stop -t 30 $runner 2>&1 | Out-Null
         & docker logs $runner 2>&1 | Set-Content -Encoding UTF8 (Join-Path $output 'runner.log')
-        & docker rm $runner 2>&1 | Out-Null
     }
     if ($ownsMongo) {
         & docker stop -t 30 $mongo 2>&1 | Out-Null
         & docker logs $mongo 2>&1 | Set-Content -Encoding UTF8 (Join-Path $output 'mongo.log')
-        & docker rm $mongo 2>&1 | Out-Null
     }
     if ($ownsNetwork) { & docker network rm $network 2>&1 | Out-Null }
     if (Test-Path -LiteralPath $stage) { Remove-Item -Recurse -Force -LiteralPath $stage }

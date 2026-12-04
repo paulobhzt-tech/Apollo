@@ -176,13 +176,13 @@ function PdvWorkspace() {
             <h2 className="mb-2 text-base font-semibold text-foreground">Catálogo de balcão</h2>
             <ProductGrid products={prodList} categories={categories.data ?? []} onAdd={add} searchInputRef={searchInputRef} compact />
           </section>
-          <aside className="grid min-w-0 grid-rows-[auto_auto_minmax(0,1fr)_auto] border-t border-border bg-background p-3 @min-[48rem]:max-h-[max(18rem,62dvh)] @min-[48rem]:border-t-0 @min-[48rem]:border-l" data-testid="pdv-cart">
+          <aside className="min-w-0 border-t border-border bg-background p-3 @min-[48rem]:grid @min-[48rem]:max-h-[max(18rem,62dvh)] @min-[48rem]:grid-rows-[auto_auto_minmax(0,1fr)_auto] @min-[48rem]:border-t-0 @min-[48rem]:border-l" data-testid="pdv-cart">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 font-heading text-lg text-foreground"><ShoppingBag className="size-5 text-primary" /> Venda atual</h3>
               {cart.length > 0 && <Button variant="ghost" size="sm" onClick={() => { if (window.confirm("Limpar todos os itens da venda atual?")) setCart([]); }} disabled={sale.isPending} data-testid="pdv-clear-cart">Limpar</Button>}
             </div>
             <Input placeholder="Nome do cliente (opcional)" value={customer} onChange={(e) => setCustomer(e.target.value)} className="mt-3" data-testid="pdv-customer-input" />
-            <div className="mt-3 max-h-[46dvh] divide-y divide-border overflow-y-auto overscroll-contain @min-[48rem]:max-h-none border-y border-border">
+            <div className="mt-3 divide-y divide-border border-y border-border @min-[48rem]:overflow-y-auto @min-[48rem]:overscroll-contain">
               {cart.map((l, i) => (
                 <div key={l.key} className="min-w-0 px-1 py-2" data-testid={`cart-line-${i}`}>
                   <div className="flex items-start justify-between gap-2">
