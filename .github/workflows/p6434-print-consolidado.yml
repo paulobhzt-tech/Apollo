@@ -33,6 +33,7 @@ jobs:
           $out = New-Item -ItemType Directory artifact
           Copy-Item desktop/scripts/apollo-print-agent*.ps1,desktop/scripts/ApolloAgentReceipt.cs,desktop/scripts/Install-Apollo-Print-Agent.cmd $stage.FullName
           Copy-Item docs/p64-35/PRINT-AGENT.md (Join-Path $stage 'MANUAL.md')
+          Copy-Item docs/p64-35/MATRIZ-EPSON-CONSOLIDADA.md $stage.FullName
           $version = '3.0.1-print-p64.35-' + $env:GITHUB_SHA.Substring(0,12)
           Set-Content (Join-Path $stage 'VERSION.txt') $version -Encoding Ascii
           @{ version=$version; commit=$env:GITHUB_SHA; edition='experimental' } |
@@ -55,8 +56,12 @@ jobs:
           Set-Content (Join-Path $profile 'pending.json') '{"outcome":"indeterminate"}' -Encoding Ascii
           $before = Get-ChildItem $profile -File | Get-FileHash
           foreach ($run in 1,2) {
-            $process = Start-Process $installer -ArgumentList '--verify-install' -PassThru -Wait
-            if ($process.ExitCode) { throw "Falha de instalação $run." }
+            $stderr = Join-Path $env:RUNNER_TEMP "apollo-install-$run.stderr.txt"
+            $process = Start-Process $installer -ArgumentList '--verify-install' -PassThru -Wait -RedirectStandardError $stderr
+            if ($process.ExitCode) {
+              Get-Content -LiteralPath $stderr
+              throw "Falha de instalação $run (código $($process.ExitCode))."
+            }
           }
           Set-Content (Join-Path $stage 'VERSION.txt') ($version + '-update') -Encoding Ascii
           $updated = & (Join-Path $stage 'apollo-print-agent-install.ps1') -NoLaunch
