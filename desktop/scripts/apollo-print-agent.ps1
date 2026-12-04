@@ -43,7 +43,10 @@ function Write-State($path, $data) {
     $stream = [IO.File]::Open($temp, 'Create', 'Write', 'None')
     try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
     finally { $stream.Dispose() }
-    if ([IO.File]::Exists($path)) { [IO.File]::Replace($temp, $path, $null) }
+    if ([IO.File]::Exists($path)) {
+        # Windows PowerShell binds $null to an empty string for a .NET string parameter.
+        [IO.File]::Replace($temp, $path, [NullString]::Value)
+    }
     else { [IO.File]::Move($temp, $path) }
 }
 
