@@ -13,7 +13,7 @@ $installLock = [IO.File]::Open((Join-Path $base 'install.lock'), 'OpenOrCreate',
 $stage = Join-Path $versions ('.stage-' + [guid]::NewGuid().ToString('N'))
 try {
     $names = @('apollo-print-agent.ps1', 'apollo-print-agent-config.ps1', 'apollo-print-agent-task.ps1',
-        'ApolloAgentReceipt.cs', 'VERSION.txt', 'MANUAL.md')
+        'ApolloAgentReceipt.cs', 'VERSION.txt', 'MANUAL.md', 'MATRIZ-EPSON-CONSOLIDADA.md')
     $homes = @($base)
     $profileDir = Join-Path $base 'profiles'
     if (Test-Path -LiteralPath $profileDir) {

@@ -8,7 +8,7 @@ from routers.production import authorize_reprint, print_queue, reserve_print
 from fastapi import HTTPException
 
 
-@pytest.mark.asyncio
+@pytest.mark.asyncio(loop_scope="session")
 async def test_agent_assignment_and_reprint_copies():
     if not db.name.startswith("apollo_restore_test_"):
         pytest.skip("Requer banco descartável")

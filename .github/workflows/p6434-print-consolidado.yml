@@ -42,8 +42,13 @@ jobs:
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
           $installer = Join-Path $out 'Apollo-Print-Agent-Setup.exe'
           $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-          & $csc /nologo /target:winexe "/out:$installer" "/resource:$zip,ApolloPrintAgent.zip" /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll desktop/scripts/ApolloPrintAgentSetup.cs
+          & $csc /nologo /target:winexe "/out:$installer" "/resource:$zip,ApolloPrintAgent.zip" /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll (Resolve-Path desktop/scripts/ApolloPrintAgentSetup.cs).Path
           if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador.' }
+          $layout = Join-Path $env:RUNNER_TEMP 'ApolloReceiptLayoutTest.exe'
+          & $csc /nologo "/out:$layout" /reference:System.Drawing.dll /reference:System.Core.dll (Resolve-Path desktop/scripts/ApolloAgentReceipt.cs).Path (Resolve-Path desktop/scripts/ApolloAgentReceiptLayoutTest.cs).Path
+          if ($LASTEXITCODE) { throw 'Falha ao compilar o teste de layout.' }
+          & $layout (Join-Path $out 'recibo-203dpi.png')
+          if ($LASTEXITCODE) { throw 'Falha na renderização a 203 dpi.' }
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'apollo-print-install-test'
           $profile = New-Item -ItemType Directory -Path "$env:LOCALAPPDATA/ApolloPrintAgent/profiles/cozinha" -Force
           $secret = ConvertFrom-SecureString (ConvertTo-SecureString 'credencial-ficticia' -AsPlainText -Force)
@@ -54,6 +59,11 @@ jobs:
             $process = Start-Process $installer -ArgumentList '--verify-install' -PassThru -Wait
             if ($process.ExitCode) { throw "Falha de instalação $run." }
           }
+          Set-Content (Join-Path $stage 'VERSION.txt') ($version + '-update') -Encoding Ascii
+          $updated = & (Join-Path $stage 'apollo-print-agent-install.ps1') -NoLaunch
+          if (!(Test-Path (Join-Path $updated 'apollo-print-agent-config.ps1'))) { throw 'Atualização ausente.' }
+          $original = "$env:LOCALAPPDATA/ApolloPrintAgent/versions/$version"
+          & (Join-Path $original 'apollo-print-agent.ps1') -ListPrinters | Out-Null
           $after = Get-ChildItem $profile -File | Get-FileHash
           if (Compare-Object $before $after -Property Path,Hash) { throw 'Perfil alterado pelo instalador.' }
           if (!(Test-Path "$env:LOCALAPPDATA/ApolloPrintAgent/versions/$version/apollo-print-agent-config.ps1")) { throw 'Interface ausente.' }
