@@ -1,0 +1,11 @@
+# Apollo Print Agent no Windows
+
+Use o instalador da mesma candidata do servidor Apollo. Execute o instalador em sua conta Windows e abra **Apollo Print Agent** no menu Iniciar. O instalador usa o Windows PowerShell 5.1 já presente no Windows 11. A operação usa a URL HTTPS de uma instância Apollo acessível na rede do estabelecimento. Node.js, npm, Codex CLI e o túnel de homologação são dispensáveis nesse cenário.
+
+1. No Apollo, abra **Configurações → Impressoras**. Cadastre a fila de 80 mm com nome idêntico ao Windows, selecione o setor e configure as vias. Faça um cadastro por setor.
+2. Em **Terminais de impressão Windows**, gere uma credencial para cada setor. Na interface local, escolha um perfil, informe a origem HTTPS, a fila e o perfil térmico, e cole a credencial. Clique em **Parear terminal**. A credencial fica protegida por DPAPI no usuário Windows atual.
+3. Com o agente parado, use **Testar impressão** para enviar uma amostra. Confira o papel e o corte. Depois clique em **Iniciar** e use **Diagnóstico** para conferir a conexão e a última consulta. Configure o autoinício apenas se for necessário.
+4. A Central de Impressão identifica os setores gerenciados pelo agente. A impressão automática do navegador para esses setores fica bloqueada enquanto houver um terminal ativo, inclusive se ele estiver sem contato recente.
+5. Para liberar uma tentativa, confira papel e spooler e mantenha o agente parado se a situação ainda estiver incerta. O aceite pelo spooler significa envio ao Windows. A confirmação no papel requer intervenção do operador.
+6. A reimpressão autorizada na Central usa a quantidade de vias da impressora ativa selecionada no PDV. A autorização registra fila e quantidade. No diálogo do navegador deixe **Cópias = 1**, pois as vias já constam no documento. Pré-conta e comprovante usam o fluxo de impressão do PDV: diálogo do navegador ou bridge do aplicativo Windows.
+7. Para atualizar, encerre os agentes e aguarde a liberação das travas dos perfis. Remova ou atualize as tarefas de autoinício apontadas para a versão anterior. O instalador coloca a nova versão lado a lado. Os perfis existentes, credenciais, logs e pendências são preservados. A interface da versão anterior pode ser aberta de sua pasta para rollback, após conferir spooler, papel e pendências.

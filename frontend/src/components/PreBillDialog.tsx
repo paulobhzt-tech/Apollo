@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiGet } from "@/lib/api";
-import { brl, errMsg, fmtDateTime, fmtTime, tableLabel } from "@/lib/format";
+import { brl, errMsg, fmtDateTime, fmtTime, formatSaleQuantity, tableLabel } from "@/lib/format";
 import { equalBillShares, previewBillShare } from "@/lib/bill-split";
 import { groupItems } from "@/lib/group";
 import { printHtml, printableWidth } from "@/lib/printTicket";
@@ -30,8 +30,8 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
   const groups = groupItems(order?.items ?? []);
   const visibleItems = (order?.items ?? []).filter((item) => !item.cancelled);
   const displayLines = grouped
-    ? groups.map((g) => ({ key: g.key, qty: g.qty, name: g.name, options: g.options, total: g.total, unit_price: g.unit_price, dates: g.lines.map((line) => line.ordered_at) }))
-    : visibleItems.map((item) => ({ key: item.id, qty: item.qty, name: item.name, options: item.options ?? [], total: r2(item.qty * item.unit_price), unit_price: item.unit_price, dates: [item.ordered_at] }));
+    ? groups.map((g) => ({ key: g.key, quantityLabel: g.sale_unit === "un" ? `${g.qty}x` : formatSaleQuantity(g.qty, g.sale_unit), name: g.name, options: g.options, total: g.total, unit_price: g.unit_price, dates: g.lines.map((line) => line.ordered_at) }))
+    : visibleItems.map((item) => ({ key: item.id, quantityLabel: item.sale_unit && item.sale_unit !== "un" ? formatSaleQuantity(item.qty, item.sale_unit) : `${item.qty}x`, name: item.name, options: item.options ?? [], total: r2(item.qty * item.unit_price), unit_price: item.unit_price, dates: [item.ordered_at] }));
   const displayTimes = (dates: (string | null | undefined)[]) =>
     showItemTimes ? dates.flatMap((date) => date ? [fmtTime(date)] : []).join(", ") : "";
   const subtotal = r2(groups.reduce((s, g) => s + g.total, 0));
@@ -45,12 +45,12 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
   const splitLabel = splitMode === "people"
     ? (shares.people > 1 ? `Por pessoa (${shares.people}): ${equalLabel}` : "")
     : (share ? `Parte: ${brl(share.amount)} · Restante: ${brl(share.remaining)}` : "");
-  const qtyTotal = groups.reduce((s, g) => s + g.qty, 0);
+  const qtyTotal = visibleItems.length;
   const pix = settings.data?.pix_key;
   const company = settings.data?.trade_name || settings.data?.company_name || "Apollo PDV";
   const shareText = [
     company, `Pré-conta · ${table.kind === "mesa" ? "Mesa" : "Comanda"} ${table.number}`,
-    ...displayLines.map((line) => `${line.qty} × ${line.name} · ${brl(line.total)}`),
+    ...displayLines.map((line) => `${line.quantityLabel} ${line.name} · ${brl(line.total)}`),
     `Subtotal: ${brl(subtotal)}`, ...(service ? [`Serviço: ${brl(fee)}`] : []), `Total: ${brl(total)}`, splitLabel,
   ].filter(Boolean).join("\n");
 
@@ -60,7 +60,7 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
     const width = printableWidth(paper);
     const rows = displayLines.map((g) => {
       const times = displayTimes(g.dates);
-      return `<tr><td>${g.qty}x ${esc(g.name)}${g.options.length ? `<div class="op">${esc(g.options.join(" · "))}</div>` : ""}${times ? `<div class="op">Horário: ${esc(times)}</div>` : ""}</td><td class="r">${brl(g.unit_price)}</td><td class="r">${brl(g.total)}</td></tr>`;
+      return `<tr><td>${esc(g.quantityLabel)} ${esc(g.name)}${g.options.length ? `<div class="op">${esc(g.options.join(" · "))}</div>` : ""}${times ? `<div class="op">Horário: ${esc(times)}</div>` : ""}</td><td class="r">${brl(g.unit_price)}</td><td class="r">${brl(g.total)}</td></tr>`;
     }).join("");
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Pré-conta ${esc(tableLabel(table))}</title><style>
       @page { size: ${paper === "A4" ? "A4" : "auto"}; margin: 2mm; }
@@ -108,7 +108,7 @@ export default function PreBillDialog({ table, order, open, printEnabled = true,
             const times = displayTimes(g.dates);
             return (
               <div key={g.key} className="flex justify-between gap-2 wrap-anywhere" data-testid="prebill-line">
-                <span><b data-testid="prebill-line-qty">{g.qty}x</b> {g.name}{g.options.length > 0 && <span className="block pl-3 text-[10px] text-zinc-600">{g.options.join(" · ")}</span>}{times && <span className="block pl-3 text-[10px] text-zinc-600">Horário: {times}</span>}</span>
+                <span><b data-testid="prebill-line-qty">{g.quantityLabel}</b> {g.name}{g.options.length > 0 && <span className="block pl-3 text-[10px] text-zinc-600">{g.options.join(" · ")}</span>}{times && <span className="block pl-3 text-[10px] text-zinc-600">Horário: {times}</span>}</span>
                 <span className="whitespace-nowrap">{brl(g.total)}</span>
               </div>
             );

@@ -10,7 +10,8 @@ from lib.auth import current_user, require
 from lib.db import db
 from lib.orders import now
 from models.schemas import (
-    Environment, EnvironmentIn, KitchenTicket, OkOut, PrintAttempt, PrintResultIn, PrintReviewIn, TicketPrintedIn,
+    BrowserPrintAttemptIn, Environment, EnvironmentIn, KitchenTicket, OkOut, PrintAttempt,
+    PrintReprintIn, PrintReprintOut, PrintResultIn, PrintReviewIn, TicketPrintedIn,
 )
 
 router = APIRouter()
@@ -67,10 +68,26 @@ async def delete_env(id: str, _: dict = Depends(require())):
     return OkOut()
 
 
+@router.get("/print/agent-stations")
+async def print_agent_stations(_: dict = Depends(current_user)):
+    terminals = await db.print_agents.find({"active": True}, {"_id": 0, "station": 1, "last_seen": 1}).to_list(None)
+    stations = {}
+    for terminal in terminals:
+        station = terminal["station"]
+        seen = terminal.get("last_seen")
+        if station not in stations or (seen and (not stations[station] or seen > stations[station])):
+            stations[station] = seen
+    return stations
+
+
 @router.get("/print/queue", response_model=list[KitchenTicket])
 async def print_queue(stations: str = Query("", description="comma-separated environment keys"), _: dict = Depends(current_user)):
     """Tickets from the last 3h with printable items for the given environments that were not printed there yet."""
     keys = list(dict.fromkeys(key for key in stations.split(",") if key))
+    if not keys:
+        return []
+    assigned = await db.print_agents.distinct("station", {"active": True, "station": {"$in": keys}})
+    keys = [key for key in keys if key not in assigned]
     if not keys:
         return []
     query = {
@@ -105,7 +122,9 @@ async def unresolved_prints(_: dict = Depends(require(*PRINT_ROLES))):
 
 
 @router.post("/kds/tickets/{id}/print-attempt", response_model=PrintAttempt)
-async def reserve_print(id: str, body: TicketPrintedIn, user: dict = Depends(require(*PRINT_ROLES))):
+async def reserve_print(id: str, body: BrowserPrintAttemptIn, user: dict = Depends(require(*PRINT_ROLES))):
+    if getattr(body, "automatic", False) and await db.print_agents.find_one({"active": True, "station": body.station}):
+        raise HTTPException(409, "A impressão automática deste setor está atribuída ao agente Windows.")
     attempt = PrintAttempt(id=uuid4().hex, station=body.station, actor_id=user["id"],
                            state="processing", started_at=now())
     result = await db.kitchen_tickets.update_one(
@@ -169,8 +188,8 @@ async def mark_printed(id: str, body: TicketPrintedIn, _: dict = Depends(current
     return t
 
 
-@router.post("/kds/tickets/{id}/reprint-authorization", response_model=OkOut)
-async def authorize_reprint(id: str, body: TicketPrintedIn, user: dict = Depends(require())):
+@router.post("/kds/tickets/{id}/reprint-authorization", response_model=PrintReprintOut)
+async def authorize_reprint(id: str, body: PrintReprintIn, user: dict = Depends(require())):
     """Only administrators may authorize a new physical copy of an existing ticket."""
     ticket = await db.kitchen_tickets.find_one({"id": id}, {"_id": 0})
     if not ticket:
@@ -187,8 +206,15 @@ async def authorize_reprint(id: str, body: TicketPrintedIn, user: dict = Depends
     if any(attempt["station"] == body.station and attempt["state"] != "operator_confirmed"
            for attempt in ticket.get("print_attempts", [])):
         raise HTTPException(409, "Confira a tentativa anterior antes de autorizar uma nova via.")
+    copies = None
+    printer_id = getattr(body, "printer_id", None)
+    if printer_id:
+        printer = await db.printers.find_one({"id": printer_id, "purpose": body.station, "active": True})
+        if printer is None:
+            raise HTTPException(409, "A impressora selecionada não está disponível neste setor.")
+        copies = max(1, min(5, printer.get("copies", 1)))
     await db.print_audit.insert_one({
-        "action": "reprint_authorized", "ticket_id": id, "station": body.station,
+        "printer_id": printer_id, "copies": copies, "action": "reprint_authorized", "ticket_id": id, "station": body.station,
         "actor_id": user["id"], "actor_name": user.get("name", ""), "at": now(),
     })
-    return OkOut()
+    return PrintReprintOut(copies=copies)

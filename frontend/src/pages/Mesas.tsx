@@ -24,7 +24,7 @@ import { useMe } from "@/lib/auth";
 import { withRequestTimeout } from "@/lib/request-timeout";
 import { isOffline, onlineMutation, onlineOperation, UncertainOperationError, useOffline } from "@/lib/offline";
 import { clearTableSubmission, pauseAutomaticTableSubmission, readTableSubmission, reserveTableSubmission, tableSubmissionKey, type TableSubmission } from "@/lib/table-submission";
-import { brl, canCancel, errMsg, fmtTime, kindLabel, minutesSince, tableLabel, uid } from "@/lib/format";
+import { brl, canCancel, errMsg, fmtTime, formatSaleQuantity, kindLabel, minutesSince, tableLabel, uid } from "@/lib/format";
 import { useOperatorDraft } from "@/lib/operator-draft";
 import { queryClient } from "@/lib/queryClient";
 import type { Category, ChosenOption, Invoice, KitchenTicket, OkOut, Order, OrderItem, PayIn, PrintAttempt, Product, SaleResult, Table, TableIn } from "@/lib/types";
@@ -820,7 +820,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
     cancelTable.mutate({ reason, manager_pin });
   };
   const draftTotal = pending.reduce((sum, item) => sum + item.qty * (item.product.price + item.extra), 0);
-  const confirmedCount = items.reduce((sum, item) => item.cancelled ? sum : sum + item.qty, 0);
+  const confirmedCount = items.filter(item => !item.cancelled).length;
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) requestClose(); }} disablePointerDismissal>
@@ -913,7 +913,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
         <div className="apollo-station-body" data-testid="table-workspace-panels" data-active-panel={compactPanel}>
           {table.order_id && <div role="group" aria-label="Área de atendimento" className="apollo-station-switcher">
             <Button variant={compactPanel === "catalog" ? "default" : "outline"} aria-pressed={compactPanel === "catalog"} onClick={() => setCompactPanel("catalog")}>Catálogo</Button>
-            <Button variant={compactPanel === "order" ? "default" : "outline"} aria-pressed={compactPanel === "order"} onClick={() => setCompactPanel("order")}>Comanda ({confirmedCount + pending.reduce((total, line) => total + line.qty, 0)})</Button>
+            <Button variant={compactPanel === "order" ? "default" : "outline"} aria-pressed={compactPanel === "order"} onClick={() => setCompactPanel("order")}>Comanda ({confirmedCount + pending.length})</Button>
           </div>}
           <details className="apollo-station-details" open={table.order_id ? undefined : true}>
             <summary data-testid="table-details-trigger" className="cursor-pointer font-semibold">Dados do atendimento
@@ -984,7 +984,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                 }}>Descartar rascunho</Button>
               </fieldset>}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
-                    <div className="flex items-center gap-2"><strong className="text-sm text-foreground">Itens do Pedido ({items.filter((i) => !i.cancelled).reduce((s, i) => s + i.qty, 0)})</strong></div>
+                    <div className="flex items-center gap-2"><strong className="text-sm text-foreground">Itens do Pedido ({confirmedCount})</strong></div>
                     <button type="button" onClick={() => setGrouped((g) => !g)} className="rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-300 transition-colors duration-150 hover:border-primary/50" data-testid="toggle-group-items">
                       {grouped ? "Ver item a item (cancelar)" : "Agrupar quantidades"}
                     </button>
@@ -995,7 +995,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                     <div className="mt-2 space-y-0 divide-y divide-white/10 rounded-sm border border-white/10" data-testid="table-order-grouped">
                       {groupItems(items).map((g) => (
                         <div key={g.key} className="flex flex-wrap items-center gap-3 bg-muted/35 px-3 py-3 text-sm" data-testid="grouped-line">
-                          <span className="min-w-8 font-mono text-primary" data-testid="grouped-line-qty">{g.qty}x</span>
+                          <span className="min-w-8 font-mono text-primary" data-testid="grouped-line-qty">{g.sale_unit === "un" ? `${g.qty}x` : formatSaleQuantity(g.qty, g.sale_unit)}</span>
                           <div className="min-w-0 grow basis-[8rem]">
                             <p className="wrap-anywhere text-foreground">{g.name}</p>
                             <p className="text-xs text-muted-foreground">{[...new Set(g.lines.map((line) => progressLabel(line.id)))].join(" · ")}</p>
@@ -1015,7 +1015,7 @@ function TableWorkspace({ clock, table, onClose, tables, canDelete, draft, onDra
                   <div className="mt-2 space-y-2" data-testid="table-order-items">
                     {items.map((i) => (
                       <div key={i.id} className={cn("flex flex-wrap items-center gap-2 rounded-lg bg-panel px-2 py-2 text-sm", i.cancelled && "opacity-40 line-through")}>
-                        <span className="font-mono text-zinc-400">{i.qty}x</span>
+                        <span className="font-mono text-zinc-400">{i.sale_unit && i.sale_unit !== "un" ? formatSaleQuantity(i.qty, i.sale_unit) : `${i.qty}x`}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-foreground">{i.name}</p>
                           <p className="text-xs text-muted-foreground">{i.cancelled ? "Cancelado" : progressLabel(i.id)}</p>

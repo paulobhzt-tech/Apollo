@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
-import { brl, errMsg, uid } from "@/lib/format";
+import { brl, errMsg, formatSaleQuantity, uid } from "@/lib/format";
 import { cacheMenu, cachedMenu, confirmDirectSale, discardUncommittedDirectSale, enqueue, newClientRef, requiresPaymentReview, useOffline } from "@/lib/offline";
 import { useMe } from "@/lib/auth";
 import { useOperatorDraft } from "@/lib/operator-draft";
@@ -46,7 +46,11 @@ function PdvWorkspace() {
 
   useEffect(() => { if (products.data) cacheMenu(products.data); }, [products.data]);
   const prodList = (products.data ?? cachedMenu()).filter((product) => product.channels?.includes("caixa") ?? true);
-  const itemCount = cart.reduce((sum, line) => sum + line.qty, 0);
+  const quantities = new Map<NonNullable<Product["sale_unit"]>, number>();
+  for (const line of cart) {
+    const unit = line.product.sale_unit ?? "un";
+    quantities.set(unit, (quantities.get(unit) ?? 0) + line.qty);
+  }
   // Catalog prices use cents and sale quantities allow four decimal places.
   const scaledCents = cart.reduce((sum, line) => {
     const quantity = BigInt(Math.round(line.qty * 10_000));
@@ -212,7 +216,14 @@ function PdvWorkspace() {
         </div>
         <footer className="sticky bottom-0 z-10 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-elevated p-3">
           <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs" data-testid="pdv-sale-summary">
-            <div><dt className="text-muted-foreground">Itens no pedido</dt><dd className="font-semibold">{itemCount}</dd></div>
+            <div>
+              <dt className="text-muted-foreground">Itens no pedido</dt>
+              <dd className="flex flex-wrap gap-x-2 font-semibold" data-testid="pdv-quantity-summary">
+                {quantities.size === 0 ? "0" : Array.from(quantities, ([unit, quantity]) => (
+                  <span className="whitespace-nowrap" key={unit}>{formatSaleQuantity(quantity, unit)}</span>
+                ))}
+              </dd>
+            </div>
             <div><dt className="text-muted-foreground">Vendas pendentes</dt><dd className="flex items-center gap-1 font-semibold"><ReceiptText className="size-3" /> {queue.length}</dd></div>
             <div><dt className="text-muted-foreground">Total da venda</dt><dd className="font-mono text-base font-semibold text-foreground" data-testid="pdv-subtotal">{brl(subtotal)}</dd></div>
           </dl>

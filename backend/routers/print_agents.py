@@ -94,6 +94,20 @@ async def revoke_terminal(id: str, user: dict = Depends(require())):
     return OkOut()
 
 
+@router.get("/terminal/status")
+async def terminal_status(response: Response, terminal: dict = Depends(authenticated_terminal)):
+    response.headers["Cache-Control"] = "no-store"
+    printer = await db.printers.find_one({"id": terminal["printer_id"], "purpose": terminal["station"]})
+    return {
+        "station": terminal["station"],
+        "last_seen": terminal.get("last_seen"),
+        "queue": printer.get("device_name") if printer else None,
+        "paper": printer.get("paper") if printer else None,
+        "copies": printer.get("copies", 1) if printer else None,
+        "configured": bool(printer and printer.get("active") and printer.get("paper") == "80mm"),
+    }
+
+
 @router.post("/jobs/next")
 async def next_job(body: AgentPoll, response: Response, terminal: dict = Depends(authenticated_terminal)):
     response.headers["Cache-Control"] = "no-store"

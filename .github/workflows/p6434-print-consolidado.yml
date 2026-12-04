@@ -1,0 +1,76 @@
+name: Apollo Print Agent consolidado
+on:
+  push:
+    branches: [feat/p64-35-consolidacao-visual-operacional-definitiva]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compilar e verificar em Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Windows PowerShell 5.1 é obrigatório.' }
+          Get-ChildItem desktop/scripts/apollo-print-agent*.ps1 | ForEach-Object {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors) { throw ($errors | Out-String) }
+          }
+          Add-Type -Path desktop/scripts/ApolloAgentReceipt.cs -ReferencedAssemblies System.Drawing,System
+          if (-not [ApolloAgentReceipt].GetMethod('SubmitEpsonTmT20X')) { throw 'Rotina Epson ausente.' }
+      - name: Empacotar instalador e versão independente
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = New-Item -ItemType Directory stage
+          $out = New-Item -ItemType Directory artifact
+          Copy-Item desktop/scripts/apollo-print-agent*.ps1,desktop/scripts/ApolloAgentReceipt.cs,desktop/scripts/Install-Apollo-Print-Agent.cmd $stage.FullName
+          Copy-Item docs/p64-35/PRINT-AGENT.md (Join-Path $stage 'MANUAL.md')
+          $version = '3.0.1-print-p64.35-' + $env:GITHUB_SHA.Substring(0,12)
+          Set-Content (Join-Path $stage 'VERSION.txt') $version -Encoding Ascii
+          @{ version=$version; commit=$env:GITHUB_SHA; edition='experimental' } |
+            ConvertTo-Json | Set-Content (Join-Path $out 'manifesto.json') -Encoding Ascii
+          $zip = Join-Path $out 'Apollo-Print-Agent-P64.35.zip'
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+          $installer = Join-Path $out 'Apollo-Print-Agent-Setup.exe'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          & $csc /nologo /target:winexe "/out:$installer" "/resource:$zip,ApolloPrintAgent.zip" /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll (Resolve-Path desktop/scripts/ApolloPrintAgentSetup.cs).Path
+          if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador.' }
+          $layout = Join-Path $env:RUNNER_TEMP 'ApolloReceiptLayoutTest.exe'
+          & $csc /nologo "/out:$layout" /reference:System.Drawing.dll /reference:System.Core.dll (Resolve-Path desktop/scripts/ApolloAgentReceipt.cs).Path (Resolve-Path desktop/scripts/ApolloAgentReceiptLayoutTest.cs).Path
+          if ($LASTEXITCODE) { throw 'Falha ao compilar o teste de layout.' }
+          & $layout (Join-Path $out 'recibo-203dpi.png')
+          if ($LASTEXITCODE) { throw 'Falha na renderização a 203 dpi.' }
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'apollo-print-install-test'
+          $profile = New-Item -ItemType Directory -Path "$env:LOCALAPPDATA/ApolloPrintAgent/profiles/cozinha" -Force
+          $secret = ConvertFrom-SecureString (ConvertTo-SecureString 'credencial-ficticia' -AsPlainText -Force)
+          Set-Content (Join-Path $profile 'terminal.json') $secret -Encoding Ascii
+          Set-Content (Join-Path $profile 'pending.json') '{"outcome":"indeterminate"}' -Encoding Ascii
+          $before = Get-ChildItem $profile -File | Get-FileHash
+          foreach ($run in 1,2) {
+            $process = Start-Process $installer -ArgumentList '--verify-install' -PassThru -Wait
+            if ($process.ExitCode) { throw "Falha de instalação $run." }
+          }
+          Set-Content (Join-Path $stage 'VERSION.txt') ($version + '-update') -Encoding Ascii
+          $updated = & (Join-Path $stage 'apollo-print-agent-install.ps1') -NoLaunch
+          if (!(Test-Path (Join-Path $updated 'apollo-print-agent-config.ps1'))) { throw 'Atualização ausente.' }
+          $original = "$env:LOCALAPPDATA/ApolloPrintAgent/versions/$version"
+          & (Join-Path $original 'apollo-print-agent.ps1') -ListPrinters | Out-Null
+          $after = Get-ChildItem $profile -File | Get-FileHash
+          if (Compare-Object $before $after -Property Path,Hash) { throw 'Perfil alterado pelo instalador.' }
+          if (!(Test-Path "$env:LOCALAPPDATA/ApolloPrintAgent/versions/$version/apollo-print-agent-config.ps1")) { throw 'Interface ausente.' }
+          Get-ChildItem $out -File | Get-FileHash | ForEach-Object {
+            "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))"
+          } | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding Ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Apollo-Print-Agent-P64.35
+          path: artifact/
+          if-no-files-found: error

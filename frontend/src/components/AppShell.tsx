@@ -450,8 +450,8 @@ export default function AppShell({ children, roles, workspaceOnly = false }: { c
               ))}
             </div>
           </nav>}
-          <div className="flex min-w-0 items-center gap-1 border-t border-border/60 px-2">
-            <div id="apollo-ribbon-shortcuts" className="min-w-0 flex-1" hidden={!shortcutsVisible}>
+          <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/60 px-2">
+            <div id="apollo-ribbon-shortcuts" className="min-w-0 flex-[1_1_10rem]" hidden={!shortcutsVisible}>
               <RibbonShortcuts items={shortcuts} available={availableShortcuts} settings={menu} principal={visibleGroup === "Principal"} />
             </div>
             <button type="button" aria-expanded={shortcutsVisible} aria-controls="apollo-ribbon-shortcuts"
