@@ -4,6 +4,8 @@ param(
     [Parameter(Mandatory, ParameterSetName='Pair')][uri]$Server,
     [Parameter(Mandatory, ParameterSetName='Pair')][string]$Queue,
     [Parameter(Mandatory, ParameterSetName='Pair')][switch]$Pair,
+    [Parameter(ParameterSetName='Pair')][Security.SecureString]$PairCredential,
+    [Parameter(Mandatory, ParameterSetName='TestPrint')][switch]$TestPrint,
     [Parameter(Mandatory, ParameterSetName='ListPrinters')][switch]$ListPrinters,
     [Parameter(ParameterSetName='Pair')][ValidateSet(58, 80)][int]$PaperWidthMm = 80,
     [Parameter(Mandatory, ParameterSetName='UpdateReceipt')][switch]$UpdateReceipt,
@@ -25,6 +27,7 @@ $gate = [IO.File]::Open((Join-Path $root 'worker.lock'), 'OpenOrCreate', 'ReadWr
 $configPath = Join-Path $root 'terminal.json'
 $pendingPath = Join-Path $root 'pending.json'
 $logPath = Join-Path $root 'agent.log'
+$stopPath = Join-Path $root 'stop.request'
 
 function Write-AgentStatus([string]$Message) {
     try {
@@ -137,8 +140,8 @@ try {
             throw 'Informe o nome exato de uma fila Windows instalada.'
         }
         if ($ReceiptProfile -eq 'epson-tm-t20x' -and $PaperWidthMm -ne 80) { throw 'TM-T20X requer bobina de 80 mm.' }
-        $credential = Read-Host 'Credencial única do terminal Apollo' -AsSecureString
-        Write-State $configPath @{ server = $Server.GetLeftPart('Authority'); queue = $Queue; paperWidthMm = $PaperWidthMm; receiptProfile = $ReceiptProfile; secret = ($credential | ConvertFrom-SecureString) }
+        if ($null -eq $PairCredential) { $PairCredential = Read-Host 'Credencial única do terminal Apollo' -AsSecureString }
+        Write-State $configPath @{ server = $Server.GetLeftPart('Authority'); queue = $Queue; paperWidthMm = $PaperWidthMm; receiptProfile = $ReceiptProfile; secret = ($PairCredential | ConvertFrom-SecureString) }
         Write-Output 'Terminal configurado. Execute o script sem argumentos para iniciar.'
         return
     }
@@ -160,6 +163,18 @@ try {
     if ($selectedReceipt -notin 'generic', 'epson-tm-t20x' -or ($selectedReceipt -eq 'epson-tm-t20x' -and $paperWidth -ne 80)) {
         throw 'Perfil de impressão inválido.'
     }
+    if ($TestPrint) {
+        if (Test-Path -LiteralPath $pendingPath) { throw 'Confira a pendência antes de imprimir uma amostra.' }
+        [string[]]$sample = @('VIA 1/1', 'APOLLO · AMOSTRA', 'Mesa de teste', 'Pedido fictício', '1x Limonada',
+            'OBS: AÇÃO, LIMÃO, PORÇÃO, AÇÚCAR, CAFÉ, R$ 8,00 — TESTE')
+        if ($selectedReceipt -eq 'epson-tm-t20x') {
+            [ApolloAgentReceipt]::SubmitEpsonTmT20X($config.queue, $sample, 'Apollo — amostra')
+        } else {
+            [ApolloAgentReceipt]::Submit($config.queue, $sample, 'Apollo — amostra', $paperWidth)
+        }
+        Write-AgentStatus 'Amostra aceita pelo spooler. Confira o papel.'
+        return
+    }
     $secure = ConvertTo-SecureString $config.secret
     $credential = [Net.NetworkCredential]::new('', $secure).Password
     $request = @{ Method='Post'; Headers=@{ Authorization="Bearer $credential" }; TimeoutSec=10; MaximumRedirection=0; UseBasicParsing=$true }
@@ -167,6 +182,11 @@ try {
     Write-AgentStatus 'Agente iniciado.'
     Write-Output 'Apollo Print Agent em execução. Ctrl+C encerra.'
     while ($true) {
+        if (Test-Path -LiteralPath $stopPath) {
+            Remove-Item -LiteralPath $stopPath
+            Write-AgentStatus 'Agente encerrado por solicitação local.'
+            return
+        }
         if (Test-Path -LiteralPath $pendingPath) {
             $pending = Read-PendingPrint
             if ($null -eq $pending) { continue }

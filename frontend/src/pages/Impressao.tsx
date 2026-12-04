@@ -30,8 +30,22 @@ export default function Impressao() {
   const [log, setLog] = useState<{ id: string; text: string; at: string }[]>([]);
   const busy = useRef(false);
   const [reviewOnly, setReviewOnly] = useState(false);
+  const [stationFilter, setStationFilter] = useState("");
+  const [ticketFilter, setTicketFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const sending = useRef(new Set<string>());
+  const agentStations = useQuery({
+    queryKey: ["print-agent-stations"], queryFn: () => apiGet<Record<string, string | null>>("/print/agent-stations"),
+    refetchInterval: 8000,
+  });
+  const usesAgent = (station: string) => Object.hasOwn(agentStations.data ?? {}, station);
+  const agentOnline = (station: string) => {
+    const lastSeen = agentStations.data?.[station];
+    return !!lastSeen && Date.now() - Date.parse(lastSeen) < 30_000;
+  };
   const [preview, setPreview] = useState<{ title: string; html: string; paper: Printer["paper"] }>();
-  const autoKeys = cfg.stations.filter((k) => envs.data?.find((e) => e.key === k)?.auto_print !== false && printers.data?.some((p) => p.active && p.purpose === k && (isDesktop() ? !!p.device_name : true)));
+  const autoKeys = cfg.stations.filter((k) => agentStations.isSuccess && !usesAgent(k) && envs.data?.find((e) => e.key === k)?.auto_print !== false && printers.data?.some((p) => p.active && p.purpose === k && (isDesktop() ? !!p.device_name : true)));
 
   useEffect(() => { localStorage.setItem(LS, JSON.stringify(cfg)); }, [cfg]);
 
@@ -45,8 +59,18 @@ export default function Impressao() {
   const unresolved = useQuery({ queryKey: ["print-unresolved"], queryFn: () => apiGet<KitchenTicket[]>("/print/unresolved"), refetchInterval: 8000 });
   const displayedTickets = new Map([...recent.data ?? [], ...unresolved.data ?? []].map((ticket) => [ticket.id, ticket]));
   const requiresReview = (attempt: PrintAttempt) => attempt.state === "spooler_accepted" || needsPrintReview(attempt);
+  const matchingStations = (ticket: KitchenTicket) =>
+    [...new Set(ticket.items.filter((item) => item.print_ticket !== false).map((item) => item.station))]
+      .filter((station) => {
+        const attempt = ticket.print_attempts?.find((entry) => entry.station === station);
+        const status = printStatusLabel(attempt, ticket.printed.includes(station));
+        return (!stationFilter || stationFilter === station) &&
+          (!statusFilter || statusFilter === status) && (!reviewOnly || !!attempt && requiresReview(attempt));
+      });
   const visibleTickets = Array.from(displayedTickets.values()).filter((ticket) =>
-    !reviewOnly || ticket.print_attempts?.some(requiresReview));
+    (!ticketFilter || `${ticket.label} #${ticket.order_number}`.toLocaleLowerCase("pt-BR").includes(ticketFilter.trim().toLocaleLowerCase("pt-BR"))) &&
+    (!dateFilter || new Date(ticket.created_at).toLocaleDateString("sv-SE") === dateFilter) &&
+    ((!stationFilter && !statusFilter && !reviewOnly) || matchingStations(ticket).length > 0));
 
   const printerFor = (station: string) => printers.data?.find((p) => p.active && p.purpose === station);
 
@@ -55,12 +79,14 @@ export default function Impressao() {
     if (!pr) throw new Error(`Cadastre uma impressora ativa para ${envName(envs.data, station)}`);
     if (isDesktop() && !pr.device_name) throw new Error(`Selecione a impressora Windows para ${envName(envs.data, station)}`);
     const reprint = t.printed.includes(station);
-    if (reprint) await apiPost(`/kds/tickets/${t.id}/reprint-authorization`, { station });
+    const authorization = reprint ? await apiPost<{ copies: number }>(
+      `/kds/tickets/${t.id}/reprint-authorization`, { station, printer_id: pr.id },
+    ) : undefined;
     const html = ticketHtml(t, station, envName(envs.data, station), pr.paper, reprint);
     let attempt: PrintAttempt | null = null;
     if (!reprint) {
       try {
-        attempt = await apiPost<PrintAttempt>(`/kds/tickets/${t.id}/print-attempt`, { station });
+        attempt = await apiPost<PrintAttempt>(`/kds/tickets/${t.id}/print-attempt`, { station, automatic });
       } catch (error) {
         if (automatic && error instanceof ApiError && error.status === 409) return;
         throw error;
@@ -71,7 +97,7 @@ export default function Impressao() {
     );
     const desktopPrint = isDesktop();
     try {
-      await printHtml(html, pr.copies, pr);
+      await printHtml(html, authorization?.copies ?? pr.copies, pr);
       if (!desktopPrint && !window.confirm("O ticket saiu corretamente na impressora? Confirme após conferir o papel.")) {
         throw new Error("Resultado indeterminado. Solicite a conferência do administrador.");
       }
@@ -138,7 +164,7 @@ export default function Impressao() {
 
   return (
     <AppShell roles={["caixa", "cozinha", "garcom"]}>
-      <PageHeader title="Central de Impressão" subtitle="Deixe esta tela aberta no computador ligado à impressora: cada pedido novo sai impresso no ambiente certo"
+      <PageHeader title="Central de Impressão" subtitle="Acompanhe pedidos, envios e conferências. Setores pareados usam o agente Windows para impressão automática."
         actions={
           <Button onClick={toggleAuto} disabled={!cfg.auto && !autoKeys.length} variant={cfg.auto ? "outline" : "default"} data-testid="print-auto-toggle">
             {cfg.auto ? <><Pause className="size-4" /> Pausar impressão automática</> : <><Play className="size-4" /> Ligar impressão automática</>}
@@ -152,11 +178,12 @@ export default function Impressao() {
                 const pr = printerFor(e.key);
                 return (
                   <label key={e.key} className="flex items-center gap-3 rounded-xl border border-white/5 px-3 py-2.5 transition-colors duration-150 hover:border-primary/40" data-testid={`print-env-${e.key}`}>
-                    <Checkbox checked={cfg.stations.includes(e.key)} onCheckedChange={() => toggleStation(e.key)} data-testid={`print-env-checkbox-${e.key}`} />
+                    <Checkbox checked={usesAgent(e.key) || cfg.stations.includes(e.key)} disabled={usesAgent(e.key)} onCheckedChange={() => toggleStation(e.key)} data-testid={`print-env-checkbox-${e.key}`} />
                     <span className="flex-1">
                       <span className="block text-sm text-white">{e.name}</span>
                       <span className="block text-[11px] text-zinc-500">{pr ? `${pr.name} · ${pr.paper} · ${pr.copies} via(s)` : "Sem impressora cadastrada · impressão automática bloqueada"}</span>
                     </span>
+                    {usesAgent(e.key) && <Badge variant="outline">{agentOnline(e.key) ? "Agente conectado" : "Agente sem contato recente"}</Badge>}
                     {!e.auto_print && <Badge variant="outline">Só manual</Badge>}
                   </label>
                 );
@@ -188,9 +215,22 @@ export default function Impressao() {
             </label>
           }>
             <div className="space-y-2">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <input aria-label="Mesa ou pedido" placeholder="Mesa ou pedido" value={ticketFilter} onChange={(event) => setTicketFilter(event.target.value)} />
+                <select aria-label="Setor" value={stationFilter} onChange={(event) => setStationFilter(event.target.value)}>
+                  <option value="">Todos os setores</option>
+                  {(envs.data ?? []).map((env) => <option key={env.key} value={env.key}>{env.name}</option>)}
+                </select>
+                <input type="date" aria-label="Data do pedido" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} />
+                <select aria-label="Situação" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                  <option value="">Todas as situações</option>
+                  {["Aguardando impressão", "Em processamento", "Aceito pelo spooler", "Conferido no papel", "Conferência necessária", "Envio registrado"].map((status) =>
+                    <option key={status}>{status}</option>)}
+                </select>
+              </div>
               {visibleTickets.length === 0 && <p role="status" className="text-sm text-muted-foreground">{reviewOnly ? "Nenhum ticket pendente de conferência." : "Nenhum ticket recente."}</p>}
               {visibleTickets.map((t) => {
-                const stations = [...new Set(t.items.filter((i) => i.print_ticket !== false).map((i) => i.station))];
+                const stations = matchingStations(t);
                 return (
                   <div key={t.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/5 px-3 py-2" data-testid={`print-recent-${t.order_number}`}>
                     <span className="min-w-0 flex-1 basis-40 text-sm wrap-anywhere text-foreground">{t.label} <span className="font-mono text-xs text-zinc-500">#{t.order_number} · {fmtTime(t.created_at)}</span></span>
@@ -216,8 +256,19 @@ export default function Impressao() {
                           )}
                           {!t.cancelled_at && !awaitingPaper && (t.printed.includes(s) || (!attempt && t.status !== "entregue")) && (
                             <Button size="xs" variant={t.printed.includes(s) ? "outline" : "default"}
-                              onClick={() => void printOne(t, s).catch((error: unknown) => toast.error(errMsg(error)))
-                                .finally(() => queryClient.invalidateQueries({ queryKey: ["print-recent"] }))}
+                              onClick={() => {
+                                const key = `${t.id}:${s}`;
+                                if (sending.current.has(key)) return;
+                                const copies = printerFor(s)?.copies;
+                                if (t.printed.includes(s) && copies && !window.confirm(
+                                  `Reimprimir ${copies} via(s)? Se houver diálogo, deixe a quantidade de cópias do driver em 1.`,
+                                )) return;
+                                sending.current.add(key);
+                                void printOne(t, s).catch((error: unknown) => toast.error(errMsg(error))).finally(() => {
+                                  sending.current.delete(key);
+                                  void queryClient.invalidateQueries({ queryKey: ["print-recent"] });
+                                });
+                              }}
                               data-testid={`print-reprint-${t.order_number}-${s}`}>
                               <RotateCcw className="size-3" /> {t.printed.includes(s) ? "Reimprimir" : "Imprimir"}
                             </Button>

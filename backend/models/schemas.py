@@ -503,6 +503,20 @@ class TicketPrintedIn(BaseModel):
     station: str = Field(min_length=1)
 
 
+class BrowserPrintAttemptIn(TicketPrintedIn):
+    automatic: bool = False
+
+
+class PrintReprintIn(TicketPrintedIn):
+    printer_id: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class PrintReprintOut(BaseModel):
+    ok: bool = True
+    message: str = ""
+    copies: int | None = None
+
+
 class PrintResultIn(TicketPrintedIn):
     attempt_id: str = Field(min_length=1, max_length=64)
     outcome: PrintOutcome
