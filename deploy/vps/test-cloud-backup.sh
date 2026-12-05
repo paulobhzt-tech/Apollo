@@ -53,19 +53,19 @@ export APOLLO_BACKUP_RECIPIENT
 ssh-keygen -q -t ed25519 -N '' -f "$fixture/host"
 read -r key_type host_key _ < "$fixture/host.pub"
 printf '[127.0.0.1]:%s %s %s\n' "$port" "$key_type" "$host_key" > "$fixture/known_hosts"
-sftp_pass=fictitious-local-sftp-acceptance
+ssh-keygen -q -t ed25519 -N '' -f "$fixture/client"
 cat > "$RCLONE_CONFIG" <<CONFIG
 [fixture]
 type = sftp
 host = 127.0.0.1
 port = $port
 user = fixture
-pass = $(rclone obscure "$sftp_pass")
+key_file = $fixture/client
 known_hosts_file = $fixture/known_hosts
 disable_hashcheck = true
 CONFIG
 rclone serve sftp "$fixture/remote" --addr "127.0.0.1:$port" --key "$fixture/host" \
-  --user fixture --pass "$sftp_pass" > "$fixture/sftp.log" 2>&1 &
+  --authorized-keys "$fixture/client.pub" > "$fixture/sftp.log" 2>&1 &
 sftp_pid=$!
 for _ in $(seq 1 20); do
   if rclone lsf fixture: >/dev/null 2>&1; then break; fi
@@ -135,6 +135,17 @@ print(json.dumps({"rto_seconds": restored["duration_seconds"], "rpo_seconds": in
                   "sha256": restored["sha256"]}))
 PYTHON
 cp "$APOLLO_RESTORE_STATUS_DIR/restore.json" "$fixture/verified-restore.json"
+# Refuse a changed host identity without touching the verified archive or its manifest.
+before="$(sha256sum "$fixture/remote/backups/$name" "$manifest")"
+read -r wrong_type wrong_key _ < "$fixture/client.pub"
+printf '[127.0.0.1]:%s %s %s\n' "$port" "$wrong_type" "$wrong_key" > "$fixture/wrong_known_hosts"
+if rclone cat --contimeout 5s --timeout 5s --retries 1 --low-level-retries 1 \
+    --sftp-known-hosts-file "$fixture/wrong_known_hosts" "$APOLLO_BACKUP_REMOTE/$name" > /dev/null; then
+  echo 'Servidor SFTP com chave divergente foi aceito' >&2
+  exit 1
+fi
+[[ "$(sha256sum "$fixture/remote/backups/$name" "$manifest")" == "$before" ]]
+rclone cat "$APOLLO_BACKUP_REMOTE/$name" | sha256sum | grep -F "$(cut -d ' ' -f 1 "$manifest")"
 flip_byte() {
   python3 - "$fixture/remote/backups/$name" <<'PYTHON'
 import sys
