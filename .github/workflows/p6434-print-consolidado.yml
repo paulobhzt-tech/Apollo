@@ -72,6 +72,15 @@ jobs:
           $after = Get-ChildItem $profile -File | Get-FileHash
           if (Compare-Object $before $after -Property Path,Hash) { throw 'Perfil alterado pelo instalador.' }
           if (!(Test-Path "$env:LOCALAPPDATA/ApolloPrintAgent/versions/$version/apollo-print-agent-config.ps1")) { throw 'Interface ausente.' }
+          $markedInstaller = Join-Path $env:RUNNER_TEMP 'apollo-print-marked.exe'
+          Copy-Item -LiteralPath $installer -Destination $markedInstaller
+          Set-Content -LiteralPath $markedInstaller -Stream Zone.Identifier -Value "[ZoneTransfer]`nZoneId=3"
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'apollo-print-marked-profile'
+          $markedRun = Start-Process $markedInstaller -ArgumentList '--verify-install' -PassThru -Wait
+          if ($markedRun.ExitCode) { throw 'Falha ao instalar o pacote com marca de origem.' }
+          $installedScript = Join-Path $env:LOCALAPPDATA "ApolloPrintAgent/versions/$version/apollo-print-agent.ps1"
+          $zone = Get-Content -LiteralPath $installedScript -Stream Zone.Identifier -Raw
+          if ($zone -notmatch '(?m)^ZoneId=3\s*$') { throw 'A marca de origem do script foi perdida.' }
           Get-ChildItem $out -File | Get-FileHash | ForEach-Object {
             "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))"
           } | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding Ascii
