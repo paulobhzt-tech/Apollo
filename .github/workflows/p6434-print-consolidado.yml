@@ -25,6 +25,17 @@ jobs:
           }
           Add-Type -Path desktop/scripts/ApolloAgentReceipt.cs -ReferencedAssemblies System.Drawing,System
           if (-not [ApolloAgentReceipt].GetMethod('SubmitEpsonTmT20X')) { throw 'Rotina Epson ausente.' }
+      - name: Testar worker nativo experimental sem spooler físico
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          $exe = Join-Path $env:RUNNER_TEMP 'ApolloPrintWorkerTest.exe'
+          & $csc /nologo /main:ApolloPrintWorkerTest "/out:$exe" /reference:System.Drawing.dll /reference:System.Security.dll /reference:System.Web.Extensions.dll (Resolve-Path desktop/scripts/ApolloPrintWorker.cs).Path (Resolve-Path desktop/scripts/ApolloAgentReceipt.cs).Path (Resolve-Path desktop/scripts/ApolloPrintWorkerTest.cs).Path
+          if ($LASTEXITCODE) { throw 'Falha ao compilar o worker experimental.' }
+          $credential = ConvertFrom-SecureString (ConvertTo-SecureString 'Apollo-DPAPI-Fixture!' -AsPlainText -Force)
+          $credential | & $exe
+          if ($LASTEXITCODE) { throw 'Falha no ensaio do worker experimental.' }
       - name: Empacotar instalador e versão independente
         shell: powershell
         run: |

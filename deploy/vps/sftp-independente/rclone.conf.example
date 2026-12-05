@@ -1,0 +1,8 @@
+[apollo_sftp_independente]
+type = sftp
+host = SUBSTITUIR_HOST_AUTORIZADO
+port = 22
+user = SUBSTITUIR_CONTA_EXCLUSIVA
+key_file = /etc/apollo/sftp-independente/client.key
+known_hosts_file = /etc/apollo/sftp-independente/known_hosts
+disable_hashcheck = true

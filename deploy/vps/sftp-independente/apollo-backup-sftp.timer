@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup Apollo SFTP independente a cada 15 minutos
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+AccuracySec=1s
+Persistent=true
+Unit=apollo-backup-sftp.service
+
+[Install]
+WantedBy=timers.target

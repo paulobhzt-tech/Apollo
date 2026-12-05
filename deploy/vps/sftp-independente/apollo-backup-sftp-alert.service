@@ -1,0 +1,6 @@
+[Unit]
+Description=Registra alerta de falha do backup Apollo SFTP
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/logger -p daemon.err -t apollo-backup-sftp "Backup Apollo SFTP falhou. Conferir journal da unidade e status.json. O backup existente usa outra configuração."

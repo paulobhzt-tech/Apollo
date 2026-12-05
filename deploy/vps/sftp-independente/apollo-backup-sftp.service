@@ -1,0 +1,13 @@
+[Unit]
+Description=Backup Apollo em destino SFTP independente
+After=docker.service network-online.target
+Wants=network-online.target
+OnFailure=apollo-backup-sftp-alert.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/apollo/sftp-independente/backup.env
+ExecStart=/opt/apollo/deploy/vps/backup-cloud.sh
+UMask=0077
+TimeoutStartSec=14min
+NoNewPrivileges=true

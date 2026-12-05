@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+
+internal static class ApolloPrintWorkerTest
+{
+    private const string Job = "{\"ticket_id\":\"ticket-1\",\"attempt_id\":\"0123456789abcdef0123456789abcdef\",\"station\":\"cozinha\",\"queue\":\"fixture\",\"copies\":2,\"lines\":[\"Ação · pão\"]}";
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static int Main()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "apollo-worker-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string pending = Path.Combine(dir, "pending.json");
+        try
+        {
+            string credential = Console.ReadLine();
+            if (!String.IsNullOrEmpty(credential))
+                Require(ApolloPrintWorker.ReadCredential(credential) == "Apollo-DPAPI-Fixture!", "DPAPI incompatível.");
+            var submissions = new List<string>();
+            int acknowledgements = 0;
+            var worker = new ApolloPrintWorker("fixture", pending, (path, body) =>
+            {
+                if (path.EndsWith("/next")) return new ApolloPrintWorker.Reply(200, Job);
+                Require(path == "/api/print-agents/jobs/ticket-1/result", "Ticket divergente.");
+                Require((string)body["outcome"] == "indeterminate", "Confirmação de sucesso indevida.");
+                acknowledgements++;
+                return acknowledgements == 1 ? null : new ApolloPrintWorker.Reply(200, "{\"ok\":true}");
+            }, (queue, lines, name) =>
+            {
+                submissions.Add(lines[0]);
+                Require(lines[1] == "Ação · pão", "Texto UTF-8 divergente.");
+                var state = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(pending));
+                Require((int)state["started"] == submissions.Count, "Tentativa sem registro durável.");
+                if (submissions.Count == 2) throw new IOException("Falha injetada na segunda via.");
+            }, message => { });
+            Require(worker.Step(), "Trabalho não processado.");
+            Require(submissions.Count == 2 && submissions[0] == "VIA 1/2" && submissions[1] == "VIA 2/2", "Vias incorretas.");
+            Require(!worker.Step() && File.Exists(pending), "Perda de conexão apagou a pendência.");
+            Require(worker.Step() && !File.Exists(pending) && submissions.Count == 2, "Recuperação duplicou o envio.");
+
+            var success = new ApolloPrintWorker("fixture", pending, (path, body) =>
+            {
+                if (path.EndsWith("/next")) return new ApolloPrintWorker.Reply(200, Job);
+                Require((string)body["outcome"] == "spooler_accepted", "Sucesso não confirmado.");
+                return new ApolloPrintWorker.Reply(200, "{\"ok\":false}");
+            }, (queue, lines, name) => { }, message => { });
+            Require(success.Step() && File.Exists(pending), "Pendência de sucesso ausente.");
+            try { success.Step(); throw new InvalidOperationException("Resposta inválida foi aceita."); }
+            catch (InvalidDataException) { Require(File.Exists(pending), "Confirmação inválida eliminou a pendência."); }
+
+            File.WriteAllText(pending, "{\"station\":null,\"ticket_id\":null,\"attempt_id\":null,\"accepted\":0,\"outcome\":\"indeterminate\"}");
+            Require(success.Step() && Directory.GetFiles(dir, "pending.invalid.*.json").Length == 1, "Registro legado não arquivado.");
+            Console.WriteLine("PASS: DPAPI quando fornecido, duas vias, falha parcial, reenvio da confirmação, preservação e estado legado.");
+            return 0;
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}

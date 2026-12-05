@@ -50,14 +50,14 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
               setQ("");
             }
           }}
-          className="h-9 pl-9"
-          aria-label="Buscar produto por nome, código ou descrição"
+          className="h-9 pl-9 pointer-coarse:h-11"
+          aria-label="Buscar por nome, PLU ou código de barras"
           aria-keyshortcuts="F3"
           data-testid={searchTestId}
         />
         </div>
-        <button type="button" onClick={() => setListMode((value) => !value)}
-          className="min-h-9 rounded border border-border px-2 text-xs hover:bg-muted">
+        <button type="button" onClick={() => setListMode((value) => !value)} aria-pressed={listMode}
+          className="min-h-9 rounded border border-border px-2 text-xs hover:bg-muted pointer-coarse:min-h-11">
           {listMode ? "Exibir cartões" : "Exibir lista"}
         </button>
       </div>
