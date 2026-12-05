@@ -1,7 +1,7 @@
 name: Apollo Print Agent consolidado
 on:
   push:
-    branches: [feat/p64-35-consolidacao-visual-operacional-definitiva]
+    branches: [feat/p64-35-consolidacao-visual-operacional-definitiva, feat/p64-36-liberacao-operacional-definitiva]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,11 +34,12 @@ jobs:
           Copy-Item desktop/scripts/apollo-print-agent*.ps1,desktop/scripts/ApolloAgentReceipt.cs,desktop/scripts/Install-Apollo-Print-Agent.cmd $stage.FullName
           Copy-Item docs/p64-35/PRINT-AGENT.md (Join-Path $stage 'MANUAL.md')
           Copy-Item docs/p64-35/MATRIZ-EPSON-CONSOLIDADA.md $stage.FullName
-          $version = '3.0.1-print-p64.35-' + $env:GITHUB_SHA.Substring(0,12)
+          $milestone = if ($env:GITHUB_REF_NAME -eq "feat/p64-36-liberacao-operacional-definitiva") { "p64.36" } else { "p64.35" }
+          $version = ("3.0.1-print-$milestone-") + $env:GITHUB_SHA.Substring(0,12)
           Set-Content (Join-Path $stage 'VERSION.txt') $version -Encoding Ascii
           @{ version=$version; commit=$env:GITHUB_SHA; edition='experimental' } |
             ConvertTo-Json | Set-Content (Join-Path $out 'manifesto.json') -Encoding Ascii
-          $zip = Join-Path $out 'Apollo-Print-Agent-P64.35.zip'
+          $zip = Join-Path $out ("Apollo-Print-Agent-$milestone.zip")
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
           $installer = Join-Path $out 'Apollo-Print-Agent-Setup.exe'
           $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
@@ -76,6 +77,6 @@ jobs:
           } | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding Ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: Apollo-Print-Agent-P64.35
+          name: Apollo-Print-Agent-${{ github.ref_name == 'feat/p64-36-liberacao-operacional-definitiva' && 'P64.36' || 'P64.35' }}
           path: artifact/
           if-no-files-found: error
