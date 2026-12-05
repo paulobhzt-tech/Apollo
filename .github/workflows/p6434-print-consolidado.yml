@@ -76,8 +76,16 @@ jobs:
           Copy-Item -LiteralPath $installer -Destination $markedInstaller
           Set-Content -LiteralPath $markedInstaller -Stream Zone.Identifier -Value "[ZoneTransfer]`nZoneId=3"
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'apollo-print-marked-profile'
-          $markedRun = Start-Process $markedInstaller -ArgumentList '--verify-install' -PassThru -Wait
-          if ($markedRun.ExitCode) { throw 'Falha ao instalar o pacote com marca de origem.' }
+          $markedLog = Join-Path $env:RUNNER_TEMP 'apollo-print-marked.stderr.txt'
+          $markedRun = Start-Process $markedInstaller -ArgumentList '--verify-install' -PassThru -RedirectStandardError $markedLog
+          if (!$markedRun.WaitForExit(30000)) {
+            $markedRun.Kill()
+            throw 'O smoke do pacote com marca de origem excedeu 30 segundos.'
+          }
+          if ($markedRun.ExitCode) {
+            Get-Content -LiteralPath $markedLog
+            throw 'Falha ao instalar o pacote com marca de origem.'
+          }
           $installedScript = Join-Path $env:LOCALAPPDATA "ApolloPrintAgent/versions/$version/apollo-print-agent.ps1"
           $zone = Get-Content -LiteralPath $installedScript -Stream Zone.Identifier -Raw
           if ($zone -notmatch '(?m)^ZoneId=3\s*$') { throw 'A marca de origem do script foi perdida.' }
