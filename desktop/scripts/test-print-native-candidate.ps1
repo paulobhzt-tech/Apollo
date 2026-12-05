@@ -19,9 +19,24 @@ $startRegistered = $false
 function Invoke-Setup([string[]]$Arguments, [string]$Name, [bool]$ExpectFailure=$false) {
     $stdout = Join-Path $package "$Name.out"
     $stderr = Join-Path $package "$Name.err"
-    $process = Start-Process $installer -ArgumentList $Arguments -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-    if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Timeout $Name." }
-    if (($process.ExitCode -ne 0) -ne $ExpectFailure) { throw "$Name falhou: $(Get-Content $stderr -Raw)" }
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = $installer
+    $info.Arguments = $Arguments -join ' '
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $output = $process.StandardOutput.ReadToEndAsync()
+        $errorOutput = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Timeout $Name." }
+        Set-Content -LiteralPath $stdout -Value ($output.GetAwaiter().GetResult())
+        $detail = $errorOutput.GetAwaiter().GetResult()
+        Set-Content -LiteralPath $stderr -Value $detail
+        $code = $process.ExitCode
+        if (($code -ne 0) -ne $ExpectFailure) { throw "$Name terminou com código ${code}: $detail" }
+    } finally { $process.Dispose() }
 }
 try {
     Set-Content -LiteralPath $installer -Stream Zone.Identifier -Value "[ZoneTransfer]`nZoneId=3"
