@@ -178,7 +178,7 @@ internal sealed class ApolloPrintWorker
         finally { Array.Clear(clear, 0, clear.Length); }
     }
 
-    private static Reply Send(Uri origin, string credential, string path, Dictionary<string, object> body, Action<string> log)
+    internal static Reply Send(Uri origin, string credential, string path, Dictionary<string, object> body, Action<string> log)
     {
         var request = (HttpWebRequest)WebRequest.Create(new Uri(origin, path));
         request.Method = "POST";
@@ -193,18 +193,20 @@ internal sealed class ApolloPrintWorker
         {
             using (var stream = request.GetRequestStream()) stream.Write(bytes, 0, bytes.Length);
             using (var response = (HttpWebResponse)request.GetResponse())
-            using (var stream = response.GetResponseStream())
-            using (var reader = new StreamReader(stream, Utf8, false))
             {
-                char[] buffer = new char[4096];
-                var content = new StringBuilder();
-                int count;
-                while ((count = reader.Read(buffer, 0, buffer.Length)) != 0)
+                if (response.StatusCode == HttpStatusCode.NoContent) return new Reply(204, "");
+                using (var reader = new StreamReader(response.GetResponseStream(), Utf8, false))
                 {
-                    if (content.Length + count > 1048576) throw new InvalidDataException("Resposta do Apollo excede 1 MiB.");
-                    content.Append(buffer, 0, count);
+                    char[] buffer = new char[4096];
+                    var content = new StringBuilder();
+                    int count;
+                    while ((count = reader.Read(buffer, 0, buffer.Length)) != 0)
+                    {
+                        if (content.Length + count > 1048576) throw new InvalidDataException("Resposta do Apollo excede 1 MiB.");
+                        content.Append(buffer, 0, count);
+                    }
+                    return new Reply((int)response.StatusCode, content.ToString());
                 }
-                return new Reply((int)response.StatusCode, content.ToString());
             }
         }
         catch (WebException error)

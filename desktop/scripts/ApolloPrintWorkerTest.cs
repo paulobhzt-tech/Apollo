@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 internal static class ApolloPrintWorkerTest
@@ -22,6 +26,34 @@ internal static class ApolloPrintWorkerTest
             string credential = Console.ReadLine();
             if (!String.IsNullOrEmpty(credential))
                 Require(ApolloPrintWorker.ReadCredential(credential) == "Apollo-DPAPI-Fixture!", "DPAPI incompatível.");
+            foreach (var empty in new[] { new ApolloPrintWorker.Reply(204, ""), new ApolloPrintWorker.Reply(200, "null") })
+            {
+                var idle = new ApolloPrintWorker("fixture", pending, (path, body) => empty,
+                    (queue, lines, name) => { throw new InvalidOperationException("Fila vazia imprimiu."); }, message => { });
+                Require(!idle.Step() && !File.Exists(pending), "Fila vazia gerou pendência.");
+            }
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                var serve = Task.Run(() =>
+                {
+                    using (var client = listener.AcceptTcpClient())
+                    using (var stream = client.GetStream())
+                    {
+                        client.ReceiveTimeout = 5000;
+                        using (var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, true))
+                            while (!String.IsNullOrEmpty(reader.ReadLine())) { }
+                        byte[] bytes = Encoding.ASCII.GetBytes("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+                        stream.Write(bytes, 0, bytes.Length);
+                    }
+                });
+                string origin = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
+                var reply = ApolloPrintWorker.Send(new Uri(origin), "fixture", "/next",
+                    new Dictionary<string, object>(), message => { });
+                Require(serve.Wait(5000) && reply != null && reply.Status == 204, "Transporte HTTP 204 divergente.");
+            }
+            finally { listener.Stop(); }
             var submissions = new List<string>();
             int acknowledgements = 0;
             var worker = new ApolloPrintWorker("fixture", pending, (path, body) =>
