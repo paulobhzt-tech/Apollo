@@ -88,7 +88,23 @@ internal static class ApolloPrintWorkerTest
 
             File.WriteAllText(pending, "{\"station\":null,\"ticket_id\":null,\"attempt_id\":null,\"accepted\":0,\"outcome\":\"indeterminate\"}");
             Require(success.Step() && Directory.GetFiles(dir, "pending.invalid.*.json").Length == 1, "Registro legado não arquivado.");
-            Console.WriteLine("PASS: DPAPI quando fornecido, duas vias, falha parcial, reenvio da confirmação, preservação e estado legado.");
+            Require(ApolloPrintWorker.ReadCredential(ApolloPrintWorker.ProtectCredential("terminal-fixture")) == "terminal-fixture",
+                "Credencial nativa não recuperável por DPAPI.");
+            int replayPolls = 0;
+            var resumed = new ApolloPrintWorker("fixture", pending, (path, body) =>
+            {
+                Require(!path.EndsWith("/next"), "Consulta de novo trabalho antes de confirmar a pendência.");
+                replayPolls++;
+                if (replayPolls == 1) throw new InvalidOperationException("Requisição recusada (HTTP 401).");
+                return new ApolloPrintWorker.Reply(200, "{\"ok\":true}");
+            }, (queue, lines, name) => { throw new InvalidOperationException("Impressão repetida."); }, message => { });
+            File.WriteAllText(pending, "{\"ticket_id\":\"ticket-1\",\"attempt_id\":\"0123456789abcdef0123456789abcdef\",\"station\":\"cozinha\",\"accepted\":1,\"started\":2,\"outcome\":\"indeterminate\"}");
+            string evidence = File.ReadAllText(pending);
+            bool revoked = false;
+            try { resumed.Step(); } catch (InvalidOperationException) { revoked = true; }
+            Require(revoked && File.ReadAllText(pending) == evidence, "Revogação eliminou a evidência.");
+            Require(resumed.Step() && !File.Exists(pending), "Reconciliação após reinício falhou.");
+            Console.WriteLine("PASS: DPAPI, HTTP 204, duas vias, falha parcial, reenvio, reinício, revogação e estado legado.");
             return 0;
         }
         finally { Directory.Delete(dir, true); }

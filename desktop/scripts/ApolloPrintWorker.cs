@@ -101,17 +101,19 @@ internal sealed class ApolloPrintWorker
         return true;
     }
 
-    private void WritePending(Dictionary<string, object> record)
+    private void WritePending(Dictionary<string, object> record) { WriteState(pendingPath, record); }
+
+    internal static void WriteState(string path, Dictionary<string, object> record)
     {
-        string temporary = pendingPath + ".tmp";
+        string temporary = path + ".tmp";
         byte[] bytes = Utf8.GetBytes(new JavaScriptSerializer().Serialize(record));
         using (var stream = File.Open(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
         {
             stream.Write(bytes, 0, bytes.Length);
             stream.Flush(true);
         }
-        if (File.Exists(pendingPath)) File.Replace(temporary, pendingPath, null);
-        else File.Move(temporary, pendingPath);
+        if (File.Exists(path)) File.Replace(temporary, path, null);
+        else File.Move(temporary, path);
     }
 
     private static bool IsEmptyLegacy(Dictionary<string, object> record)
@@ -148,7 +150,7 @@ internal sealed class ApolloPrintWorker
         return item is int ? (int)item : item is long && (long)item >= 0 && (long)item <= 5 ? (int)(long)item : -1;
     }
 
-    private static object Value(Dictionary<string, object> row, string key)
+    internal static object Value(Dictionary<string, object> row, string key)
     {
         object value;
         return row.TryGetValue(key, out value) ? value : null;
@@ -159,7 +161,7 @@ internal sealed class ApolloPrintWorker
         return value is string && Regex.IsMatch((string)value, pattern, RegexOptions.CultureInvariant);
     }
 
-    private static Dictionary<string, object> ReadObject(string text)
+    internal static Dictionary<string, object> ReadObject(string text)
     {
         var result = new JavaScriptSerializer().DeserializeObject(text.TrimStart('\uFEFF')) as Dictionary<string, object>;
         if (result == null) throw new InvalidDataException("Resposta JSON inválida.");
@@ -181,17 +183,20 @@ internal sealed class ApolloPrintWorker
     internal static Reply Send(Uri origin, string credential, string path, Dictionary<string, object> body, Action<string> log)
     {
         var request = (HttpWebRequest)WebRequest.Create(new Uri(origin, path));
-        request.Method = "POST";
+        request.Method = body == null ? "GET" : "POST";
         request.AllowAutoRedirect = false;
         request.Timeout = 10000;
         request.ReadWriteTimeout = 10000;
         request.ContentType = "application/json; charset=utf-8";
         request.Headers[HttpRequestHeader.Authorization] = "Bearer " + credential;
-        byte[] bytes = Utf8.GetBytes(new JavaScriptSerializer().Serialize(body));
-        request.ContentLength = bytes.Length;
+        byte[] bytes = body == null ? null : Utf8.GetBytes(new JavaScriptSerializer().Serialize(body));
         try
         {
-            using (var stream = request.GetRequestStream()) stream.Write(bytes, 0, bytes.Length);
+            if (bytes != null)
+            {
+                request.ContentLength = bytes.Length;
+                using (var stream = request.GetRequestStream()) stream.Write(bytes, 0, bytes.Length);
+            }
             using (var response = (HttpWebResponse)request.GetResponse())
             {
                 if (response.StatusCode == HttpStatusCode.NoContent) return new Reply(204, "");
@@ -222,23 +227,55 @@ internal sealed class ApolloPrintWorker
         }
     }
 
-    private static int Main(string[] args)
+    internal static string ProfilePath(string profile)
+    {
+        if (!Matches(profile, @"\A[A-Za-z0-9_-]{1,40}\z"))
+            throw new ArgumentException("Perfil inválido.");
+        string home = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+        if (String.IsNullOrWhiteSpace(home)) throw new InvalidOperationException("LOCALAPPDATA indisponível.");
+        string root = Path.Combine(home, "ApolloPrintAgent");
+        return profile.Equals("default", StringComparison.OrdinalIgnoreCase) ? root : Path.Combine(root, "profiles", profile);
+    }
+
+    internal static Uri ParseOrigin(string value)
+    {
+        Uri origin;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out origin) || origin.Scheme != "https"
+            || origin.AbsolutePath != "/" || origin.UserInfo != "" || origin.Query != "" || origin.Fragment != "")
+            throw new InvalidOperationException("Origem HTTPS inválida.");
+        return origin;
+    }
+
+    internal static string ProtectCredential(string secret)
+    {
+        byte[] clear = Encoding.Unicode.GetBytes(secret);
+        try { return BitConverter.ToString(ProtectedData.Protect(clear, null, DataProtectionScope.CurrentUser)).Replace("-", "").ToLowerInvariant(); }
+        finally { Array.Clear(clear, 0, clear.Length); }
+    }
+
+    internal static void ValidateTerminal(Uri origin, string credential, string queue)
+    {
+        var response = Send(origin, credential, "/api/print-agents/terminal/status", null, message => { });
+        if (response == null || response.Status != 200)
+            throw new InvalidOperationException("Apollo indisponível. O vínculo não foi salvo.");
+        var status = ReadObject(response.Content);
+        if (!Object.Equals(Value(status, "configured"), true) || !Object.Equals(Value(status, "queue"), queue) ||
+            !Object.Equals(Value(status, "paper"), "80mm"))
+            throw new InvalidOperationException("A fila precisa corresponder ao terminal ativo de 80 mm no Apollo.");
+    }
+
+    internal static int Main(string[] args)
     {
         try
         {
             if (args.Length != 2 || args[0] != "--profile" || !Matches(args[1], @"\A[A-Za-z0-9_-]{1,40}\z"))
                 throw new ArgumentException("Uso: ApolloPrintWorker --profile NOME");
-            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApolloPrintAgent");
-            if (args[1] != "default") root = Path.Combine(root, "profiles", args[1]);
+            string root = ProfilePath(args[1]);
             if (!Directory.Exists(root)) throw new InvalidOperationException("Perfil existente não encontrado.");
             using (File.Open(Path.Combine(root, "worker.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             {
                 var config = ReadObject(File.ReadAllText(Path.Combine(root, "terminal.json"), Utf8));
-                Uri origin;
-                if (!Uri.TryCreate(Value(config, "server") as string, UriKind.Absolute, out origin)
-                    || origin.Scheme != "https" || origin.AbsolutePath != "/" || origin.UserInfo != ""
-                    || origin.Query != "" || origin.Fragment != "")
-                    throw new InvalidOperationException("Origem HTTPS inválida.");
+                Uri origin = ParseOrigin(Value(config, "server") as string);
                 string queue = Value(config, "queue") as string;
                 object paper = Value(config, "paperWidthMm");
                 int width = paper == null ? 80 : paper is int ? (int)paper : 0;
@@ -269,10 +306,12 @@ internal sealed class ApolloPrintWorker
                         if (receipt == "epson-tm-t20x") ApolloAgentReceipt.SubmitEpsonTmT20X(printer, lines, name);
                         else ApolloAgentReceipt.Submit(printer, lines, name, width);
                     }, log);
+                log("Worker nativo iniciado.");
                 string stop = Path.Combine(root, "stop.request");
                 while (!File.Exists(stop))
                     if (!worker.Step()) Thread.Sleep(4000);
                 File.Delete(stop);
+                log("Worker nativo encerrado por solicitação local.");
             }
             return 0;
         }

@@ -8,13 +8,24 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
+#if NATIVE_AGENT_CANDIDATE
+using Microsoft.Win32;
+#endif
 
 internal static class ApolloPrintAgentSetup
 {
+#if NATIVE_AGENT_CANDIDATE
+    private static readonly string[] Files = {
+        "ApolloPrintWorker.exe", "ApolloPrintManager.exe", "VERSION.txt", "MANUAL.md", "MATRIZ-EPSON-CONSOLIDADA.md"
+    };
+    private const string ShortcutName = "Apollo Print Agent Nativo.lnk";
+#else
+    private const string ShortcutName = "Apollo Print Agent.lnk";
     private static readonly string[] Files = {
         "apollo-print-agent.ps1", "apollo-print-agent-config.ps1", "apollo-print-agent-task.ps1",
         "ApolloAgentReceipt.cs", "VERSION.txt", "MANUAL.md", "MATRIZ-EPSON-CONSOLIDADA.md"
     };
+#endif
     private const string ZoneStream = ":Zone.Identifier";
     private const uint GenericRead = 0x80000000;
     private const uint GenericWrite = 0x40000000;
@@ -30,6 +41,14 @@ internal static class ApolloPrintAgentSetup
         string temp = Path.Combine(Path.GetTempPath(), "ApolloPrintAgent-" + Guid.NewGuid().ToString("N"));
         try
         {
+#if NATIVE_AGENT_CANDIDATE
+            if (args.Length == 2 && (args[0] == "--retire" || args[0] == "--verify-retire"))
+            {
+                quiet = args[0] == "--verify-retire";
+                Retire(args[1], quiet);
+                return 0;
+            }
+#endif
             Directory.CreateDirectory(temp);
             Assembly assembly = Assembly.GetExecutingAssembly();
             string archive = Path.Combine(temp, "agent.zip");
@@ -47,9 +66,15 @@ internal static class ApolloPrintAgentSetup
             if (!quiet)
             {
                 CreateShortcut(target);
+#if NATIVE_AGENT_CANDIDATE
+                MessageBox.Show("Versão nativa candidata instalada em " + target +
+                    ". Abra o Prompt de Comando e use ApolloPrintManager.exe help. O worker oficial continua instalado.",
+                    "Apollo Print Agent Nativo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+#else
                 MessageBox.Show("Arquivos instalados em " + target +
                     ". Abra Apollo Print Agent pelo menu Iniciar. Os scripts seguem a política do Windows PowerShell 5.1.",
                     "Apollo Print Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+#endif
             }
             return 0;
         }
@@ -120,7 +145,11 @@ internal static class ApolloPrintAgentSetup
                 {
                     string destination = Path.Combine(stage, name);
                     File.Copy(Path.Combine(source, name), destination);
+#if NATIVE_AGENT_CANDIDATE
+                    if (zone != null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+#else
                     if (zone != null && name.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
+#endif
                         WriteZone(destination, zone);
                 }
                 Directory.Move(stage, target);
@@ -153,15 +182,62 @@ internal static class ApolloPrintAgentSetup
         string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         object shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
         object shortcut = shell.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod,
-            null, shell, new object[] { Path.Combine(programs, "Apollo Print Agent.lnk") });
+            null, shell, new object[] { Path.Combine(programs, ShortcutName) });
         Type type = shortcut.GetType();
+#if NATIVE_AGENT_CANDIDATE
+        type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] {
+            Path.Combine(target, "ApolloPrintManager.exe") });
+#else
         type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe") });
         type.InvokeMember("Arguments", BindingFlags.SetProperty, null, shortcut, new object[] {
             "-NoProfile -File \"" + Path.Combine(target, "apollo-print-agent-config.ps1") + "\"" });
+#endif
         type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { target });
         type.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
     }
+
+#if NATIVE_AGENT_CANDIDATE
+    private static void Retire(string version, bool quiet)
+    {
+        if (!Regex.IsMatch(version, @"\A3\.0\.1-print-native-p64\.36-[a-z0-9][a-z0-9.-]{0,30}\z"))
+            throw new InvalidOperationException("Informe uma versão nativa P64.36.");
+        string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+        if (String.IsNullOrWhiteSpace(local)) throw new InvalidOperationException("LOCALAPPDATA indisponível.");
+        string home = Path.Combine(local, "ApolloPrintAgent");
+        string target = Path.Combine(home, "versions", version);
+        if (!Directory.Exists(target) || (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0 ||
+            !File.Exists(Path.Combine(target, "ApolloPrintManager.exe")))
+            throw new InvalidOperationException("Instalação nativa não encontrada.");
+        if (!quiet && MessageBox.Show("Retirar a versão " + version + " e conservar perfis e pendências?",
+            "Apollo Print Agent Nativo", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        using (File.Open(Path.Combine(home, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                if (key != null)
+                    foreach (string name in key.GetValueNames())
+                    {
+                        string command = key.GetValue(name) as string;
+                        if (command != null && command.IndexOf(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0)
+                            throw new InvalidOperationException("Desative o autoinício desta versão antes de retirá-la.");
+                    }
+            var locks = new System.Collections.Generic.List<FileStream>();
+            try
+            {
+                locks.Add(File.Open(Path.Combine(home, "worker.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+                string profiles = Path.Combine(home, "profiles");
+                if (Directory.Exists(profiles))
+                    foreach (string profile in Directory.EnumerateDirectories(profiles))
+                        locks.Add(File.Open(Path.Combine(profile, "worker.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+
+                string retired = Path.Combine(home, "retired");
+                Directory.CreateDirectory(retired);
+                Directory.Move(target, Path.Combine(retired, version + "-" + Guid.NewGuid().ToString("N")));
+            }
+            finally { foreach (var handle in locks) handle.Dispose(); }
+        }
+    }
+#endif
 
     private static void DeleteTemporary(string path)
     {

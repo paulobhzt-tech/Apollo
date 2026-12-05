@@ -1,0 +1,54 @@
+param([Parameter(Mandatory)][string]$PackageDirectory)
+$ErrorActionPreference = 'Stop'
+$package = (Resolve-Path -LiteralPath $PackageDirectory).Path
+$m = Get-Content "$package/manifesto.json" -Raw | ConvertFrom-Json
+$installer = Join-Path $package 'Apollo-Print-Agent-Nativo-Candidato.exe'
+$originalLocal = $env:LOCALAPPDATA
+$env:LOCALAPPDATA = (New-Item -ItemType Directory (Join-Path $package ('perfil-' + [guid]::NewGuid().ToString('N')))).FullName
+$profile = "qa-" + [guid]::NewGuid().ToString('N').Substring(0,12)
+$root = Join-Path $env:LOCALAPPDATA 'ApolloPrintAgent'
+$data = (New-Item -ItemType Directory "$root/profiles/$profile" -Force).FullName
+Set-Content "$data/terminal.json" '{"fixture":true}'
+Set-Content "$data/pending.json" '{"outcome":"indeterminate"}'
+$hashes = @(Get-ChildItem $data -File | Get-FileHash)
+$registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$keyName = "ApolloPrintNative-$profile"
+$versionPath = "$root/versions/$($m.version)"
+$manager = "$versionPath/ApolloPrintManager.exe"
+$startRegistered = $false
+function Invoke-Setup([string[]]$Arguments, [string]$Name, [bool]$ExpectFailure=$false) {
+    $stdout = Join-Path $package "$Name.out"
+    $stderr = Join-Path $package "$Name.err"
+    $process = Start-Process $installer -ArgumentList $Arguments -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Timeout $Name." }
+    if (($process.ExitCode -ne 0) -ne $ExpectFailure) { throw "$Name falhou: $(Get-Content $stderr -Raw)" }
+}
+try {
+    Set-Content -LiteralPath $installer -Stream Zone.Identifier -Value "[ZoneTransfer]`nZoneId=3"
+    Invoke-Setup @('--verify-install') 'instalacao'
+    Invoke-Setup @('--verify-install') 'reinstalacao'
+    foreach ($exe in @('ApolloPrintManager.exe','ApolloPrintWorker.exe')) {
+        if ((Get-Content "$versionPath/$exe" -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Marca de origem perdida.' }
+    }
+    $lock = [IO.File]::Open("$data/worker.lock",'OpenOrCreate','ReadWrite','None')
+    try { Invoke-Setup @('--verify-retire',$m.version) 'retirada-ocupada' $true } finally {$lock.Dispose()}
+    & $manager autostart $profile on
+    if ($LASTEXITCODE) { throw 'Não registrou inicialização candidata.' }
+    $startRegistered = $true
+    $value = Get-ItemPropertyValue $registry -Name $keyName
+    if ($value -notmatch 'ApolloPrintWorker.exe" --profile qa-') { throw 'Inicialização aponta para executável inesperado.' }
+    Invoke-Setup @('--verify-retire',$m.version) 'retirada-autoinicio' $true
+    & $manager autostart $profile off
+    if ($LASTEXITCODE) { throw 'Não removeu inicialização candidata.' }
+    $startRegistered = $false
+    Invoke-Setup @('--verify-retire',$m.version) 'retirada'
+    if ((Test-Path $versionPath) -or @(Get-ChildItem "$root/retired" -Directory).Count -ne 1) { throw 'Versão não foi retirada.' }
+    Invoke-Setup @('--verify-install') 'retorno'
+    $after = @(Get-ChildItem $data -Filter '*.json' -File | Get-FileHash)
+    if (Compare-Object $hashes $after -Property Path,Hash) { throw 'Configuração ou pendência alterada.' }
+    @{commit=$m.commit;version=$m.version;instalacao='ok';reinstalacao='ok';marca_download='preservada';registro_autoinicio='on/off verificado sem logon';retirada='versão movida com perfis intactos';retorno='ok'} |
+        ConvertTo-Json | Set-Content "$package/resultado-ciclo.json" -Encoding ASCII
+} finally {
+    if ($startRegistered) { Remove-ItemProperty -Path $registry -Name $keyName -ErrorAction SilentlyContinue }
+    $env:LOCALAPPDATA = $originalLocal
+}

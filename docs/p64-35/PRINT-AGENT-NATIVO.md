@@ -1,0 +1,10 @@
+# Apollo Print Agent Nativo — candidato de homologação
+
+Use uma conta Windows de teste e a origem HTTPS experimental. A política do Windows continua aplicável ao instalador e aos programas. A versão oficial PowerShell é distribuída em pacote separado.
+
+1. Confira o manifesto, o SHA-256 e a assinatura. Instale o candidato em paralelo. Abra o Prompt de Comando na pasta de arquivos exibida pelo instalador.
+2. Execute ApolloPrintManager.exe printers. Para perfil novo, gere no Apollo uma credencial de terminal para a fila e setor corretos. Execute ApolloPrintManager.exe pair cozinha https://ORIGEM "NOME EXATO DA FILA" e informe a credencial apenas no prompt oculto. O candidato valida o vínculo pela API antes de gravar o perfil com DPAPI. Para Epson, acrescente epson-tm-t20x após o nome da fila.
+3. Para reaproveitar perfil anterior, encerre o worker anterior e desative seu agendamento no mesmo usuário. Execute ApolloPrintManager.exe status PERFIL antes de iniciar. O candidato lê o JSON e a credencial DPAPI existentes. Um perfil com pendência nunca deve ser pareado de novo.
+4. Execute ApolloPrintManager.exe start PERFIL, acompanhe agent.log e valide uma impressão fictícia. Use ApolloPrintManager.exe autostart PERFIL on somente após confirmar que a versão anterior não inicia no logon. Para suspender, execute ApolloPrintManager.exe autostart PERFIL off e ApolloPrintManager.exe stop PERFIL. A parada espera a operação em curso.
+5. Se houver resultado incerto, confira papel e spooler e reconcilie no Apollo. A pendência fica no perfil e o worker confirma a tentativa original antes de buscar outra. Em revogação no Apollo, HTTP 401 interrompe o worker; o perfil e a pendência ficam disponíveis para análise.
+6. Para retirar uma versão, desative o autoinício, encerre o worker e execute o instalador candidato com --retire VERSAO. Ele move a versão para a área de retenção e mantém os perfis, logs e fila pendente. Para voltar ao worker anterior, confirme que o nativo está parado, confira a pendência e retome a versão anterior permitida pelo Windows. O worker legado não deve disputar a mesma fila.

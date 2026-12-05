@@ -108,3 +108,19 @@ jobs:
           name: Apollo-Print-Agent-${{ github.ref_name == 'feat/p64-36-liberacao-operacional-definitiva' && 'P64.36' || 'P64.35' }}
           path: artifact/
           if-no-files-found: error
+      - name: Empacotar e validar candidato nativo em perfil descartável
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./desktop/scripts/build-print-native-candidate.ps1 -Commit $env:GITHUB_SHA -OutputDirectory native-candidate
+          ./desktop/scripts/test-print-native-candidate.ps1 -PackageDirectory native-candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Apollo-Print-Agent-Nativo-Candidato
+          path: |
+            native-candidate/Apollo-Print-Agent-Nativo-Candidato.exe
+            native-candidate/Apollo-Print-Agent-Nativo-Componentes.zip
+            native-candidate/manifesto.json
+            native-candidate/SHA256SUMS.txt
+            native-candidate/resultado-ciclo.json
+          if-no-files-found: error
