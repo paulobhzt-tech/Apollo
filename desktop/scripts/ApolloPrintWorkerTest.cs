@@ -16,6 +16,46 @@ internal static class ApolloPrintWorkerTest
         if (!condition) throw new InvalidOperationException(message);
     }
 
+    private static void VerifyPairingReply(int code, string body, string expected)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        string token = new string('a', 32) + "." + new string('b', 43);
+        try
+        {
+            var serve = Task.Run(() =>
+            {
+                using (var client = listener.AcceptTcpClient())
+                using (var stream = client.GetStream())
+                using (var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, true))
+                {
+                    client.ReceiveTimeout = 5000;
+                    Require(reader.ReadLine() == "GET /api/print-agents/terminal/status HTTP/1.1", "Rota ou método de pareamento divergente.");
+                    bool bearer = false;
+                    string header;
+                    while (!String.IsNullOrEmpty(header = reader.ReadLine()))
+                        bearer |= String.Equals(header, "Authorization: Bearer " + token, StringComparison.OrdinalIgnoreCase);
+                    Require(bearer, "Bearer não foi encaminhado.");
+                    var bytes = Encoding.UTF8.GetBytes(body);
+                    var response = Encoding.ASCII.GetBytes("HTTP/1.1 " + code + " Fixture\r\nContent-Type: application/json\r\n"
+                        + "Content-Length: " + bytes.Length + "\r\nConnection: close\r\n\r\n");
+                    stream.Write(response, 0, response.Length);
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+            });
+
+            var origin = new Uri("http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port);
+            InvalidOperationException failure = null;
+            try { ApolloPrintWorker.ValidateTerminal(origin, token, "fixture"); }
+            catch (InvalidOperationException error) { failure = error; }
+            Require(serve.Wait(5000), "Timeout no servidor fictício.");
+            if (expected == null) Require(failure == null, "Pareamento de 80 mm autorizado rejeitado.");
+            else Require(failure != null && failure.Message.Contains(expected) && !failure.Message.Contains(token)
+                && !failure.Message.Contains("diagnostic-fixture-body"), "Diagnóstico incorreto ou com dados sensíveis.");
+        }
+        finally { listener.Stop(); }
+    }
+
     private static int Main()
     {
         string dir = Path.Combine(Path.GetTempPath(), "apollo-worker-test-" + Guid.NewGuid().ToString("N"));
@@ -54,6 +94,11 @@ internal static class ApolloPrintWorkerTest
                 Require(serve.Wait(5000) && reply != null && reply.Status == 204, "Transporte HTTP 204 divergente.");
             }
             finally { listener.Stop(); }
+            VerifyPairingReply(200, "{\"configured\":true,\"paper\":\"80mm\",\"queue\":\"fixture\"}", null);
+            VerifyPairingReply(200, "{\"configured\":true,\"paper\":\"80mm\",\"queue\":\"outra\"}", "fila cadastrada");
+            VerifyPairingReply(200, "diagnostic-fixture-body", "JSON incompatível");
+            foreach (int code in new[] { 302, 401, 403, 404, 422, 500, 503 })
+                VerifyPairingReply(code, "diagnostic-fixture-body", "HTTP " + code);
             var submissions = new List<string>();
             int acknowledgements = 0;
             var worker = new ApolloPrintWorker("fixture", pending, (path, body) =>

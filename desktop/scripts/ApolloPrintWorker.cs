@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -18,7 +19,13 @@ internal sealed class ApolloPrintWorker
     {
         internal readonly int Status;
         internal readonly string Content;
-        internal Reply(int status, string content) { Status = status; Content = content; }
+        internal readonly string Diagnostic;
+        internal Reply(int status, string content, string diagnostic = null)
+        {
+            Status = status;
+            Content = content;
+            Diagnostic = diagnostic;
+        }
     }
 
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
@@ -180,15 +187,17 @@ internal sealed class ApolloPrintWorker
         finally { Array.Clear(clear, 0, clear.Length); }
     }
 
-    internal static Reply Send(Uri origin, string credential, string path, Dictionary<string, object> body, Action<string> log)
+    internal static Reply Send(Uri origin, string credential, string path, Dictionary<string, object> body, Action<string> log, bool reportFailure = false)
     {
         var request = (HttpWebRequest)WebRequest.Create(new Uri(origin, path));
         request.Method = body == null ? "GET" : "POST";
         request.AllowAutoRedirect = false;
         request.Timeout = 10000;
         request.ReadWriteTimeout = 10000;
-        request.ContentType = "application/json; charset=utf-8";
-        request.Headers[HttpRequestHeader.Authorization] = "Bearer " + credential;
+        request.Accept = "application/json";
+        if (body != null) request.ContentType = "application/json; charset=utf-8";
+        if (!String.IsNullOrEmpty(credential))
+            request.Headers[HttpRequestHeader.Authorization] = "Bearer " + credential;
         byte[] bytes = body == null ? null : Utf8.GetBytes(new JavaScriptSerializer().Serialize(body));
         try
         {
@@ -219,12 +228,69 @@ internal sealed class ApolloPrintWorker
             using (var response = error.Response as HttpWebResponse)
             {
                 int code = response == null ? 0 : (int)response.StatusCode;
-                log(code == 0 ? "Falha de comunicação com o Apollo." : "Resposta HTTP " + code + ".");
+                string diagnostic = DescribeFailure(code, error);
+                log(diagnostic);
+                if (reportFailure) return new Reply(code, "", diagnostic);
                 if (code >= 400 && code < 500 && code != 408 && code != 429)
-                    throw new InvalidOperationException("Requisição recusada (HTTP " + code + ").");
+                    throw new InvalidOperationException(diagnostic);
                 return null;
             }
         }
+    }
+
+    private static string DescribeFailure(int code, WebException error)
+    {
+        if (code != 0)
+        {
+            string detail;
+            switch (code)
+            {
+                case 401: detail = "Credencial ausente, inválida ou terminal revogado."; break;
+                case 403: detail = "Acesso recusado pela API ou pelo proxy."; break;
+                case 404: detail = "Rota ausente. Confira a origem e a versão da API."; break;
+                case 405: detail = "Método recusado. Confira o encaminhamento da rota."; break;
+                case 407: detail = "O proxy exige autenticação."; break;
+                case 408: detail = "Tempo de resposta HTTP esgotado."; break;
+                case 422: detail = "A API rejeitou o formato ou a configuração da requisição."; break;
+                case 429: detail = "Limite de requisições atingido."; break;
+                default: detail = code >= 500 ? "Falha no servidor ou no proxy." : "Resposta inesperada."; break;
+            }
+            return "HTTP " + code + ". " + detail;
+        }
+
+        string socket = "";
+        for (Exception cause = error.InnerException; cause != null; cause = cause.InnerException)
+        {
+            var network = cause as SocketException;
+            if (network == null) continue;
+            socket = " · socket " + network.SocketErrorCode;
+            break;
+        }
+        string hint = error.Status == WebExceptionStatus.TrustFailure
+            ? " Confira a cadeia e o nome do certificado."
+            : error.Status == WebExceptionStatus.SecureChannelFailure
+                ? " Confira Schannel, protocolos habilitados e a cadeia TLS no Windows."
+                : "";
+        // Never emit exception messages, headers, response bodies or credentials.
+        return "Sem resposta HTTP (" + error.Status + socket + ")." + hint;
+    }
+
+    private const string TerminalStatusPath = "/api/print-agents/terminal/status";
+
+    internal static void ProbeTerminal(Uri origin)
+    {
+        var response = Send(origin, null, TerminalStatusPath, null, message => { }, true);
+        if (response.Status != 401)
+            throw new InvalidOperationException("Sondagem HTTPS: " + PairingDiagnostic(response));
+        Console.WriteLine("HTTPS e rota do terminal acessíveis (HTTP 401 esperado sem credencial). Política TLS: " + ServicePointManager.SecurityProtocol + ".");
+    }
+
+    private static string PairingDiagnostic(Reply response)
+    {
+        if (response.Diagnostic != null) return response.Diagnostic;
+        if (response.Status >= 300 && response.Status < 400)
+            return "Redirecionamento recusado (HTTP " + response.Status + "). Confira a origem HTTPS e o proxy.";
+        return "Resposta inesperada do endpoint de terminal (HTTP " + response.Status + ").";
     }
 
     internal static string ProfilePath(string profile)
@@ -255,13 +321,25 @@ internal sealed class ApolloPrintWorker
 
     internal static void ValidateTerminal(Uri origin, string credential, string queue)
     {
-        var response = Send(origin, credential, "/api/print-agents/terminal/status", null, message => { });
-        if (response == null || response.Status != 200)
-            throw new InvalidOperationException("Apollo indisponível. O vínculo não foi salvo.");
-        var status = ReadObject(response.Content);
-        if (!Object.Equals(Value(status, "configured"), true) || !Object.Equals(Value(status, "queue"), queue) ||
-            !Object.Equals(Value(status, "paper"), "80mm"))
-            throw new InvalidOperationException("A fila precisa corresponder ao terminal ativo de 80 mm no Apollo.");
+        if (!Matches(credential, @"\A[0-9a-f]{32}\.[A-Za-z0-9_-]{43}\z"))
+            throw new ArgumentException("Formato da credencial inválido. Informe a credencial completa gerada no Apollo.");
+        var response = Send(origin, credential, TerminalStatusPath, null, message => { }, true);
+        if (response.Status != 200)
+            throw new InvalidOperationException("Validação do terminal em " + DateTimeOffset.UtcNow.ToString("o")
+                + ": " + PairingDiagnostic(response));
+        Dictionary<string, object> status;
+        try { status = ReadObject(response.Content); }
+        catch (Exception error)
+        {
+            if (!(error is InvalidDataException) && !(error is ArgumentException) && !(error is InvalidOperationException)) throw;
+            throw new InvalidOperationException("HTTP 200 recebido com JSON incompatível com o endpoint de terminal.");
+        }
+        if (!Object.Equals(Value(status, "configured"), true))
+            throw new InvalidOperationException("Credencial aceita. A impressora do terminal está inativa ou fora da configuração de 80 mm.");
+        if (!Object.Equals(Value(status, "paper"), "80mm"))
+            throw new InvalidOperationException("Credencial aceita. Confira a largura de 80 mm no PDV.");
+        if (!Object.Equals(Value(status, "queue"), queue))
+            throw new InvalidOperationException("Credencial aceita. A fila cadastrada no PDV diverge do nome exato informado no Windows.");
     }
 
     internal static int Main(string[] args)

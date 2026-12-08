@@ -45,6 +45,17 @@ try {
     foreach ($exe in @('ApolloPrintManager.exe','ApolloPrintWorker.exe')) {
         if ((Get-Content "$versionPath/$exe" -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Marca de origem perdida.' }
     }
+    foreach ($exe in @('ApolloPrintManager.exe','ApolloPrintWorker.exe')) {
+        [xml]$networkPolicy = Get-Content -LiteralPath "$versionPath/$exe.config" -Raw
+        if ($networkPolicy.configuration.startup.supportedRuntime.sku -ne '.NETFramework,Version=v4.8' -or
+            $networkPolicy.configuration.runtime.AppContextSwitchOverrides.value -notmatch 'DontEnableSystemDefaultTlsVersions=false') {
+            throw 'Política TLS do executável ausente ou incompatível.'
+        }
+    }
+    if ($env:GITHUB_REF_NAME -eq 'feat/p64-38-1-pareamento-nativo') {
+        & $manager probe https://lab.apollo-pdv.com
+        if ($LASTEXITCODE) { throw 'O gerenciador instalado não alcançou a rota HTTPS real do laboratório.' }
+    }
     $lock = [IO.File]::Open("$data/worker.lock",'OpenOrCreate','ReadWrite','None')
     try { Invoke-Setup @('--verify-retire',$m.version) 'retirada-ocupada' $true } finally {$lock.Dispose()}
     & $manager autostart $profile on

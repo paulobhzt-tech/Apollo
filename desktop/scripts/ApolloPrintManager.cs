@@ -19,12 +19,18 @@ internal static class ApolloPrintManager
         {
             if (args.Length == 0 || args[0] == "help")
             {
-                Console.WriteLine("printers | pair PERFIL HTTPS FILA [generic|epson-tm-t20x] | status PERFIL | receipt PERFIL generic|epson-tm-t20x | test-print PERFIL | start PERFIL | stop PERFIL | autostart PERFIL on|off");
+                Console.WriteLine("printers | probe HTTPS | pair PERFIL HTTPS FILA [generic|epson-tm-t20x] | status PERFIL | receipt PERFIL generic|epson-tm-t20x | test-print PERFIL | start PERFIL | stop PERFIL | autostart PERFIL on|off");
                 return 0;
             }
             if (args[0] == "printers" && args.Length == 1)
             {
                 foreach (string printer in PrinterSettings.InstalledPrinters) Console.WriteLine(printer);
+                return 0;
+            }
+            if (args[0] == "probe")
+            {
+                RequireCount(args, 2);
+                ApolloPrintWorker.ProbeTerminal(ApolloPrintWorker.ParseOrigin(args[1]));
                 return 0;
             }
             if (args.Length < 2) throw new ArgumentException("Informe o perfil.");
@@ -157,7 +163,7 @@ internal static class ApolloPrintManager
         }
         Console.WriteLine();
         if (token.Length == 0 || token.Length > 100) throw new ArgumentException("Credencial inválida.");
-        return token.ToString();
+        return token.ToString().Trim();
     }
 
     internal static FileStream AcquireIdle(string root)

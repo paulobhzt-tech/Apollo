@@ -16,7 +16,7 @@ internal static class ApolloPrintAgentSetup
 {
 #if NATIVE_AGENT_CANDIDATE
     private static readonly string[] Files = {
-        "ApolloPrintWorker.exe", "ApolloPrintManager.exe", "VERSION.txt", "MANUAL.md", "MATRIZ-EPSON-CONSOLIDADA.md"
+        "ApolloPrintWorker.exe", "ApolloPrintWorker.exe.config", "ApolloPrintManager.exe", "ApolloPrintManager.exe.config", "VERSION.txt", "MANUAL.md", "MATRIZ-EPSON-CONSOLIDADA.md"
     };
     private const string ShortcutName = "Apollo Print Agent Nativo.lnk";
 #else

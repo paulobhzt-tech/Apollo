@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $out = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
 $stage = (New-Item -ItemType Directory -Path (Join-Path $out 'stage')).FullName
-$version = '3.0.1-print-native-p64.36-' + $Commit.Substring(0,12)
+$version = '3.0.1-print-native-p64.38.1-' + $Commit.Substring(0,12)
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $refs = @('/reference:System.Drawing.dll','/reference:System.Security.dll','/reference:System.Web.Extensions.dll')
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -15,6 +15,9 @@ try {
     if ($LASTEXITCODE) { throw 'Falha ao compilar o worker.' }
     & $csc /nologo /main:ApolloPrintManager @refs "/out:$stage\ApolloPrintManager.exe" ApolloPrintManager.cs ApolloPrintWorker.cs ApolloAgentReceipt.cs
     if ($LASTEXITCODE) { throw 'Falha ao compilar o gerenciador.' }
+    foreach ($exe in @('ApolloPrintManager.exe','ApolloPrintWorker.exe')) {
+        Copy-Item 'ApolloPrintNative.config' (Join-Path $stage "$exe.config")
+    }
     Copy-Item "$repo/docs/p64-35/PRINT-AGENT-NATIVO.md" "$stage/MANUAL.md"
     Copy-Item "$repo/docs/p64-35/MATRIZ-EPSON-CONSOLIDADA.md" $stage
     Set-Content "$stage/VERSION.txt" $version -Encoding ascii
