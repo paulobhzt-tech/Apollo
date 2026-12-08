@@ -1,0 +1,12 @@
+[Unit]
+Description=Backup externo criptografado do laboratório Apollo P64.36
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/apollo/p6436-backup/backup.env
+ExecStart=/opt/apollo-p6436-backup/backup-p6436.sh
+UMask=0077
+TimeoutStartSec=14min
+NoNewPrivileges=true

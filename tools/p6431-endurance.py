@@ -38,6 +38,7 @@ class Endurance:
         self.last_wall = time.time()
         self.cycles, self.backend, self.tls = 0, None, None
         self.cycle = 0
+        self.mongo_ready = False
         self.env = {
             **os.environ, "MONGO_URL": MONGO, "APOLLO_DISPOSABLE_TESTS": "1", "APOLLO_LOAD_PORT": "18001",
             "APOLLO_CASH_MODE": "operator", "APOLLO_DEMO_MODE": "true", "COOKIE_SECURE": "true",
@@ -69,6 +70,11 @@ class Endurance:
             return
         previous = self.last_monotonic
         self.last_monotonic, self.last_wall = now, wall
+        if self.mongo_ready:
+            try:
+                self.connection.admin.command("ping")
+            except Exception as error:
+                raise RuntimeError("MongoDB exclusivo indisponível durante o ensaio.") from error
         cpu = Path("/sys/fs/cgroup/cpu.stat")
         mem = Path("/sys/fs/cgroup/memory.current")
         self.event("heartbeat", gap_seconds=round(now - previous, 3), load_average=os.getloadavg(),
@@ -223,6 +229,7 @@ class Endurance:
             raise RuntimeError("Réplica exclusiva indisponível.")
         if set(self.connection.list_database_names()) - internal:
             raise RuntimeError("A réplica de ensaio deve estar vazia.")
+        self.mongo_ready = True
         self.event("mongo_ready")
         self.run_python([str(ROOT / "local-server/gerar-certificado.py"), str(self.scratch / "tls"), "127.0.0.1"],
                         self.out, self.out / "tls-setup.log")

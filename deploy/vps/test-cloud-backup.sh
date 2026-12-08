@@ -96,10 +96,18 @@ mongo_shell "$APOLLO_BACKUP_DATABASE" \
 baseline="$(date +%s)"
 mongo_shell "$APOLLO_BACKUP_DATABASE" --eval '
   db.settings.insertOne({_id:"sync_identity",server_id:"fictitious-cloud-server"});
+  db.orders.createIndex({id:1}, {unique:true, name:"orders_id_unique"});
   db.orders.insertOne({id:"fictitious-cloud-order",status:"pago",total:12});
   db.operation_receipts.insertOne({reference:"cloud-fixture-reference",server_id:"fictitious-cloud-server"});
   db.offline_table_receipts.insertOne({_id:"fictitious-offline-receipt",order_id:"fictitious-cloud-order"});
 '
+# The guard must reject an unexpected source before creating any remote object.
+if APOLLO_BACKUP_EXPECTED_MONGO=apollo-invalid-guard-"$$" bash "$scripts/backup-cloud.sh"; then
+  echo 'Guard aceitou container inesperado' >&2
+  exit 1
+fi
+[[ -z "$(rclone lsf "$APOLLO_BACKUP_REMOTE" 2>/dev/null || true)" ]]
+export APOLLO_BACKUP_EXPECTED_MONGO="$("${compose[@]}" ps -q mongo)"
 bash "$scripts/backup-cloud.sh"
 # A later write is intentionally beyond this snapshot, to measure the achieved RPO.
 mongo_shell "$APOLLO_BACKUP_DATABASE" --eval 'db.orders.insertOne({id:"after-snapshot"})'

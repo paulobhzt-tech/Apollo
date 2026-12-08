@@ -94,7 +94,7 @@ try {
     $ownsNetwork = $true
     Invoke-NativeChecked docker @('volume', 'create', '--label', "apollo.lab=$id", $volume) | Out-Null
     Invoke-NativeChecked docker @('run', '-d', '--name', $mongo, '--network', $network, '--label', "apollo.lab=$id",
-        '--mount', "type=volume,source=$volume,destination=/data/db", '--memory', '2g', '--cpus', '2',
+        '--mount', "type=volume,source=$volume,destination=/data/db", '--memory', '2g', '--cpus', '2', '--ulimit', 'nofile=32768:32768',
         '--log-opt', 'max-size=10m', '--log-opt', 'max-file=3', $MongoImageId,
         'mongod', '--bind_ip', '127.0.0.1', '--replSet', 'apollo', '--wiredTigerCacheSizeGB', '0.5') | Out-Null
     $ownsMongo = $true

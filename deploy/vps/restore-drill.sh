@@ -47,7 +47,9 @@ if [[ "${APOLLO_VERIFY_SYNC_RECOVERY:-0}" == 1 ]]; then
   docker exec "$container" mongosh --quiet "$target" --eval '
     const installation = db.settings.findOne({_id:"sync_identity"});
     if (!installation || installation.server_id !== "fictitious-cloud-server") quit(2);
-    if (db.orders.countDocuments({id:"fictitious-cloud-order", status:"pago"}) !== 1) quit(3);
+    if (db.orders.countDocuments({id:"fictitious-cloud-order", status:"pago", total:12}) !== 1) quit(3);
+    if (!db.orders.getIndexes().some(i => i.name === "orders_id_unique" && i.unique && i.key.id === 1)) quit(8);
+    if (db.sales.countDocuments({_id:"fixture", valueInCents:1200}) !== 1) quit(9);
     if (db.orders.countDocuments({id:"after-snapshot"}) !== 0) quit(6);
     const marker = db.settings.findOne({_id:"smart_sync_last_restore"});
     if (!marker || !marker.operation_ready || !marker.operation_epoch) quit(7);

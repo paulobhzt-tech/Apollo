@@ -17,6 +17,21 @@ mode="${APOLLO_BACKUP_MODE:-database}"
 [[ "$APOLLO_BACKUP_REMOTE" =~ ^[a-zA-Z0-9_-]+:[^[:space:]]+$ ]]
 [[ -r "$RCLONE_CONFIG" ]]
 
+compose=(docker compose -f "$APOLLO_BACKUP_COMPOSE_FILE" -p "$APOLLO_BACKUP_PROJECT")
+mongo_container=""
+if [[ -n "${APOLLO_BACKUP_EXPECTED_MONGO:-}" ]]; then
+  mongo_container="$("${compose[@]}" ps -q mongo)"
+  expected_container="$(docker inspect --type container --format '{{.Id}}' "$APOLLO_BACKUP_EXPECTED_MONGO")"
+  if [[ -z "$mongo_container" || "$mongo_container" != "$expected_container" ]]; then
+    echo 'O container Mongo do projeto não corresponde à origem de backup autorizada.' >&2
+    exit 1
+  fi
+fi
+mongo_exec=("${compose[@]}" exec -T mongo)
+if [[ -n "$mongo_container" ]]; then
+  mongo_exec=(docker exec -i "$mongo_container")
+fi
+
 mkdir -p "$APOLLO_BACKUP_STATE/status"
 exec 9>"$APOLLO_BACKUP_STATE/run.lock"
 if ! flock -n 9; then
@@ -41,7 +56,7 @@ archive="$work/$name"
 destination="${APOLLO_BACKUP_REMOTE%/}/$name"
 echo "Iniciando backup externo: $name"
 
-docker compose -f "$APOLLO_BACKUP_COMPOSE_FILE" -p "$APOLLO_BACKUP_PROJECT" exec -T mongo sh -ec '
+"${mongo_exec[@]}" sh -ec '
   if [ "$2" = replica ]; then
     APOLLO_DUMP_DATABASE="$1" mongosh --quiet --authenticationDatabase admin \
       --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --eval "
