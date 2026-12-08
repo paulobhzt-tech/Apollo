@@ -1,11 +1,12 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit,
-    [Parameter(Mandatory)][string]$OutputDirectory
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    [ValidateSet('p64.36','p64.38.1')][string]$Milestone = 'p64.38.1'
 )
 $ErrorActionPreference = 'Stop'
 $out = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
 $stage = (New-Item -ItemType Directory -Path (Join-Path $out 'stage')).FullName
-$version = '3.0.1-print-native-p64.38.1-' + $Commit.Substring(0,12)
+$version = "3.0.1-print-native-$Milestone-" + $Commit.Substring(0,12)
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $refs = @('/reference:System.Drawing.dll','/reference:System.Security.dll','/reference:System.Web.Extensions.dll')
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -24,7 +25,7 @@ try {
     $zip = Join-Path $out 'Apollo-Print-Agent-Nativo-Componentes.zip'
     Compress-Archive -LiteralPath @(Get-ChildItem $stage -File | Select-Object -ExpandProperty FullName) -DestinationPath $zip
     $installer = Join-Path $out 'Apollo-Print-Agent-Nativo-Candidato.exe'
-    & $csc /nologo /target:winexe /define:NATIVE_AGENT_CANDIDATE "/out:$installer" "/resource:$zip,ApolloPrintAgent.zip" /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll ApolloPrintAgentSetup.cs
+    & $csc /nologo /target:winexe /define:NATIVE_AGENT_CANDIDATE "/out:$installer" "/resource:$zip,ApolloPrintAgent.zip" /reference:System.IO.Compression.dll /reference:System.Windows.Forms.dll ApolloPrintAgentSetup.cs
     if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador candidato.' }
     @{ commit=$Commit; version=$version; edition='native-candidate'; signature=[string](Get-AuthenticodeSignature $installer).Status } |
         ConvertTo-Json | Set-Content "$out/manifesto.json" -Encoding ascii

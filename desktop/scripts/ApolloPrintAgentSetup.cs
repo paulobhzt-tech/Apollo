@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
@@ -38,7 +39,6 @@ internal static class ApolloPrintAgentSetup
     private static int Main(string[] args)
     {
         bool quiet = args.Length == 1 && args[0] == "--verify-install";
-        string temp = Path.Combine(Path.GetTempPath(), "ApolloPrintAgent-" + Guid.NewGuid().ToString("N"));
         try
         {
 #if NATIVE_AGENT_CANDIDATE
@@ -49,20 +49,15 @@ internal static class ApolloPrintAgentSetup
                 return 0;
             }
 #endif
-            Directory.CreateDirectory(temp);
             Assembly assembly = Assembly.GetExecutingAssembly();
-            string archive = Path.Combine(temp, "agent.zip");
-            using (Stream resource = assembly.GetManifestResourceStream("ApolloPrintAgent.zip"))
-            using (FileStream output = File.Create(archive))
-                resource.CopyTo(output);
-            string source = Path.Combine(temp, "source");
-            ZipFile.ExtractToDirectory(archive, source);
-
             string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
             if (String.IsNullOrWhiteSpace(local))
                 throw new InvalidOperationException("LOCALAPPDATA indisponível.");
             string zone = ReadZone(assembly.Location);
-            string target = Install(source, Path.Combine(local, "ApolloPrintAgent"), zone);
+            string target;
+            using (Stream resource = assembly.GetManifestResourceStream("ApolloPrintAgent.zip"))
+            using (var archive = new ZipArchive(resource, ZipArchiveMode.Read))
+                target = Install(archive, Path.Combine(local, "ApolloPrintAgent"), zone);
             if (!quiet)
             {
                 CreateShortcut(target);
@@ -80,11 +75,14 @@ internal static class ApolloPrintAgentSetup
         }
         catch (Exception error)
         {
-            if (quiet) Console.Error.WriteLine(error.Message);
+            if (quiet)
+            {
+                using (var writer = new StreamWriter(Console.OpenStandardError(), new UTF8Encoding(false)))
+                    writer.WriteLine(error.Message);
+            }
             else MessageBox.Show(error.Message, "Instalação do Apollo Print Agent", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
-        finally { DeleteTemporary(temp); }
     }
 
     private static string ReadZone(string executable)
@@ -114,10 +112,16 @@ internal static class ApolloPrintAgentSetup
     private static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security,
         uint disposition, uint attributes, IntPtr template);
 
-    private static string Install(string source, string home, string zone)
+    private static string Install(ZipArchive archive, string home, string zone)
     {
-        string version = File.ReadAllText(Path.Combine(source, "VERSION.txt")).Trim();
-        if (!Regex.IsMatch(version, @"\A[A-Za-z0-9][A-Za-z0-9.-]{0,63}\z"))
+        string version;
+        using (var reader = new StreamReader(OpenPackageFile(archive, "VERSION.txt")))
+            version = reader.ReadToEnd().Trim();
+#if NATIVE_AGENT_CANDIDATE
+        if (!IsNativeVersion(version))
+#else
+        if (!Regex.IsMatch(version, @"\A[A-Za-z0-9][A-Za-z0-9.-]{0,63}\z") || version.EndsWith(".", StringComparison.Ordinal))
+#endif
             throw new InvalidOperationException("Versão inválida no pacote.");
         string versions = Path.Combine(home, "versions");
         Directory.CreateDirectory(versions);
@@ -133,7 +137,9 @@ internal static class ApolloPrintAgentSetup
             if (Directory.Exists(target))
             {
                 foreach (string name in Files)
-                    if (Hash(Path.Combine(source, name)) != Hash(Path.Combine(target, name)))
+                    using (Stream source = OpenPackageFile(archive, name))
+                    using (Stream installed = File.OpenRead(Path.Combine(target, name)))
+                    if (Hash(source) != Hash(installed))
                         throw new InvalidOperationException("A versão já existe com arquivos diferentes.");
                 return target;
             }
@@ -144,7 +150,9 @@ internal static class ApolloPrintAgentSetup
                 foreach (string name in Files)
                 {
                     string destination = Path.Combine(stage, name);
-                    File.Copy(Path.Combine(source, name), destination);
+                    using (Stream source = OpenPackageFile(archive, name))
+                    using (Stream output = File.Open(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        source.CopyTo(output);
 #if NATIVE_AGENT_CANDIDATE
                     if (zone != null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
 #else
@@ -170,10 +178,16 @@ internal static class ApolloPrintAgentSetup
         }
     }
 
-    private static string Hash(string path)
+    private static Stream OpenPackageFile(ZipArchive archive, string name)
+    {
+        ZipArchiveEntry entry = archive.GetEntry(name);
+        if (entry == null) throw new InvalidOperationException("Arquivo ausente no pacote: " + name);
+        return entry.Open();
+    }
+
+    private static string Hash(Stream stream)
     {
         using (SHA256 hash = SHA256.Create())
-        using (FileStream stream = File.OpenRead(path))
             return Convert.ToBase64String(hash.ComputeHash(stream));
     }
 
@@ -198,10 +212,31 @@ internal static class ApolloPrintAgentSetup
     }
 
 #if NATIVE_AGENT_CANDIDATE
+    private static bool IsNativeVersion(string version)
+    {
+        // P64.36 also shipped before the SHA suffix was standardized.
+        return !version.EndsWith(".", StringComparison.Ordinal) &&
+            Regex.IsMatch(version, @"\A3\.0\.1-print-native-p64\.(?:36-[a-z0-9][a-z0-9.-]{0,30}|38\.1-[0-9a-f]{12})\z");
+    }
+
+    private static FileStream LockWorkerForRetirement(string directory)
+    {
+        try
+        {
+            return File.Open(Path.Combine(directory, "worker.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException error)
+        {
+            int code = error.HResult & 0xffff;
+            if (code != 32 && code != 33) throw;
+            throw new InvalidOperationException("WORKER_BUSY: Encerre o agente em execução antes de retirar esta versão.", error);
+        }
+    }
+
     private static void Retire(string version, bool quiet)
     {
-        if (!Regex.IsMatch(version, @"\A3\.0\.1-print-native-p64\.36-[a-z0-9][a-z0-9.-]{0,30}\z"))
-            throw new InvalidOperationException("Informe uma versão nativa P64.36.");
+        if (!IsNativeVersion(version))
+            throw new InvalidOperationException("INVALID_NATIVE_VERSION: Informe uma versão nativa válida do Apollo Print Agent.");
         string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
         if (String.IsNullOrWhiteSpace(local)) throw new InvalidOperationException("LOCALAPPDATA indisponível.");
         string home = Path.Combine(local, "ApolloPrintAgent");
@@ -213,22 +248,23 @@ internal static class ApolloPrintAgentSetup
             "Apollo Print Agent Nativo", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         using (File.Open(Path.Combine(home, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
-            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
-                if (key != null)
-                    foreach (string name in key.GetValueNames())
-                    {
-                        string command = key.GetValue(name) as string;
-                        if (command != null && command.IndexOf(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0)
-                            throw new InvalidOperationException("Desative o autoinício desta versão antes de retirá-la.");
-                    }
             var locks = new System.Collections.Generic.List<FileStream>();
             try
             {
-                locks.Add(File.Open(Path.Combine(home, "worker.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+                locks.Add(LockWorkerForRetirement(home));
                 string profiles = Path.Combine(home, "profiles");
                 if (Directory.Exists(profiles))
                     foreach (string profile in Directory.EnumerateDirectories(profiles))
-                        locks.Add(File.Open(Path.Combine(profile, "worker.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+                        locks.Add(LockWorkerForRetirement(profile));
+
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                    if (key != null)
+                        foreach (string name in key.GetValueNames())
+                        {
+                            string command = key.GetValue(name) as string;
+                            if (command != null && command.IndexOf(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0)
+                                throw new InvalidOperationException("AUTOSTART_REGISTERED: Desative o autoinício desta versão antes de retirá-la.");
+                        }
 
                 string retired = Path.Combine(home, "retired");
                 Directory.CreateDirectory(retired);

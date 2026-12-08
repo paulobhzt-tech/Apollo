@@ -1,8 +1,13 @@
 name: Apollo Print Agent consolidado
 on:
   push:
-    branches: [feat/p64-35-consolidacao-visual-operacional-definitiva, feat/p64-36-liberacao-operacional-definitiva]
+    branches: [feat/p64-35-consolidacao-visual-operacional-definitiva, feat/p64-36-liberacao-operacional-definitiva, feat/p64-38-1-pareamento-nativo]
   workflow_dispatch:
+    inputs:
+      publicar_candidato_nativo:
+        description: Publicar o binário experimental após a aprovação do proprietário
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -54,7 +59,7 @@ jobs:
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
           $installer = Join-Path $out 'Apollo-Print-Agent-Setup.exe'
           $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-          & $csc /nologo /target:winexe "/out:$installer" "/resource:$zip,ApolloPrintAgent.zip" /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll (Resolve-Path desktop/scripts/ApolloPrintAgentSetup.cs).Path
+          & $csc /nologo /target:winexe "/out:$installer" "/resource:$zip,ApolloPrintAgent.zip" /reference:System.IO.Compression.dll /reference:System.Windows.Forms.dll (Resolve-Path desktop/scripts/ApolloPrintAgentSetup.cs).Path
           if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador.' }
           $layout = Join-Path $env:RUNNER_TEMP 'ApolloReceiptLayoutTest.exe'
           & $csc /nologo "/out:$layout" /reference:System.Drawing.dll /reference:System.Core.dll (Resolve-Path desktop/scripts/ApolloAgentReceipt.cs).Path (Resolve-Path desktop/scripts/ApolloAgentReceiptLayoutTest.cs).Path
@@ -104,6 +109,7 @@ jobs:
             "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))"
           } | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding Ascii
       - uses: actions/upload-artifact@v4
+        if: github.ref_name != 'feat/p64-38-1-pareamento-nativo'
         with:
           name: Apollo-Print-Agent-${{ github.ref_name == 'feat/p64-36-liberacao-operacional-definitiva' && 'P64.36' || 'P64.35' }}
           path: artifact/
@@ -115,6 +121,16 @@ jobs:
           ./desktop/scripts/build-print-native-candidate.ps1 -Commit $env:GITHUB_SHA -OutputDirectory native-candidate
           ./desktop/scripts/test-print-native-candidate.ps1 -PackageDirectory native-candidate
       - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'feat/p64-38-1-pareamento-nativo'
+        with:
+          name: Apollo-Print-Agent-Evidencias-${{ github.sha }}
+          path: |
+            native-candidate/manifesto.json
+            native-candidate/SHA256SUMS.txt
+            native-candidate/resultado-ciclo.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name != 'feat/p64-38-1-pareamento-nativo' || (github.event_name == 'workflow_dispatch' && inputs.publicar_candidato_nativo)
         with:
           name: Apollo-Print-Agent-Nativo-Candidato
           path: |
