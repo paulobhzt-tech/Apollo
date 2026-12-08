@@ -1,3 +1,4 @@
+import { useCloudBackupStatus } from "@/lib/cloud-backup";
 import { AdminSecurity } from "@/components/AdminMfa";
 import { DisplayControls } from "@/components/DisplayPreferences";
 import ReleaseDiagnostics from "@/components/ReleaseDiagnostics";
@@ -229,14 +230,6 @@ function CompanyForm({ init }: { init: GeneralSettings }) {
   );
 }
 
-type CloudRun = {
-  status: "running" | "verified" | "failed";
-  at: string;
-  name?: string;
-  size_bytes?: number;
-  sha256?: string;
-};
-
 const backupStatus = {
   unconfigured: "Aguardando configuração",
   waiting: "Aguardando primeira execução",
@@ -249,15 +242,7 @@ const backupStatus = {
 const backupTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 function CloudBackups() {
-  const status = useQuery({
-    queryKey: ["cloud-backup-status"],
-    queryFn: () => apiGet<{
-      configured: boolean; manual_enabled: boolean; destination: string; status: keyof typeof backupStatus;
-      latest: CloudRun | null; history: CloudRun[]; next_scheduled_at: string | null;
-      last_restore: { at: string; name: string; duration_seconds: number; sha256: string } | null;
-    }>("/backups/cloud"),
-    refetchInterval: 10_000,
-  });
+  const status = useCloudBackupStatus();
   const request = useMutation({
     mutationFn: () => apiPost<{ message: string }>("/backups/cloud/request"),
     onSuccess: (result) => { toast.success(result.message); void status.refetch(); },
@@ -320,7 +305,7 @@ function Backup({ flash }: { flash: string | null }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
     <div className="lg:col-span-2 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4" data-testid="mandatory-backup-choice">
-      <h2 className="font-semibold">Configuração obrigatória de backup</h2>
+      <h2 className="font-semibold">Destino complementar de backup</h2>
       <p className="mt-1 text-sm text-zinc-300">Escolha onde guardar as cópias de segurança. Google Drive pode enviar automaticamente; no PC é necessário baixar o arquivo diariamente.</p>
       {choice.isError && <p role="alert" className="mt-2 text-red-300">Não foi possível verificar o destino do backup.</p>}
       <p className="mt-2 text-sm">Destino: <strong>{choice.data?.destination === "pc" ? "PC (manual)" : choice.data?.destination === "google_drive" ? "Google Drive (automático)" : "Não configurado"}</strong></p>

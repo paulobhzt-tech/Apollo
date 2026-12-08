@@ -1,3 +1,4 @@
+import { useCloudBackupStatus } from "@/lib/cloud-backup";
 import { useOperatorDraft } from "@/lib/operator-draft";
 import SyncControl from "@/components/SyncControl";
 import { DisplayMenu, useDisplayPreferences } from "@/components/DisplayPreferences";
@@ -341,6 +342,20 @@ export default function AppShell({ children, roles, workspaceOnly = false }: { c
   const defaultOrder = useMemo(() => defaultShortcutOrder(NAV, operatorId ?? ""), [operatorId]);
   const backupChoice = useQuery({ queryKey: ["backup-destination"], queryFn: () => apiGet<{ destination: "pc" | "google_drive" | null }>("/settings/backup-destination"), enabled: me?.role === "admin", staleTime: 60000 });
 
+  const cloudBackup = useCloudBackupStatus(me?.role === "admin");
+  const latestBackupAt = Date.parse(cloudBackup.data?.latest?.at ?? "");
+  const latestBackupAge = Date.now() - latestBackupAt;
+  const backupIsCurrent = latestBackupAge >= 0 && latestBackupAge <= 30 * 60_000;
+  const backupNotice = cloudBackup.isError
+    ? "Não foi possível verificar o backup externo. Confira em Configurações → Backup."
+    : cloudBackup.data?.configured
+      ? backupIsCurrent && (cloudBackup.data.status === "verified" || cloudBackup.data.status === "running")
+        ? null
+        : "Backup externo requer atenção. Confira a última cópia verificada em Configurações → Backup."
+      : cloudBackup.isSuccess && backupChoice.data && !backupChoice.data.destination
+        ? "Configuração obrigatória: escolha backup no Google Drive ou no PC em Configurações → Backup."
+        : null;
+
   if (isLoading) return <div className="grid min-h-screen place-items-center text-zinc-500">Carregando…</div>;
   if (isError || !me) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   if (me.role === "garcom" && loc.pathname === "/comanda-mobile" && (!roles || roles.includes(me.role))) {
@@ -466,9 +481,9 @@ export default function AppShell({ children, roles, workspaceOnly = false }: { c
           <NavList role={me.role} />
         </aside>
         <main tabIndex={0} aria-label="Área de trabalho" className="apollo-workspace min-w-0 flex-1 px-3 py-2">
-        {!workspaceOnly && me.role === "admin" && backupChoice.data && !backupChoice.data.destination && loc.pathname !== "/config" && (
+        {!workspaceOnly && me.role === "admin" && backupNotice && loc.pathname !== "/config" && (
           <Link to="/config?tab=backup" className="border-b border-amber-600/40 bg-amber-500/15 px-3 py-1 text-center text-xs font-semibold text-foreground" data-testid="backup-setup-required">
-            Configuração obrigatória: escolha backup no Google Drive ou no PC em Configurações → Backup.
+            {backupNotice}
           </Link>
         )}
 
