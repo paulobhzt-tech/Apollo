@@ -172,6 +172,8 @@ class Endurance:
         (directory / "evidence").mkdir(parents=True)
         self.configure("apollo_p40_browser_load_p6414_" + uuid4().hex[:16], directory)
         self.run_python([str(ROOT / "tools/p45-load.py")], directory, directory / "load.log", 480)
+        self.stop_backend()
+        self.connection.drop_database(self.env["DB_NAME"])
         self.event("progressive_completed")
 
     def restaurant(self, directory: Path) -> None:
@@ -185,6 +187,8 @@ class Endurance:
         finally:
             self.env.pop("APOLLO_LAB_RESTART_SIGNAL_DIRECTORY")
         self.run_python([str(ROOT / "tools/p6413-cash-pairs.py")], directory, directory / "cash-pairs.log")
+        self.stop_backend()
+        self.connection.drop_database(self.env["DB_NAME"])
 
     def finance_backup(self, directory: Path) -> None:
         (directory / "evidence").mkdir()

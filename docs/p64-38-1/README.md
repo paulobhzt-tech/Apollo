@@ -6,7 +6,7 @@ Base publicada `52ef242fd5c95732ad3bb8a15ae3d52b18895ab0`. [Documentação herda
 
 O contêiner `apollo-p6438-endurance-mongo` encerrou com código 14 em 07/12/2026 às 23h28min20s, horário de Brasília. O log registra erro 24, `Too many open files`, seguido de falha fatal do WiredTiger. Houve cinco ciclos completos. O executor encerrou às 23h31min22s com status `blocked` após exceder o prazo de seed do sexto ciclo. Heartbeats intermediários não representam disponibilidade do MongoDB.
 
-O manifesto original foi verificado integralmente com `sha256sum -c SHA256SUMS.txt`. Seu SHA-256 é `9c9c825312ce5086a07922ca11a4a88aee3d560097f348772a7f89c3d1700a08`. O executor original, o monitor, os logs e o contêiner foram preservados no estado encontrado. O launcher da revisão eleva explicitamente o limite de descritores do MongoDB. O executor passa a exigir resposta do banco em cada heartbeat após o início da réplica.
+O manifesto original foi verificado integralmente com `sha256sum -c SHA256SUMS.txt`. Seu SHA-256 é `9c9c825312ce5086a07922ca11a4a88aee3d560097f348772a7f89c3d1700a08`. O executor original, o monitor, os logs e o contêiner foram preservados no estado encontrado. O launcher da revisão fixa 16.384 descritores para o MongoDB e a execução libera bancos descartáveis após o sucesso de cada cenário, preservando os registros de teste. O executor passa a exigir resposta do banco em cada heartbeat após o início da réplica.
 
 ## Comparação das capturas de 07/12
 
