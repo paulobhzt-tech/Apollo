@@ -1,0 +1,75 @@
+Public key: age1szyj9hmz6fsfv974zum7grejzyuplgp7v45ya46krmw9ve8a9fss5luytx
+ Network apollo-cloud-drill-8161_default  Creating
+ Network apollo-cloud-drill-8161_default  Created
+ Container apollo-cloud-drill-8161-mongo-1  Creating
+ Container apollo-cloud-drill-8161-mongo-1  Created
+ Container apollo-cloud-drill-8161-mongo-1  Starting
+ Container apollo-cloud-drill-8161-mongo-1  Started
+{ ok: 1 }
+{ acknowledged: true, insertedId: 'fictitious-offline-receipt' }
+Iniciando backup externo: apollo-20261208T020738Z-f9DIeay7.archive.gz.age
+2026-12-08T02:07:38.817+0000	writing `admin.system.users` to `archive on stdout`
+2026-12-08T02:07:38.819+0000	done dumping `admin.system.users` (1 document)
+2026-12-08T02:07:38.819+0000	writing `admin.system.version` to `archive on stdout`
+2026-12-08T02:07:38.824+0000	done dumping `admin.system.version` (2 documents)
+2026-12-08T02:07:38.824+0000	writing `apollo_cloud_fixture.operation_receipts` to `archive on stdout`
+2026-12-08T02:07:38.825+0000	writing `apollo_cloud_fixture.settings` to `archive on stdout`
+2026-12-08T02:07:38.825+0000	writing `apollo_cloud_fixture.offline_table_receipts` to `archive on stdout`
+2026-12-08T02:07:38.828+0000	writing `apollo_cloud_fixture.orders` to `archive on stdout`
+2026-12-08T02:07:38.830+0000	done dumping `apollo_cloud_fixture.offline_table_receipts` (1 document)
+2026-12-08T02:07:38.830+0000	writing `apollo_cloud_fixture.sales` to `archive on stdout`
+2026-12-08T02:07:38.830+0000	done dumping `apollo_cloud_fixture.orders` (1 document)
+2026-12-08T02:07:38.833+0000	done dumping `apollo_cloud_fixture.sales` (1 document)
+2026-12-08T02:07:38.833+0000	done dumping `apollo_cloud_fixture.operation_receipts` (1 document)
+2026-12-08T02:07:38.834+0000	done dumping `apollo_cloud_fixture.settings` (1 document)
+2026-12-08T02:07:38.835+0000	writing captured oplog to ``
+2026-12-08T02:07:38.836+0000		dumped 1 oplog entry
+Backup externo verificado: apollo-20261208T020738Z-f9DIeay7.archive.gz.age, 1866 bytes, SHA-256 546d82c6c29536097ce984a881b924144c743fd79c2bed4d316680eec633f541
+{
+  acknowledged: true,
+  insertedId: ObjectId('6b17666ba7f175133198c057')
+}
+ Container apollo-cloud-drill-8161-mongo-1  Stopping
+ Container apollo-cloud-drill-8161-mongo-1  Stopped
+ Container apollo-cloud-drill-8161-mongo-1  Removing
+ Container apollo-cloud-drill-8161-mongo-1  Removed
+ Network apollo-cloud-drill-8161_default  Removing
+ Network apollo-cloud-drill-8161_default  Removed
+apollo-20261208T020738Z-f9DIeay7.archive.gz: OK
+2026-12-08T02:07:42.159+0000	preparing collections to restore from
+2026-12-08T02:07:42.159+0000	don't know what to do with subdirectory `apollo_cloud_fixture`, skipping...
+2026-12-08T02:07:42.159+0000	don't know what to do with subdirectory ``, skipping...
+2026-12-08T02:07:42.159+0000	don't know what to do with subdirectory `admin`, skipping...
+2026-12-08T02:07:42.164+0000	reading metadata for `apollo_cloud_fixture.offline_table_receipts` from `archive on stdin`
+2026-12-08T02:07:42.164+0000	reading metadata for `apollo_cloud_fixture.sales` from `archive on stdin`
+2026-12-08T02:07:42.164+0000	reading metadata for `apollo_cloud_fixture.operation_receipts` from `archive on stdin`
+2026-12-08T02:07:42.164+0000	reading metadata for `apollo_cloud_fixture.orders` from `archive on stdin`
+2026-12-08T02:07:42.164+0000	reading metadata for `apollo_cloud_fixture.settings` from `archive on stdin`
+2026-12-08T02:07:42.167+0000	restoring `apollo_cloud_fixture.offline_table_receipts` from `archive on stdin`
+2026-12-08T02:07:42.177+0000	finished restoring `apollo_cloud_fixture.offline_table_receipts` (1 document, 0 failures)
+2026-12-08T02:07:42.183+0000	restoring `apollo_cloud_fixture.orders` from `archive on stdin`
+2026-12-08T02:07:42.193+0000	finished restoring `apollo_cloud_fixture.orders` (1 document, 0 failures)
+2026-12-08T02:07:42.195+0000	restoring `apollo_cloud_fixture.sales` from `archive on stdin`
+2026-12-08T02:07:42.210+0000	finished restoring `apollo_cloud_fixture.sales` (1 document, 0 failures)
+2026-12-08T02:07:42.215+0000	restoring `apollo_cloud_fixture.operation_receipts` from `archive on stdin`
+2026-12-08T02:07:42.225+0000	finished restoring `apollo_cloud_fixture.operation_receipts` (1 document, 0 failures)
+2026-12-08T02:07:42.227+0000	restoring `apollo_cloud_fixture.settings` from `archive on stdin`
+2026-12-08T02:07:42.237+0000	finished restoring `apollo_cloud_fixture.settings` (1 document, 0 failures)
+2026-12-08T02:07:42.237+0000	restoring users from `archive on stdin`
+2026-12-08T02:07:42.251+0000	replaying oplog
+2026-12-08T02:07:42.264+0000	applied 1 oplog entries
+2026-12-08T02:07:42.264+0000	no indexes to restore for collection `apollo_cloud_fixture.offline_table_receipts`
+2026-12-08T02:07:42.264+0000	no indexes to restore for collection `apollo_cloud_fixture.sales`
+2026-12-08T02:07:42.264+0000	no indexes to restore for collection `apollo_cloud_fixture.operation_receipts`
+2026-12-08T02:07:42.264+0000	no indexes to restore for collection `apollo_cloud_fixture.orders`
+2026-12-08T02:07:42.264+0000	no indexes to restore for collection `apollo_cloud_fixture.settings`
+2026-12-08T02:07:42.264+0000	5 document(s) restored successfully. 0 document(s) failed to restore.
+RESTORE_DRILL_PASS: 5 colecoes restauradas em Mongo isolado; producao intocada
+RESTORE_CLOUD_VERIFIED: apollo-20261208T020738Z-f9DIeay7.archive.gz.age em 3 s
+{"rto_seconds": 3, "rpo_seconds": 1, "sha256": "546d82c6c29536097ce984a881b924144c743fd79c2bed4d316680eec633f541"}
+2026/12/07 23:07:43 Failed to create file system for "fixture:backups/apollo-20261208T020738Z-f9DIeay7.archive.gz.age": NewFs: couldn't connect SSH: ssh: handshake failed: knownhosts: key mismatch
+546d82c6c29536097ce984a881b924144c743fd79c2bed4d316680eec633f541  -
+SHA-256 remoto divergente
+Retenção removeu apollo-20000102T000000Z-bbbb2222.archive.gz.age
+Retenção removeu apollo-20000101T000000Z-aaaa1111.archive.gz.age
+BACKUP_SFTP_DRILL_PASS

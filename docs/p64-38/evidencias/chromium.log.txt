@@ -1,0 +1,14 @@
+
+Running 3 tests using 1 worker
+
+(node:3789) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  1 [desktop] › e2e/p64-print-agent.spec.ts:9:5 › enrolls a terminal and dispatches a PWA order only to its bound sector (20.4s)
+(node:4912) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  2 [desktop] › e2e/p6422-critical-geometry.spec.ts:7:5 › mantém ações essenciais de mesa e pagamento nos 182 pares de resolução e zoom (17.4s)
+  ✓  3 [desktop] › e2e/p6430-table-workspace.spec.ts:6:5 › folds the table header while keeping the order draft and actions accessible (3.4s)
+
+  3 passed (42.7s)
