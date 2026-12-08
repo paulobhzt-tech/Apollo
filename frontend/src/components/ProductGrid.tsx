@@ -82,7 +82,7 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
           </button>
         ))}
       </div>
-      <div className={cn("grid min-w-0 content-start gap-1.5", listMode ? "grid-cols-1" : compact ? "grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))]" : "grid-cols-2 lg:grid-cols-3 xl:grid-cols-4")}>
+      <div className={cn("grid min-w-0 content-start gap-1.5", listMode ? "grid-cols-1" : compact ? "grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))]")}>
         {list.map((p) => (
           <div key={p.id} className="relative min-w-0">
           <button
@@ -97,8 +97,8 @@ export default function ProductGrid({ products, categories, onAdd, compact, sear
               </div>
             )}
             <div className={cn("p-2 pr-9 pointer-coarse:pr-14", listMode && "flex flex-wrap items-center justify-between gap-2")}>
-              <p className="wrap-anywhere text-sm font-medium text-foreground">{p.name}</p>
-              {p.description && <p className="wrap-anywhere text-xs text-muted-foreground">{p.description}</p>}
+              <p className="wrap-break-word text-sm font-medium text-foreground">{p.name}</p>
+              {p.description && <p title={p.description} className={cn("min-w-0 wrap-break-word text-xs text-muted-foreground", !listMode && "line-clamp-1")}>{p.description}</p>}
               <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
                 <span className="font-mono text-sm text-primary">{brl(p.price)}{p.sale_unit && p.sale_unit !== "un" ? ` / ${p.sale_unit}` : ""}</span>
                 <span className="font-mono text-[10px] text-muted-foreground">{p.code}</span>

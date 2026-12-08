@@ -53,6 +53,21 @@ test("enrolls a terminal and dispatches a PWA order only to its bound sector", a
     });
     expect(result.ok()).toBe(true);
 
+    await page.goto(base + "/impressao");
+    const environment = page.getByTestId("print-env-cozinha");
+    await expect(environment.getByText("Agente conectado")).toBeVisible();
+    await expect(environment.locator("time")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("central-agente-conectado.png") });
+
+    // Inject only the failed browser request. Enrollment and heartbeat use the real API.
+    await page.route("**/api/print/agent-stations", (route) => route.abort());
+    await expect(page.getByText("Falha ao consultar os agentes na API.", { exact: false })).toBeVisible({ timeout: 25_000 });
+    await expect(environment.getByText("Estado do agente indisponível")).toBeVisible();
+    await expect(environment.getByText("Agente conectado", { exact: true })).toHaveCount(0);
+    await expect(environment.locator("time")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("central-consulta-indisponivel.png") });
+    await page.unroute("**/api/print/agent-stations");
+
     await page.goto(base + "/cozinha");
     const ticket = page.getByTestId(`kds-ticket-${order.number}`);
     await expect(ticket.getByText("Aceito pelo spooler")).toBeVisible();

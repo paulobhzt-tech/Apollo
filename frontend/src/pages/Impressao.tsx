@@ -40,10 +40,7 @@ export default function Impressao() {
     refetchInterval: 8000,
   });
   const usesAgent = (station: string) => Object.hasOwn(agentStations.data ?? {}, station);
-  const agentOnline = (station: string) => {
-    const lastSeen = agentStations.data?.[station];
-    return !!lastSeen && Date.now() - Date.parse(lastSeen) < 30_000;
-  };
+
   const [preview, setPreview] = useState<{ title: string; html: string; paper: Printer["paper"] }>();
   const autoKeys = cfg.stations.filter((k) => agentStations.isSuccess && !usesAgent(k) && envs.data?.find((e) => e.key === k)?.auto_print !== false && printers.data?.some((p) => p.active && p.purpose === k && (isDesktop() ? !!p.device_name : true)));
 
@@ -114,7 +111,7 @@ export default function Impressao() {
   const latest = useRef({ printOne, autoKeys, auto: cfg.auto });
   latest.current = { printOne, autoKeys, auto: cfg.auto };
   useEffect(() => {
-    if (!cfg.auto || !queue.data?.length || busy.current) return;
+    if (!cfg.auto || !queue.isSuccess || !queue.data.length || busy.current) return;
     busy.current = true;
     void (async () => {
       try {
@@ -139,7 +136,7 @@ export default function Impressao() {
         void queryClient.invalidateQueries({ queryKey: ["print-recent"] });
       }
     })();
-  }, [queue.data, cfg.auto]);
+  }, [queue.data, queue.isSuccess, autoKeys.length, cfg.auto]);
 
   const reviewAttempt = async (ticket: KitchenTicket, attempt: PrintAttempt, printed: boolean) => {
     const question = printed ? "O papel deste setor foi conferido e o ticket está correto?"
@@ -173,17 +170,38 @@ export default function Impressao() {
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
         <div className="space-y-4">
           <Panel title="Ambientes impressos neste computador">
+            <p role="status" className="mb-2 text-xs text-muted-foreground">
+              {agentStations.isError
+                ? "Falha ao consultar os agentes na API. Confira a conexão com o servidor e atualize a página."
+                : agentStations.isSuccess
+                  ? "API de impressão acessível."
+                  : "Consultando agentes na API de impressão…"}
+            </p>
             <div className="space-y-2">
               {(envs.data ?? []).map((e) => {
                 const pr = printerFor(e.key);
+                const lastSeen = agentStations.data?.[e.key];
+                const seenAt = lastSeen ? Date.parse(lastSeen) : NaN;
+                const age = Date.now() - seenAt;
+                const agentOnline = agentStations.isSuccess && age >= 0 && age < 30_000;
                 return (
-                  <label key={e.key} className="flex items-center gap-3 rounded-xl border border-white/5 px-3 py-2.5 transition-colors duration-150 hover:border-primary/40" data-testid={`print-env-${e.key}`}>
+                  <label key={e.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/5 px-3 py-2.5 transition-colors duration-150 hover:border-primary/40" data-testid={`print-env-${e.key}`}>
                     <Checkbox checked={usesAgent(e.key) || cfg.stations.includes(e.key)} disabled={usesAgent(e.key)} onCheckedChange={() => toggleStation(e.key)} data-testid={`print-env-checkbox-${e.key}`} />
-                    <span className="flex-1">
+                    <span className="min-w-0 flex-1 basis-32">
                       <span className="block text-sm text-white">{e.name}</span>
                       <span className="block text-[11px] text-zinc-500">{pr ? `${pr.name} · ${pr.paper} · ${pr.copies} via(s)` : "Sem impressora cadastrada · impressão automática bloqueada"}</span>
                     </span>
-                    {usesAgent(e.key) && <Badge variant="outline">{agentOnline(e.key) ? "Agente conectado" : "Agente sem contato recente"}</Badge>}
+                    {usesAgent(e.key) && <span className="space-y-1">
+                      <Badge variant="outline">
+                        {agentStations.isError ? "Estado do agente indisponível" : agentOnline ? "Agente conectado" : "Agente sem contato recente"}
+                      </Badge>
+                      {lastSeen && Number.isFinite(seenAt) && <span className="block text-xs text-muted-foreground">
+                        Último contato registrado em <time dateTime={lastSeen}>{new Date(seenAt).toLocaleString("pt-BR")}</time>
+                      </span>}
+                      {agentStations.isSuccess && !agentOnline && <span className="block text-xs text-amber-300">
+                        Confira se o Apollo Print Agent está ativo no Windows e se o perfil aponta para este servidor.
+                      </span>}
+                    </span>}
                     {!e.auto_print && <Badge variant="outline">Só manual</Badge>}
                   </label>
                 );
@@ -191,7 +209,11 @@ export default function Impressao() {
             </div>
             <div className={cn("mt-4 flex items-center gap-2 rounded-xl px-3 py-2 text-sm", cfg.auto ? "bg-emerald-400/10 text-emerald-300" : "bg-white/5 text-zinc-400")} data-testid="print-status">
               <span className={cn("size-2 rounded-full", cfg.auto ? "animate-pulse bg-emerald-400" : "bg-zinc-500")} />
-              {cfg.auto ? `Imprimindo automaticamente · ${queue.data?.length ?? 0} na fila` : "Impressão automática desligada"}
+              {!cfg.auto ? "Impressão automática neste dispositivo desligada"
+                : agentStations.isError || queue.isError ? "Fila local indisponível. Confira a conexão com a API."
+                  : !autoKeys.length ? "Nenhum setor disponível para impressão automática neste dispositivo."
+                    : queue.isSuccess ? `Impressão automática neste dispositivo · ${queue.data.length} na fila`
+                      : "Consultando fila de impressão deste dispositivo…"}
             </div>
           </Panel>
           <Panel title="Impressão pelo Windows">
@@ -205,7 +227,7 @@ export default function Impressao() {
           <Panel title="Envios recentes nesta sessão">
             <ul className="space-y-1.5" data-testid="print-log">
               {log.map((l) => <li key={l.id} className="flex justify-between text-sm text-zinc-200"><span><PrinterIcon className="mr-2 inline size-3.5 text-primary" />{l.text}</span><span className="font-mono text-xs text-zinc-500">{fmtTime(l.at)}</span></li>)}
-              {!log.length && <li className="text-sm text-zinc-500">Nada impresso ainda.</li>}
+              {!log.length && <li className="text-sm text-zinc-500">Nenhum envio registrado neste dispositivo durante a sessão.</li>}
             </ul>
           </Panel>
           <Panel title="Pedidos recentes e tentativas para conferência" actions={
@@ -228,7 +250,8 @@ export default function Impressao() {
                     <option key={status}>{status}</option>)}
                 </select>
               </div>
-              {visibleTickets.length === 0 && <p role="status" className="text-sm text-muted-foreground">{reviewOnly ? "Nenhum ticket pendente de conferência." : "Nenhum ticket recente."}</p>}
+              {(recent.isError || unresolved.isError) && <p role="status" className="text-sm text-amber-300">Falha ao atualizar os pedidos. Confira a conexão com a API.</p>}
+              {recent.isSuccess && unresolved.isSuccess && visibleTickets.length === 0 && <p role="status" className="text-sm text-muted-foreground">{reviewOnly ? "Nenhum ticket pendente de conferência." : "Nenhum ticket recente."}</p>}
               {visibleTickets.map((t) => {
                 const stations = matchingStations(t);
                 return (
