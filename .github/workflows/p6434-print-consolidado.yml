@@ -1,7 +1,7 @@
 name: Apollo Print Agent consolidado
 on:
   push:
-    branches: [feat/p64-35-consolidacao-visual-operacional-definitiva, feat/p64-36-liberacao-operacional-definitiva, feat/p64-38-1-pareamento-nativo]
+    branches: [feat/p64-35-consolidacao-visual-operacional-definitiva, feat/p64-36-liberacao-operacional-definitiva, feat/p64-38-1-pareamento-nativo, feat/p64-38-2-recuperacao-definitiva-liberacao-operacional]
   workflow_dispatch:
     inputs:
       publicar_candidato_nativo:
@@ -109,7 +109,7 @@ jobs:
             "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))"
           } | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding Ascii
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'feat/p64-38-1-pareamento-nativo'
+        if: (github.ref_name != 'feat/p64-38-1-pareamento-nativo' && github.ref_name != 'feat/p64-38-2-recuperacao-definitiva-liberacao-operacional')
         with:
           name: Apollo-Print-Agent-${{ github.ref_name == 'feat/p64-36-liberacao-operacional-definitiva' && 'P64.36' || 'P64.35' }}
           path: artifact/
@@ -121,7 +121,7 @@ jobs:
           ./desktop/scripts/build-print-native-candidate.ps1 -Commit $env:GITHUB_SHA -OutputDirectory native-candidate
           ./desktop/scripts/test-print-native-candidate.ps1 -PackageDirectory native-candidate
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'feat/p64-38-1-pareamento-nativo'
+        if: github.ref_name == 'feat/p64-38-1-pareamento-nativo' || github.ref_name == 'feat/p64-38-2-recuperacao-definitiva-liberacao-operacional'
         with:
           name: Apollo-Print-Agent-Evidencias-${{ github.sha }}
           path: |
@@ -130,7 +130,7 @@ jobs:
             native-candidate/resultado-ciclo.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'feat/p64-38-1-pareamento-nativo' || (github.event_name == 'workflow_dispatch' && inputs.publicar_candidato_nativo)
+        if: (github.ref_name != 'feat/p64-38-1-pareamento-nativo' && github.ref_name != 'feat/p64-38-2-recuperacao-definitiva-liberacao-operacional') || (github.event_name == 'workflow_dispatch' && inputs.publicar_candidato_nativo)
         with:
           name: Apollo-Print-Agent-Nativo-Candidato
           path: |
