@@ -1,0 +1,3 @@
+# Plano rollback
+
+A imagem de rollback e seu manifesto constam no ZIP validado. O CI registrou upgrade, reinício e rollback com restauração isolada. O ensaio na HostGator ainda é necessário. Em caso de 503 persistente, falhas de API, banco, migração, impressão crítica, perda ou duplicidade de operação, divergência financeira, comprometimento de e-mail ou falha de backup, preservar evidências e operações novas. Reativar a imagem, configuração e perfil de impressão do checkpoint aprovado. Qualquer reversão de banco exige validação isolada, reconciliação das operações novas e autorização específica. [Procedimento anterior](../p64-38/ROLLBACK.md)

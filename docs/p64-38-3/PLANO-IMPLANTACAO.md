@@ -1,0 +1,3 @@
+# Plano implantacao
+
+A mudança depende do aceite integral e de autorização explícita. Obter inventário VPS e baseline de DNS/e-mail. Validar projeto Compose, rede, volumes e banco exclusivos em homologação. Fixar a imagem por identidade verificável, registrar o digest de repositório quando publicado e confirmar a versão pela API/PWA. Antes da janela autorizada, confirmar backup imediatamente anterior com restauração isolada e checkpoints de Apache, DNS, banco e Print Agent. Durante a janela aprovada, validar HTTPS, prontidão, PWA, login, permissões, mobile, impressão e backup, além da reconciliação de dados e e-mail. Duração e impacto dependem do diagnóstico da origem. [Implantação anterior](../p64-38/GUIA-IMPLANTACAO.md)
