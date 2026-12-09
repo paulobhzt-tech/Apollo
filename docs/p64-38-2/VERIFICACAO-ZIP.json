@@ -1,0 +1,32 @@
+{
+  "github_artifact_id": 16324629638,
+  "zip_bytes": 402917461,
+  "zip_sha256": "43e8a250b482e396b1572a3572aeb8b4521d011fd8e5ccdfb0d4a2f6a311e991",
+  "zip_entries": 27,
+  "technical_commit": "61d755520fcd09e9ce177616f92e848ccd0dc0fd",
+  "rollback_commit": "d058093b9ae819c3acb1f09b103d64d96d6614a5",
+  "members_sha256": {
+    "Apollo-P63-Espeteria-Candidata.tar.gz": "0bf49de60d50cb8822d4423750e73cdffc9303ff7c1d0d443cb16b6f3d8c7c4b",
+    "build-integrity.json": "2443c7816fc153f372b2adf357a520c86e67ef3abcfde11f26c9f969e776b4d6",
+    "docker-image-id.txt": "b87af0d045674ddf01583468c31516dc19a1acb55512be479d70f5fe5084c514",
+    "source-commit.txt": "c1243b4f147e803deb9bf6281b5aaec79baabf9d5515bcfa36f1e3830a71020e",
+    "Apollo-P63-Rollback.tar.gz": "ef3cfe449dadd214f21b840a31baf66b31cd17123723c55a10f2b562e9701235",
+    "Apollo-P63-Web-PWA.zip": "73594a61d6052fa6c4ee45099bc77532064c1176dde8fb07868061e4f3cd44d8"
+  },
+  "ci_result": "Upgrade, reinício, rollback e restauração em base nova passaram.",
+  "print_agent_native_candidate": {
+    "github_artifact_id": 16325968992,
+    "zip_sha256": "0347f95b7cf2a7e99984467233258e5277e7a883775cda7c8e766c0622f875cc",
+    "manifest": {
+      "edition": "native-candidate",
+      "signature": "NotSigned",
+      "commit": "e0687a6b574d3a69c476ec1b51b5902abc8aab9c",
+      "version": "3.0.1-print-native-p64.38.1-e0687a6b574d"
+    },
+    "members_sha256": {
+      "Apollo-Print-Agent-Nativo-Candidato.exe": "69258188957c9f87da21484aaeb6db84e8b35c33a15175e636ce58dc2e563e7f",
+      "Apollo-Print-Agent-Nativo-Componentes.zip": "6b8916dfb8e83285d0d429542d1533b4c4224f9186c7d3057a564053caf43032",
+      "manifesto.json": "1dcfcc32d9ab6cd41ff49e90dcab2ad5ac5ebe434182dd86dcd819713b36b3fb"
+    }
+  }
+}
