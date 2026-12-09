@@ -3,6 +3,18 @@
 set -euo pipefail
 umask 077
 scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+periodic=""
+if (( $# )); then
+  if [[ $# != 2 || ( "$1" != --periodic && "$1" != --periodic-smoke ) ]]; then
+    echo "Uso: $0 [--periodic|--periodic-smoke DIRETORIO_NOVO]" >&2
+    exit 2
+  fi
+  periodic="$1"
+  git -C "$scripts" diff --quiet HEAD -- deploy/vps
+  mkdir -- "$2"
+  evidence="$(realpath -- "$2")"
+  [[ "${APOLLO_TEST_BACKUP_MODE:-replica}" == replica ]]
+fi
 fixture="$(mktemp -d)"
 export APOLLO_BACKUP_COMPOSE_FILE="$fixture/compose.yaml"
 export APOLLO_BACKUP_PROJECT="apollo-cloud-drill-$$"
@@ -90,6 +102,75 @@ if [[ "$APOLLO_BACKUP_MODE" == replica ]]; then
     sleep 1
   done
   mongo_shell --eval 'db.hello().isWritablePrimary' | grep -qx true
+fi
+if [[ -n "$periodic" ]]; then
+  export APOLLO_BACKUP_EXPECTED_MONGO="$("${compose[@]}" ps -q mongo)"
+  export APOLLO_FIXTURE_RUN="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
+  export APOLLO_RESTORE_STATUS_DIR="$APOLLO_BACKUP_STATE/status"
+  export APOLLO_VERIFY_SYNC_RECOVERY=0
+  export scripts evidence periodic
+  # Optional preconfigured external destination. Local SFTP remains a lab-only rehearsal.
+  if [[ -n "${APOLLO_PERIODIC_REMOTE:-}" ]]; then
+    : "${APOLLO_PERIODIC_RCLONE_CONFIG:?Informe a configuração externa}"
+    : "${APOLLO_PERIODIC_IDENTITY:?Informe a identidade de recuperação custodiada}"
+    : "${APOLLO_PERIODIC_RECIPIENT:?Informe a chave pública correspondente}"
+    [[ "$(age-keygen -y "$APOLLO_PERIODIC_IDENTITY")" == "$APOLLO_PERIODIC_RECIPIENT" ]]
+    export RCLONE_CONFIG="$APOLLO_PERIODIC_RCLONE_CONFIG"
+    export APOLLO_BACKUP_IDENTITY="$APOLLO_PERIODIC_IDENTITY"
+    export APOLLO_BACKUP_RECIPIENT="$APOLLO_PERIODIC_RECIPIENT"
+    export APOLLO_BACKUP_REMOTE="${APOLLO_PERIODIC_REMOTE%/}/$APOLLO_FIXTURE_RUN"
+  fi
+  export APOLLO_BACKUP_PRUNE=0
+  printf 'commit=%s\ncontainer=%s\ndatabase=%s\nmongo=%s\nimage=%s\nrun=%s\ntransfer=%s\n' \
+    "$(git -C "$scripts" rev-parse HEAD)" "$APOLLO_BACKUP_EXPECTED_MONGO" "$APOLLO_BACKUP_DATABASE" \
+    "$(mongo_shell --eval 'db.version()')" \
+    "$(docker inspect --format '{{.Image}}' "$APOLLO_BACKUP_EXPECTED_MONGO")" "$APOLLO_FIXTURE_RUN" \
+    "$(if [[ -n "${APOLLO_PERIODIC_REMOTE:-}" ]]; then echo external; else echo local-sftp; fi)" \
+    > "$evidence/source.txt"
+
+  fixture_action() {
+    docker exec -i -e "APOLLO_FIXTURE_ACTION=$1" -e APOLLO_FIXTURE_RUN -e APOLLO_FIXTURE_SLOT \
+      "$APOLLO_BACKUP_EXPECTED_MONGO" mongosh --quiet --authenticationDatabase admin \
+      -u fixture -p fictitious-local-backup-acceptance "$APOLLO_BACKUP_DATABASE" --file /dev/stdin \
+      < "$scripts/periodic-backup-fixture.js"
+  }
+  export APOLLO_FIXTURE_SLOT=1
+  fixture_action write
+  fixture_action verify > "$evidence/baseline.json"
+  periodic_capture() {
+    set -euo pipefail
+    export APOLLO_FIXTURE_SLOT="$1"
+    if [[ "$APOLLO_FIXTURE_SLOT" != 1 ]]; then fixture_action write; fi
+    fixture_action verify
+    bash "$scripts/backup-cloud.sh"
+    local name
+    name="$(python3 - "$APOLLO_BACKUP_STATE/status/status.json" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+entry = json.loads(Path(sys.argv[1]).read_text())[0]
+if entry["status"] != "verified":
+    raise SystemExit("Capture was not verified")
+print(entry["name"])
+PYTHON
+)"
+    bash "$scripts/restore-cloud-drill.sh" "$name"
+    cp -- "$APOLLO_RESTORE_STATUS_DIR/restore.json" "$evidence/$APOLLO_FIXTURE_SLOT.restore.json"
+    if [[ "$periodic" == --periodic-smoke ]]; then
+      # The same valid ciphertext must fail for a different operational window.
+      local rejection="$evidence/stale-archive.log"
+      if APOLLO_FIXTURE_SLOT=2 bash "$scripts/restore-cloud-drill.sh" "$name" > "$rejection" 2>&1; then
+        echo "Restauração aceitou uma janela anterior" >&2
+        return 1
+      fi
+      grep -Fq "Restored documents differ in backup_fixture_windows" "$rejection"
+      cmp -- "$APOLLO_RESTORE_STATUS_DIR/restore.json" "$evidence/$APOLLO_FIXTURE_SLOT.restore.json"
+    fi
+  }
+  export -f fixture_action periodic_capture
+  python3 "$scripts/periodic-backup-schedule.py" "$evidence" "$periodic"
+  exit
 fi
 mongo_shell "$APOLLO_BACKUP_DATABASE" \
   --eval 'if (!db.sales.insertOne({_id:"fixture", valueInCents:1200}).acknowledged) quit(1)'

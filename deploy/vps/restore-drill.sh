@@ -38,6 +38,11 @@ case "$mode" in
 esac
 count="$(docker exec "$container" mongosh --quiet "$target" --eval 'db.getCollectionNames().length')"
 [[ "$count" =~ ^[0-9]+$ ]] && [[ "$count" -gt 0 ]] || { echo "Restauracao sem colecoes" >&2; exit 1; }
+if [[ -n "${APOLLO_FIXTURE_RUN:-}" ]]; then
+  script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+  docker exec -i -e APOLLO_FIXTURE_ACTION=verify -e APOLLO_FIXTURE_RUN -e APOLLO_FIXTURE_SLOT \
+    "$container" mongosh --quiet "$target" --file /dev/stdin < "$script_dir/periodic-backup-fixture.js"
+fi
 if [[ "${APOLLO_VERIFY_SYNC_RECOVERY:-0}" == 1 ]]; then
   script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
   docker exec -i -e APOLLO_RECOVERY_EXPECTED_SERVER=fictitious-cloud-server \
