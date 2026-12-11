@@ -668,6 +668,32 @@ async def sales_intelligence(start: Optional[str] = None, end: Optional[str] = N
             "note": "Ranking por quantidade em pedidos pagos. Produtos sem vendas consideram somente o cadastro ativo atual."}
 
 
+def revenue_abc(rows: list[dict]) -> dict:
+    """ABC by positive gross item revenue, using the share before each item.
+    The item crossing 80% or 95% remains in the preceding class.
+    Zero or negative revenue is explicitly unclassified.
+    """
+    from decimal import Decimal
+    ranked = sorted(rows, key=lambda r: (-r["revenue"], r["name"], r["product_id"]))
+    total = sum((Decimal(str(r["revenue"])) for r in ranked if r["revenue"] > 0), Decimal(0))
+    cumulative = Decimal(0)
+    metrics = {}
+    for rank, row in enumerate(ranked, 1):
+        value = Decimal(str(row["revenue"]))
+        if value <= 0 or not total:
+            metrics[row["product_id"]] = {"abc_class": None, "revenue_share_pct": 0,
+                                          "cumulative_revenue_pct": None, "revenue_rank": rank}
+            continue
+        before = cumulative
+        cumulative += value
+        category = "A" if before * 100 < total * 80 else "B" if before * 100 < total * 95 else "C"
+        metrics[row["product_id"]] = {"abc_class": category,
+                                      "revenue_share_pct": float(round(value * 100 / total, 2)),
+                                      "cumulative_revenue_pct": float(round(cumulative * 100 / total, 2)),
+                                      "revenue_rank": rank}
+    return metrics
+
+
 @router.get("/reports/product-profit")
 async def product_profit(start: Optional[str] = None, end: Optional[str] = None, _: dict = Depends(require())):
     """Gross product contribution from paid sales; excludes overhead, taxes and fees."""
@@ -701,7 +727,10 @@ async def product_profit(start: Optional[str] = None, end: Optional[str] = None,
         profit = round(revenue - cost, 2)
         rows.append({**row, "qty": round(row["qty"], 3), "revenue": revenue, "cost": cost,
                      "profit": profit, "margin_pct": round(profit / revenue * 100, 1) if revenue else 0})
-    rows.sort(key=lambda row: (-row["profit"], row["name"]))
+    abc = revenue_abc(rows)
+    for row in rows:
+        row.update(abc[row["product_id"]])
+    rows.sort(key=lambda row: (-row["profit"], row["name"], row["product_id"]))
     return {"start": start, "end": end, "products": rows,
             "revenue": round(sum(row["revenue"] for row in rows), 2),
             "cost": round(sum(row["cost"] for row in rows), 2),
