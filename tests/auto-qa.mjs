@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,7 @@ const env = {
   ...process.env, APOLLO_QA_OUTPUT: output,
 };
 const stages = [];
+const backendStats = {};
 let createdNetwork = false;
 let createdDb = false;
 let createdApp = false;
@@ -48,6 +49,28 @@ function stage(name, test) {
     () => { stages.push({ name, status: "passed" }); },
     error => { stages.push({ name, status: "failed", detail: error.message }); },
   );
+}
+
+function runBackend(group, name, files, databasePrefix, flags = []) {
+  const options = [...(databasePrefix ? ["DB_NAME=" + databasePrefix + run] : []), ...flags]
+    .flatMap(value => ["-e", value]);
+  const xml = "/tmp/qa-" + group + ".xml";
+  return stage(name, () => {
+    try {
+      docker(["exec", ...options, app, "python", "-m", "pytest", "-q", "-ra", "-n", "0",
+        "--junitxml=" + xml, ...files.map(file => "/app/qa-tests/test_" + file + ".py"),
+      ], { stdio: "inherit", timeout: 180_000, label: name });
+    } finally {
+      try {
+        const summary = docker(["exec", app, "python", "-c",
+          "import json, sys, xml.etree.ElementTree as ET; "
+          + "suite = ET.parse(sys.argv[1]).getroot().find('testsuite'); "
+          + "print(json.dumps({key: int(suite.attrib[key]) for key in ('tests', 'failures', 'errors', 'skipped')}))",
+          xml], { quiet: true });
+        backendStats[group] = JSON.parse(summary);
+      } catch { /* A terminated pytest run may have no result file. */ }
+    }
+  });
 }
 
 try {
@@ -93,33 +116,33 @@ try {
       { stdio: "inherit", timeout: 300_000, label: "Playwright" }));
     try { browserStats = JSON.parse(readFileSync(path.join(output, "playwright.json"), "utf8")).stats; }
     catch { /* The failing stage already reports missing browser results. */ }
-    await stage("Backend: autorização, pagamentos, reenvio e estoque", () => {
+    await stage("Preparação dos testes de backend", () => {
       docker(["cp", path.join(root, "backend", "tests"), app + ":/app/qa-tests"]);
-      docker(["exec", app, "python", "-m", "pytest", "-q", "-n", "0",
-        ...["auth_security", "csrf_origin", "bill_allocation", "offline_replay", "inventory_concurrency",
-          "kds_workflow"].map(name => "/app/qa-tests/test_" + name + ".py"),
-      ], { stdio: "inherit", timeout: 180_000, label: "Backend" });
     });
-    await stage("Integração: transações, pagamentos parciais e concorrência", () => docker([
-      "exec", "-e", "DB_NAME=apollo_partial_ci_" + run, "-e", "APOLLO_CASH_MODE=shared", app,
-      "python", "-m", "pytest", "-q", "-n", "0",
-      "/app/qa-tests/test_partial_payment_integration.py", "/app/qa-tests/test_table_merge_integration.py",
-    ], { stdio: "inherit", timeout: 180_000, label: "Integração financeira" }));
-    await stage("Integração: MFA, Smart Sync e protocolo de impressão", () => docker([
-      "exec", "-e", "DB_NAME=apollo_restore_test_qa_" + run, app,
-      "python", "-m", "pytest", "-q", "-n", "0",
-      "/app/qa-tests/test_admin_mfa_integration.py", "/app/qa-tests/test_smart_sync_integration.py",
-      "/app/qa-tests/test_print_queue_integration.py",
-    ], { stdio: "inherit", timeout: 180_000, label: "Integração operacional" }));
-    await stage("Integração: restauração em um banco inicialmente vazio", () => docker([
-      "exec", "-e", "DB_NAME=apollo_restore_test_empty_" + run, "-e", "APOLLO_ALLOW_DISPOSABLE_RESTORE=1", app,
-      "python", "-m", "pytest", "-q", "-n", "0", "/app/qa-tests/test_restore_disposable_integration.py",
-    ], { stdio: "inherit", timeout: 180_000, label: "Restauração isolada" }));
-    await stage("Desktop: fila, persistência e impressão virtual", () => invoke(process.execPath, [
-      "--test", "desktop/thermal-print.test.js", "desktop/scripts/durable-store.test.js",
-      "desktop/scripts/server-connection.test.js", "desktop/scripts/exit-queue.test.js",
-    ], { stdio: "inherit", label: "Desktop" }));
+    if (stages.at(-1).status === "passed") {
+      await runBackend("regressao", "Backend: autorização, finanças, estoque e integridade", [
+        "auth_security", "bootstrap_security", "csrf_origin", "bill_allocation", "offline_replay",
+        "inventory_concurrency", "ingredient_edit_concurrency", "counter_payment_unit", "fiado_receipts",
+        "finance_bill_atomic", "financial_cashflow", "lot_inventory", "stock_replenishment",
+        "inventory_forecast", "inventory_recovery", "purchase_reference_required", "operational_audit",
+        "sync_identity", "backup_health", "serverbackup_integrity", "api_health", "security_headers",
+      ]);
+      await runBackend("pagamentos", "Integração: pagamentos parciais e concorrência", [
+        "partial_payment_integration", "table_merge_integration",
+      ], "apollo_partial_ci_", ["APOLLO_CASH_MODE=shared"]);
+      await runBackend("operacao", "Integração: Access, KDS, MFA, Smart Sync e impressão", [
+        "admin_mfa_integration", "admin_access_integration", "work_access_integration", "smart_sync_integration",
+        "kds_workflow", "print_queue_integration", "print_agents", "print_consolidation",
+      ], "apollo_restore_test_qa_");
+      await runBackend("restauracao", "Integração: restauração em um banco inicialmente vazio", [
+        "restore_disposable_integration",
+      ], "apollo_restore_test_empty_", ["APOLLO_ALLOW_DISPOSABLE_RESTORE=1"]);
+    }
   }
+  await stage("Desktop: fila, persistência e impressão virtual", () => invoke(process.execPath, [
+    "--test", "desktop/thermal-print.test.js", "desktop/scripts/durable-store.test.js",
+    "desktop/scripts/server-connection.test.js", "desktop/scripts/exit-queue.test.js",
+  ], { stdio: "inherit", label: "Desktop" }));
 } finally {
   for (const [enabled, args, label] of [
     [createdApp, ["rm", "-fv", app], "Limpeza da aplicação descartável"],
@@ -132,13 +155,38 @@ try {
     }
   }
   const passed = stages.every(item => item.status === "passed");
-  const report = { sha: code, run, passed, stages, browserStats };
+  const report = { sha: code, run, browser: process.env.APOLLO_QA_BROWSER ?? "chromium", passed, stages, browserStats, backendStats };
   writeFileSync(path.join(output, "resultado.json"), JSON.stringify(report, null, 2) + "\n");
   writeFileSync(path.join(output, "resultado.md"), [
     "# APOLLO QA REPORT", "", `SHA: ${code}`, "",
     ...stages.map(({ name, status, detail }) => `- ${name}: ${status}${detail ? " — " + detail : ""}`),
     "", "O relatório de navegador e as evidências locais estão nesta pasta.",
   ].join("\n") + "\n");
+  const escape = value => String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+  const rows = stages.map(({ name, status, detail }) =>
+    "<tr><th scope=row>" + escape(name) + "</th><td>" + escape(status) + "</td><td>" + escape(detail ?? "") + "</td></tr>");
+  const summary = Object.entries(backendStats).map(([group, stats]) =>
+    `<li>${escape(group)} — ${stats.tests} testes, ${stats.failures + stats.errors} falhas, ${stats.skipped} ignorados</li>`);
+  const browserSummary = browserStats
+    ? `<p>${browserStats.expected} aprovados, ${browserStats.unexpected} reprovados, ${browserStats.skipped} ignorados, ${browserStats.flaky} intermitentes</p><p><a href="html/index.html">Relatório Playwright local</a></p>`
+    : "<p>Sem resultado Playwright.</p>";
+  writeFileSync(path.join(output, "index.html"), [
+    '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>APOLLO QA REPORT</title>',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<style>body{font:1rem system-ui;margin:2rem auto;padding:0 1rem;max-width:64rem}table{border-collapse:collapse}th,td{padding:.5rem;text-align:left;border-bottom:1px solid #aaa}code{overflow-wrap:anywhere}</style>',
+    '<h1>APOLLO QA REPORT</h1>',
+    `<p>SHA <code>${code}</code></p><p>${passed ? "Suíte aprovada em laboratório" : "Suíte reprovada ou bloqueada"}</p>`,
+    "<h2>Etapas</h2><table><thead><tr><th>Etapa</th><th>Resultado</th><th>Detalhes</th></tr></thead><tbody>",
+    ...rows, "</tbody></table>",
+    "<h2>Navegador</h2>", browserSummary,
+    "<h2>Backend</h2><ul>", ...summary, "</ul>",
+    '<p><a href="resultado.json">Resultado JSON</a> · <a href="resultado.md">Resumo Markdown</a> · <a href="SHA256SUMS.txt">Manifesto SHA-256</a></p></html>',
+  ].join("\n") + "\n");
+  const manifest = ["resultado.json", "resultado.md", "index.html"].map(file =>
+    createHash("sha256").update(readFileSync(path.join(output, file))).digest("hex") + "  " + file);
+  writeFileSync(path.join(output, "SHA256SUMS.txt"), manifest.join("\n") + "\n");
   console.log(output);
   process.exitCode = passed ? 0 : 1;
 }

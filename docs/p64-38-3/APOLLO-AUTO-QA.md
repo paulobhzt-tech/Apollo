@@ -7,3 +7,7 @@ A rotina exige as imagens locais `mongo:7.0.16` e a candidata oficial. Aceita `A
 No CI, Chromium, Firefox e WebKit usam bancos separados e cada resultado reprovado deixa o workflow com falha. Não há deploy ou merge no workflow. A política de branch deve exigir o check para torná-lo obrigatório numa promoção.
 
 O diretório local `tests/test-results/apollo-autoqa-*` guarda resumo JSON e Markdown, relatório HTML, captura e trace quando o navegador falhar. Os artefatos de CI publicam apenas os resumos. O inventário identifica rotas declaradas e conta controles, e os cenários exercitam uma amostra explícita desses controles. Alias, rotas com parâmetros, zoom do sistema e interação física requerem evidências próprias.
+
+Abra `index.html` localmente para consultar as etapas e os totais reportados por Playwright e pytest. Use `SHA256SUMS.txt` para verificar o painel e os resumos. Capturas e traces ficam no relatório Playwright local. Os arquivos enviados ao GitHub contêm somente o painel, os resumos e seu manifesto.
+
+O cenário de Gestão usa um proxy HTTP local com respostas controladas. Ele confere o 403 da abertura e a orientação em português quando não há aviso prévio. Com o aviso publicado, verifica o bloqueio do controle e mantém disponível o cadastro. O cenário operacional separado abre uma mesa pela interface, repete um pedido com a mesma referência e reconcilia vendas, estoque e fechamento no banco fictício.

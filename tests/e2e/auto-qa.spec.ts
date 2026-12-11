@@ -9,10 +9,18 @@ import { confirmFictitiousEnrollment, submitFictitiousPassword } from "./fictiti
 const source = readFileSync(path.resolve(__dirname, "../../frontend/src/App.tsx"), "utf8");
 const routes = [...new Set([...source.matchAll(/<Route\s+path="(\/[^"]*)"/g)].map(m => m[1]))];
 const dimensions = [[800,600],[1024,768],[1280,720],[1366,768],[1920,1080],
-  [360,800],[390,844],[412,915],[768,1024],[1024,768]];
+  [360,800],[390,844],[412,915],[820,1180],[1180,820]];
 
 test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ page }, info) => {
-  const evidence: { route: string; status?: number; controls?: number; overflow?: string[] }[] = [];
+  const evidence: { route: string; status?: number; controls?: number; overflow?: string[]; elapsedMs?: number }[] = [];
+  const apiFailures: { screen: string; path: string; method: string; status: number }[] = [];
+  page.on("response", response => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith("/api/") && response.status() >= 400) {
+      apiFailures.push({ screen: new URL(page.url()).pathname, path: url.pathname,
+        method: response.request().method(), status: response.status() });
+    }
+  });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.name + ": " + error.message.slice(0, 120)));
   try {
@@ -26,7 +34,10 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
         evidence.push({ route });
         continue;
       }
+      const start = performance.now();
       const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+      const elapsedMs = Math.round(performance.now() - start);
+      await expect.soft(page, route).toHaveURL(url => url.pathname === route);
       expect.soft(response?.status(), route).toBe(200);
       await expect.soft(page.locator("body"), route).toBeVisible();
       const overflow: string[] = [];
@@ -39,13 +50,13 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
         }));
         if (tooWide) overflow.push(`${width}x${height}`);
       }
-      evidence.push({ route, status: response?.status(),
+      evidence.push({ route, status: response?.status(), elapsedMs,
         controls: await page.locator("button, a[href], input, select, textarea, [role=tab]").count(), overflow });
       expect.soft(overflow, route).toEqual([]);
     }
     expect.soft(errors).toEqual([]);
   } finally {
-    await info.attach("rotas-e-geometria", { body: JSON.stringify({ evidence, errors }),
+    await info.attach("rotas-e-geometria", { body: JSON.stringify({ evidence, errors, apiFailures }),
       contentType: "application/json" });
   }
 });
@@ -104,6 +115,10 @@ managementTest("o 403 de configuração apresenta a orientação do proxy", asyn
   expect((await blocked).status()).toBe(403);
   await expect(page.getByText(setupMessage, { exact: true })).toBeVisible();
   expect(management.openings()).toBe(1);
+  await test.info().attach("gestao-403", {
+    body: JSON.stringify({ route: "/api/tables/p40table401/open", status: 403, attempts: 1 }),
+    contentType: "application/json",
+  });
 });
 
 managementTest("modo de configuração desabilita atendimento e mantém o cadastro",
@@ -160,4 +175,9 @@ test("mesa, balcão e estoque reconciliam com o fechamento fictício", async ({ 
   expect(close).toMatchObject({ status: "fechado", difference: 0, sales_count: 2 });
   const after = (await get("/ingredients")).find((i: { id: string }) => i.id === "p40ing").stock;
   expect(before - after).toBe(2);
+  await test.info().attach("reconciliacao", {
+    body: JSON.stringify({ sales: close.sales_count, difference: close.difference, stockDebits: before - after,
+      orderTickets: 1, tableOpeningStatus: opened.status() }),
+    contentType: "application/json",
+  });
 });

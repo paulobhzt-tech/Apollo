@@ -46,4 +46,6 @@ jobs:
           path: |
             tests/test-results/apollo-autoqa-*/resultado.json
             tests/test-results/apollo-autoqa-*/resultado.md
+            tests/test-results/apollo-autoqa-*/index.html
+            tests/test-results/apollo-autoqa-*/SHA256SUMS.txt
           if-no-files-found: ignore
