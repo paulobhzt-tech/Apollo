@@ -238,10 +238,10 @@ class ProductionBatchIn(BaseModel):
     production_type: Literal["espetinho", "porcao"] = "espetinho"
     ingredient_id: str
     product_id: Optional[str] = None  # optional finished product to update its manual cost
-    kg: float = Field(gt=0)
+    kg: float = Field(gt=0, allow_inf_nan=False)
     units: int = Field(gt=0)
-    purchase_cost: float = Field(ge=0)
-    extra_cost: float = Field(default=0, ge=0)
+    purchase_cost: float = Field(ge=0, allow_inf_nan=False)
+    extra_cost: float = Field(default=0, ge=0, allow_inf_nan=False)
     note: str = ""
 
 
