@@ -63,7 +63,7 @@ function runBackend(group, name, files, databasePrefix, flags = []) {
   return stage(name, () => {
     try {
       docker(["exec", ...options, app, "python", "-m", "pytest", "-q", "-ra", "-n", "0",
-        "--junitxml=" + xml, ...files.map(file => "/app/qa-tests/test_" + file + ".py"),
+        "--junitxml=" + xml, ...files.map(file => "/app/backend/tests/test_" + file + ".py"),
       ], { stdio: "inherit", timeout: 180_000, label: name });
     } finally {
       try {
@@ -134,7 +134,7 @@ try {
     try { browserStats = JSON.parse(readFileSync(path.join(output, "playwright.json"), "utf8")).stats; }
     catch { /* The failing stage already reports missing browser results. */ }
     await stage("Preparação dos testes de backend", () => {
-      docker(["cp", path.join(root, "backend", "tests"), app + ":/app/qa-tests"]);
+      docker(["cp", path.join(root, "backend", "tests"), app + ":/app/backend/tests"]);
     });
     if (stages.at(-1).status === "passed") {
       await runBackend("regressao", "Backend: autorização, finanças, estoque e integridade", [
