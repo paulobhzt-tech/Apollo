@@ -345,7 +345,7 @@ export default function AppShell({ children, roles, workspaceOnly = false }: { c
   const cloudBackup = useCloudBackupStatus(me?.role === "admin");
   const latestBackupAt = Date.parse(cloudBackup.data?.latest?.at ?? "");
   const latestBackupAge = Date.now() - latestBackupAt;
-  const backupIsCurrent = latestBackupAge >= 0 && latestBackupAge <= 30 * 60_000;
+  const backupIsCurrent = latestBackupAge >= 0 && latestBackupAge <= 15 * 60_000;
   const backupNotice = cloudBackup.isError
     ? "Não foi possível verificar o backup externo. Confira em Configurações → Backup."
     : cloudBackup.data?.configured

@@ -3,7 +3,7 @@ import { signInFixture } from "./fictitious-mfa";
 
 test("avisa sobre a saúde do backup externo independentemente do destino complementar", async ({ page }) => {
   const current = new Date().toISOString();
-  const old = new Date(Date.now() - 45 * 60_000).toISOString();
+  const old = new Date(Date.now() - 16 * 60_000).toISOString();
   let state = { configured: true, status: "verified", latest: { status: "verified", at: current } };
   await page.route("**/api/backups/cloud", (route) => route.fulfill({ json: state }));
   await page.route("**/api/settings/backup-destination", (route) => route.fulfill({ json: { destination: null } }));

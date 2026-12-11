@@ -101,7 +101,10 @@ def cloud_backup_status(_: dict = Depends(require())):
     if history:
         recent = history[0]
         age = now - recent.at if recent.at.tzinfo else timedelta.max
-        result["status"] = "overdue" if age > timedelta(minutes=30) else recent.status
+        if age < timedelta(0) or not recent.at.tzinfo:
+            result["status"] = "unavailable"
+        else:
+            result["status"] = "overdue" if age > timedelta(minutes=15) else recent.status
     return result
 
 

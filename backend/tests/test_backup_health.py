@@ -153,3 +153,20 @@ async def test_cloud_status_and_manual_signal_are_admin_only(health_context, mon
         assert signal.read_bytes() == b""
         assert (await client.post("/backups/cloud/request")).status_code == 202
         audit.assert_awaited_once_with("cloud_backup_requested", {"id": "admin-test", "role": "admin"})
+
+
+@pytest.mark.parametrize("seconds, expected", [
+    (899, "verified"), (900, "verified"), (901, "overdue"),
+    (1200, "overdue"), (-1, "unavailable"),
+])
+def test_cloud_rpo_boundary(tmp_path, monkeypatch, seconds, expected):
+    import json
+
+    now = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
+    monkeypatch.setattr(serverbackup, "datetime", SimpleNamespace(now=lambda tz: now))
+    state = tmp_path / "status.json"
+    monkeypatch.setenv("APOLLO_CLOUD_BACKUP_STATUS_FILE", str(state))
+    state.write_text(json.dumps([{
+        "status": "verified", "at": (now - timedelta(seconds=seconds)).isoformat(),
+    }]))
+    assert serverbackup.cloud_backup_status({})["status"] == expected
