@@ -46,6 +46,37 @@ class Planning(unittest.TestCase):
         self.assertNotIn("source_stock", p)
         self.assertEqual(p["category_id"], plan["documents"]["categories"][0]["id"])
 
+    def test_rehashed_manifest_rejects_unauthorized_fields_and_invalid_values(self):
+        cases = [
+            ("products", "stock", 99),
+            ("products", "recipe", [{"ingredient_id": "fictitious", "qty": 1}]),
+            ("products", "stock_ingredient_id", "fictitious"),
+            ("products", "category_id", "missing"),
+            ("products", "station", "missing"),
+            ("products", "price", 0),
+            ("products", "cost_price", 1.001),
+            ("products", "active", 1),
+            ("products", "channels", ["unknown"]),
+            ("products", "image", "data:image/png;base64,YWJj"),
+            ("environments", "auto_print", True),
+            ("categories", "station", "unauthorized"),
+        ]
+        for collection, field, value in cases:
+            with self.subTest(collection=collection, field=field):
+                wrapper = importer.build_plan(fixture(), "teste")
+                wrapper["plan"]["documents"][collection][0][field] = value
+                wrapper["sha256"] = importer.digest(wrapper["plan"])
+                with self.assertRaises(ValueError):
+                    importer.verify_plan(wrapper)
+
+    def test_rehashed_manifest_rejects_duplicate_product_identity(self):
+        wrapper = importer.build_plan(fixture(), "teste")
+        products = wrapper["plan"]["documents"]["products"]
+        products[1]["barcode"] = products[0]["code"]
+        wrapper["sha256"] = importer.digest(wrapper["plan"])
+        with self.assertRaises(ValueError):
+            importer.verify_plan(wrapper)
+
     def test_invalid_catalog(self):
         for field, value in (("price_brl", "0.0000"), ("price_brl", "1.0001"), ("cost_brl", "-1"),
                              ("price_brl", "NaN"), ("category_source_id", 999),
