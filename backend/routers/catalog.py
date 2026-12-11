@@ -916,8 +916,10 @@ async def production_batches(_: dict = Depends(require("caixa", "cozinha"))):
 
 
 @router.post("/production/batches", response_model=ProductionBatch)
-async def create_production_batch(body: ProductionBatchIn, user: dict = Depends(require("caixa", "cozinha"))):
-    return await with_order_transaction(lambda session: apply_production_batch(body, user, session=session))
+async def create_production_batch(body: ProductionBatchIn, user: dict = Depends(require("caixa", "cozinha")), request: Request = None):
+    return await run_operation(request, user, "production_batch", body.ingredient_id, body.model_dump(mode="json"),
+        lambda session: apply_production_batch(body, user, session=session),
+        legacy=lambda: with_order_transaction(lambda session: apply_production_batch(body, user, session=session)))
 
 
 async def apply_production_batch(body: ProductionBatchIn, user: dict, *, session=None):
