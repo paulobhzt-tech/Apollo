@@ -322,3 +322,72 @@ test("concilia desconto percentual e as três bandeiras no crédito e no débito
     contentType: "application/json",
   });
 });
+
+test("modo desconhecido bloqueia atendimento até consulta válida", async ({ page }) => {
+  await page.goto("/login");
+  await signInFixture(page);
+  const marker = "**/__gestao/operacao-bloqueada.json";
+  await page.route(marker, route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+  await page.goto("/mesas");
+  await expect(page.getByText("Não foi possível confirmar o modo de operação. Atendimento indisponível até nova consulta.")).toBeVisible();
+  await expect(page.getByTestId("table-card-401")).toBeDisabled();
+  await expect(page.getByTestId("new-table-open-button")).toBeEnabled();
+  await page.unroute(marker);
+  await page.route(marker, route => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
+  await page.getByRole("button", { name: "Consultar novamente" }).click();
+  await expect(page.getByTestId("table-card-401")).toBeEnabled();
+});
+
+test("lote de mesas valida quantidade e interrompe envio parcial sem repetir", async ({ page }) => {
+  await page.goto("/login");
+  await signInFixture(page);
+  await page.goto("/mesas");
+  await page.getByTestId("new-table-open-button").click();
+  const form = page.getByTestId("new-table-dialog");
+  const save = form.getByTestId("new-table-save");
+  await form.getByLabel("Número inicial").fill("88401");
+  for (const value of ["0", "", "51", "100", "999999999999999999999"]) {
+    await form.getByLabel("Quantidade").fill(value);
+    await expect(save).toBeDisabled();
+  }
+  for (const value of ["1", "49", "50"]) {
+    await form.getByLabel("Quantidade").fill(value);
+    await expect(save).toBeEnabled();
+  }
+  await form.getByLabel("Quantidade").fill("5");
+  const posted: number[] = [];
+  await page.route("**/api/tables", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    const body = route.request().postDataJSON();
+    posted.push(body.number);
+    if (posted.length === 3) return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    return route.continue();
+  });
+  await save.click();
+  await expect(form.getByTestId("table-batch-failure")).toContainText("Confirmadas: 88401, 88402");
+  await expect(form.getByTestId("table-batch-failure")).toContainText("Cadastro 88403 não confirmado. Não enviados: 2");
+  await expect(save).toBeDisabled();
+  expect(posted).toEqual([88401, 88402, 88403]);
+});
+
+test("ocultar consumo preserva tempo na grade e lista", async ({ page, baseURL }) => {
+  await page.goto("/login");
+  await signInFixture(page);
+  await page.route("**/api/tables", async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const tables = await response.json();
+    await route.fulfill({ response, json: tables.map((t: any) => t.number === 401 ? {
+      ...t, status: "ocupada", order_id: "qa-tempo-ficticio", opened_at: new Date(Date.now() - 120000).toISOString(), total: 42,
+    } : t) });
+  });
+  await page.goto("/mesas");
+  const card = page.getByTestId("table-card-401");
+  await expect(card).toContainText("min");
+  await page.getByLabel("Mostrar consumo", { exact: true }).uncheck();
+  await expect(card).toContainText("min");
+  await expect(card).not.toContainText(/42,00/);
+  await page.getByRole("button", { name: "Lista", exact: true }).click();
+  await expect(card).toContainText("min");
+  await expect(card).not.toContainText(/42,00/);
+});
