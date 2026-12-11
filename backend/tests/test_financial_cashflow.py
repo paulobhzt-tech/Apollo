@@ -29,3 +29,35 @@ def test_cashflow_does_not_mutate_input():
     result = summarize_cashflow([], [], expenses, "2026-11-01", "2026-11-30")
     assert result["totals"]["expenses"] == 1.24
     assert expenses[0]["amount"] == 1.235
+
+
+def test_menu_abc_exact_boundaries_and_zero():
+    from routers.reports import revenue_abc
+    rows = [{"product_id": k, "name": k, "revenue": v}
+            for k, v in [("a", 80), ("b", 15), ("c", 5), ("d", 0)]]
+    result = revenue_abc(rows)
+    assert [result[k]["abc_class"] for k in ("a", "b", "c", "d")] == ["A", "B", "C", None]
+    assert result["b"]["cumulative_revenue_pct"] == 95
+    assert result["c"]["cumulative_revenue_pct"] == 100
+    assert result["d"]["revenue_share_pct"] == 0
+
+
+def test_menu_abc_crossing_threshold_and_stable_ties():
+    from routers.reports import revenue_abc
+    rows = [{"product_id": k, "name": "Produto", "revenue": v}
+            for k, v in [("z", 5), ("b", 10), ("a", 10), ("main", 75)]]
+    result = revenue_abc(rows)
+    assert result["main"]["abc_class"] == "A"
+    assert result["a"]["abc_class"] == "A"
+    assert result["a"]["revenue_rank"] == 2
+    assert result["b"]["abc_class"] == "B"
+    assert result["z"]["abc_class"] == "C"
+    assert result == revenue_abc(list(reversed(rows)))
+
+
+def test_menu_abc_empty_and_negative_revenue():
+    from routers.reports import revenue_abc
+    assert revenue_abc([]) == {}
+    result = revenue_abc([{"product_id": "negative", "name": "Teste", "revenue": -1}])
+    assert result["negative"]["abc_class"] is None
+    assert result["negative"]["cumulative_revenue_pct"] is None
