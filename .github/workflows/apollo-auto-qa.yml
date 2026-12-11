@@ -52,18 +52,15 @@ jobs:
       - run: npm --prefix tests ci --no-audit --no-fund
       - working-directory: tests
         run: npx playwright install --with-deps "$APOLLO_QA_BROWSER"
+      - uses: docker/setup-buildx-action@v3
       - name: Construir imagem candidata
         run: |
           docker pull mongo:7.0.16
-          docker build --build-arg APOLLO_SOURCE_COMMIT="$APOLLO_QA_SHA" -t "$APOLLO_QA_IMAGE" .
-      - name: Exportar a mesma imagem para OCI
-        if: matrix.browser == 'chromium'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends skopeo
-          mkdir -p "$RUNNER_TEMP/apollo-oci"
-          skopeo copy "docker-daemon:$APOLLO_QA_IMAGE" "oci-archive:$RUNNER_TEMP/apollo-oci/apollo.oci.tar:apollo"
-          python3 - "$RUNNER_TEMP/apollo-oci" "$(docker image inspect --format '{{.Id}}' "$APOLLO_QA_IMAGE")" <<'PYTHON'
+          if [[ "$APOLLO_QA_BROWSER" == chromium ]]; then
+            mkdir -p "$RUNNER_TEMP/apollo-oci"
+            docker buildx build --provenance=false --build-arg APOLLO_SOURCE_COMMIT="$APOLLO_QA_SHA" \
+              --load --output "type=oci,dest=$RUNNER_TEMP/apollo-oci/apollo.oci.tar" -t "$APOLLO_QA_IMAGE" .
+            python3 - "$RUNNER_TEMP/apollo-oci" "$(docker image inspect --format '{{.Id}}' "$APOLLO_QA_IMAGE")" <<'PYTHON'
           import hashlib, json, os, sys, tarfile
           from pathlib import Path
 
@@ -77,14 +74,19 @@ jobs:
               manifest = archive.extractfile("blobs/sha256/" + manifest_hash).read()
               assert hashlib.sha256(manifest).hexdigest() == manifest_hash
               config = json.loads(manifest)["config"]["digest"]
-              assert config == sys.argv[2], (config, sys.argv[2])
+              # The image ID is a config digest on the classic store and
+              # a manifest digest on current containerd-backed Docker.
+              assert sys.argv[2] in {config, digest}, (config, digest, sys.argv[2])
               payload = archive.extractfile("blobs/sha256/" + config.split(":")[1]).read()
               assert "sha256:" + hashlib.sha256(payload).hexdigest() == config
           identity = {"commit": os.environ["APOLLO_QA_SHA"], "manifestDigest": digest, "configDigest": config}
           (directory / "imagem.json").write_text(json.dumps(identity, indent=2) + "\n")
           print(json.dumps(identity))
           PYTHON
-          (cd "$RUNNER_TEMP/apollo-oci" && sha256sum apollo.oci.tar imagem.json > SHA256SUMS.txt)
+            (cd "$RUNNER_TEMP/apollo-oci" && sha256sum apollo.oci.tar imagem.json > SHA256SUMS.txt)
+          else
+            docker buildx build --load --build-arg APOLLO_SOURCE_COMMIT="$APOLLO_QA_SHA" -t "$APOLLO_QA_IMAGE" .
+          fi
       - run: npm --prefix tests run qa:full
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
