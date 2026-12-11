@@ -8,6 +8,8 @@ on:
       - 'tools/test_consumer_import.py'
       - 'tools/consumer_master_import.py'
       - 'tools/test_consumer_master_import.py'
+      - 'tools/consumer_history_import.py'
+      - 'tools/test_consumer_history_import.py'
       - '.github/workflows/consumer-import.yml'
 permissions:
   contents: read
