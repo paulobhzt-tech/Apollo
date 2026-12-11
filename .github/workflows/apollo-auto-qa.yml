@@ -18,6 +18,19 @@ permissions:
   contents: read
 
 jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Auditar dependências Web de produção
+        run: npm --prefix frontend audit --omit=dev --audit-level=high --legacy-peer-deps
+      - name: Auditar Desktop, Electron e ferramentas de empacotamento
+        run: npm --prefix desktop audit --audit-level=high
+
   quality-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -243,6 +243,7 @@ try {
   const manifest = ["resultado.json", "resultado.md", "index.html"].map(file =>
     createHash("sha256").update(readFileSync(path.join(output, file))).digest("hex") + "  " + file);
   writeFileSync(path.join(output, "SHA256SUMS.txt"), manifest.join("\n") + "\n");
+  console.log(JSON.stringify(report));
   console.log(output);
   process.exitCode = passed ? 0 : 1;
 }

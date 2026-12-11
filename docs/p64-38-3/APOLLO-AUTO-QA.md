@@ -13,3 +13,5 @@ Abra `index.html` localmente para consultar as etapas e os totais reportados por
 O cenário de Gestão usa um proxy HTTP local com respostas controladas. Ele confere o 403 da abertura e a orientação em português quando não há aviso prévio. Com o aviso publicado, verifica o bloqueio do controle e mantém disponível o cadastro. O cenário operacional separado abre uma mesa pela interface, repete um pedido com a mesma referência e reconcilia vendas, estoque e fechamento no banco fictício.
 
 O ensaio curto do restaurante reutiliza o roteiro de homologação em outra réplica MongoDB, em uma rede Docker interna sem portas publicadas. O relatório inclui a diferença por caixa, as baixas de insumo, os tickets e os aceites do spooler simulado. A pasta local `restaurante/result` contém os resultados do reinício, da restauração fictícia e de seus manifestos. O ensaio curto não equivale ao ensaio de oito horas nem ao backup externo da base de Gestão.
+
+O job `dependency-audit` consulta os advisories do npm e reprova a execução em gravidade alta ou crítica. Usa o lockfile do frontend para as dependências de produção e o lockfile do Desktop incluindo Electron e o empacotamento.
