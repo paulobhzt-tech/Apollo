@@ -190,10 +190,9 @@ def test_ready(component):
             with pytest.raises(RuntimeError):h.ready()
         else:h.ready()
 
-@pytest.mark.parametrize('bad',['build','database','uri','dns','primary','set','peers','other','collections','missing','stale','gap',None])
+@pytest.mark.parametrize('bad',['build','missing','outside','stale','gap',None])
 def test_mongo_and_monitor(tmp_path,monkeypatch,bad):
     import engine as e
-    from unittest.mock import MagicMock
     import time,datetime
     monitor=tmp_path/'monitor.json'
     points=[10,610,1210]
@@ -201,18 +200,16 @@ def test_mongo_and_monitor(tmp_path,monkeypatch,bad):
     if bad=='gap':points=[10,1000,1600]
     stamp=lambda i:datetime.datetime.fromtimestamp(time.time()-i,datetime.timezone.utc).isoformat()
     monitor.write_text(json.dumps([dict(at=stamp(i),started_at=stamp(i+5),status='verified',sha256='1'*64) for i in points]))
-    monkeypatch.setenv('APOLLO_CLOUD_BACKUP_STATUS_FILE',str(monitor))
+    monkeypatch.setenv('APOLLO_CLOUD_BACKUP_STATUS_FILE','/other/status.json' if bad=='outside' else '/backup-monitor/status.json')
     if bad=='missing':monkeypatch.delenv('APOLLO_CLOUD_BACKUP_STATUS_FILE')
-    monkeypatch.setenv('MONGO_URL','mongodb://mongo:27017/'+('other' if bad=='uri' else 'apollo_final'))
-    monkeypatch.setenv('DB_NAME','apollo_prod' if bad=='database' else 'apollo_final')
-    cl=MagicMock()
-    cl.admin.command.side_effect=lambda command,**kwargs: (
-        dict(isWritablePrimary=bad!='primary',setName=None if bad=='set' else 'rs',
-             hosts=['m','o'] if bad=='peers' else ['m']) if command=='hello' else
-        {'databases':[{'name':n} for n in ['apollo_final','admin']+(['other'] if bad=='other' else [])]})
-    cl.__getitem__.return_value.list_collection_names.return_value=[] if bad=='collections' else ['products','employees','environments','categories']
-    address='172.25.0.9' if bad=='dns' else '172.25.0.3'
-    with patch.object(e,'MongoClient',return_value=cl),patch.object(e.Path,'read_bytes',side_effect=[json.dumps(dict(commit='wrong' if bad=='build' else h.expected)).encode(),monitor.read_bytes()]),patch('socket.getaddrinfo',return_value=[(0,0,0,'',(address,27017))]),patch('builtins.print') as out:
+    monkeypatch.delenv('MONGO_URL',raising=False)
+    monkeypatch.delenv('DB_NAME',raising=False)
+    with (
+        patch.object(e,'MongoClient',side_effect=AssertionError('monitor consultou Mongo')),
+        patch.object(e.Path,'resolve',lambda self:self),
+        patch.object(e.Path,'read_bytes',side_effect=[json.dumps(dict(commit='wrong' if bad=='build' else h.expected)).encode(),monitor.read_bytes()]),
+        patch('builtins.print') as out,
+    ):
         if bad in (None,'missing'):
             e.invoke('monitor',h.expected,[],None,'172.25.0.3')
             assert json.loads(out.call_args.args[0])['monitor']==('verified' if not bad else 'unavailable')
@@ -244,3 +241,10 @@ def test_preview_does_not_write():
     assert result['created']==207 and result['categories']==11
     for col in cols.values():
         assert not any(call[0] in ('insert_one','update_one','replace_one','delete_one') for call in col.mock_calls)
+
+def test_engine_diagnostic_excludes_credentials(capsys):
+    script="def invoke():\n raise ValueError('mongodb://user:private@host')"
+    with pytest.raises(SystemExit):exec(h.engine_call(script),{})
+    message=capsys.readouterr().err
+    assert 'ValueError code=none line=2' in message
+    assert 'private' not in message

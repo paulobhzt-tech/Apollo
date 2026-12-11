@@ -32,8 +32,8 @@ if ($externalIssues) {
     $mode = 'preflight'
 }
 $digests = [ordered]@{
-    'host.py' = '5a54e9b94224eecf84d0ee38482e57f47d2eda668c86a3976a172f21684fa6ee'
-    'engine.py' = '5fbbb8c5eab936e831ebec9c09b067917df98289d1feead4f04b8cef87fd1384'
+    'host.py' = '366646be45be49595a8590f9f9c433da4fd9898bab7d5644b5421f2f69b89415'
+    'engine.py' = 'f209964e015776fa045e8e9f8d94ab7c792217c7875238ee52143f8cf9f26080'
     'demo.json' = '7567992e3d7b02add3823102ae7d680ab02e4d9e973c493eb94d88a52842718a'
     'dados.zip' = $Hash
 }

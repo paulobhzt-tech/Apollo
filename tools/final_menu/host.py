@@ -8,8 +8,10 @@ def run(*args,**kw):
     r=sp.run(args,stdout=sp.PIPE,stderr=sp.PIPE,timeout=600,**kw)
     if r.returncode:
         if args[0]=='docker':
-            err=r.stderr.decode(errors='ignore').splitlines()
-            if err and re.fullmatch(r'ValueError: [a-z A-Z]{2,60}',err[-1]):print(err[-1],flush=True)
+            for line in reversed(r.stderr.decode(errors='replace').splitlines()):
+                match=re.fullmatch(r'APOLLO_ERROR ([A-Za-z0-9_]+) code=(-?\d+|none) line=(\d+|none)(?: gate=([a-zA-Z ,:]+))?',line)
+                if match:raise RuntimeError('motor '+line[len('APOLLO_ERROR '):])
+            if b'executable file not found' in r.stderr:raise RuntimeError('executavel interno nao encontrado')
         raise RuntimeError('etapa falhou: '+args[0]+' '+str(r.returncode))
     return r.stdout
 def log(s):
@@ -30,6 +32,61 @@ CHECKPOINTS=('c48151eaa03849919eec28e4f3ba01f5','69ab791fe2924fdf910e6c6391ef8f7
 MONGO_ID='sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4'
 MONGO_VERSION='7.0.45'
 MONGO_HISTORY='/p64383-final-mongo-pre-auth-20261211165052'
+ADMIN_PROBE=r"""
+const fs = require('fs');
+function configured(key) {
+    if (process.env[key] && process.env[key+'_FILE']) throw Error('ambiguous');
+    if (process.env[key]) return process.env[key];
+    if (process.env[key+'_FILE']) return fs.readFileSync(process.env[key+'_FILE'],'utf8').replace(/\r?\n+$/,'');
+}
+try {
+    const user=configured('MONGO_INITDB_ROOT_USERNAME');
+    const pass=configured('MONGO_INITDB_ROOT_PASSWORD');
+    if (!user || !pass) { print(JSON.stringify({error:'existing Mongo admin credentials unavailable'})); quit(21); }
+    const uri='mongodb://'+encodeURIComponent(user)+':'+encodeURIComponent(pass)+'@127.0.0.1:27017/admin?directConnection=true';
+    const db=new Mongo(uri).getDB('admin');
+    const names=db.runCommand({listDatabases:1,nameOnly:true,authorizedDatabases:false});
+    const options=db.runCommand({getCmdLineOpts:1});
+    const hello=db.runCommand({hello:1});
+    const build=db.runCommand({buildInfo:1});
+    if (![names,options,hello,build].every(result=>result.ok===1)) throw Error('command');
+    print(JSON.stringify({names:names.databases.map(d=>d.name),dbpath:options.parsed.storage?.dbPath||'/data/db',
+        writable:hello.isWritablePrimary,hosts:hello.hosts,set:hello.setName,version:build.version,revision:build.gitVersion}));
+} catch(e) {
+    print(JSON.stringify({error:'Mongo admin proof failed',code:Number.isInteger(e.code)?e.code:null}));
+    quit(22);
+}
+"""
+
+def admin_proof(mongo,db_name,provenance):
+    result=sp.run(['docker','exec',mongo['Id'],'mongosh','--nodb','--norc','--quiet','--eval',ADMIN_PROBE],
+                  capture_output=True,timeout=60)
+    try:proof=json.loads(result.stdout)
+    except (ValueError,UnicodeError):
+        raise RuntimeError('prova administrativa indisponivel: mongosh '+str(result.returncode)) from None
+    require(result.returncode==0 and 'error' not in proof,
+            'prova administrativa recusada (mongosh '+str(result.returncode)+', Mongo '+str(proof.get('code'))+')')
+    names=set(proof['names'])
+    require(db_name in names and names<={'admin','config','local',db_name},'isolamento global do banco nao comprovado')
+    require(proof['dbpath'].rstrip('/')=='/data/db','dbPath efetivo difere do volume protegido')
+    require(proof['writable'] and proof['set'] and len(proof['hosts'])==1,'replica administrativa nao exclusiva')
+    require(proof['version']==provenance['version'] and
+            (not provenance['git_version'] or proof['revision']==provenance['git_version']),'build administrativo divergente')
+    return dict(database=db_name,dbpath='/data/db',replica=proof['set'],version=proof['version'],revision=proof['revision'])
+
+def engine_call(script,*arguments):
+    invocation='invoke('+','.join(repr(x) for x in arguments)+')'
+    return ("import traceback,sys,re\n"
+            "try:\n"
+            f" exec(compile({script!r},'<apollo-engine>','exec'))\n"
+            f" {invocation}\n"
+            "except Exception as e:\n"
+            " frames=[f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename=='<apollo-engine>']\n"
+            " code=getattr(e,'code',None)\n"
+            " kind=type(e).__name__\n"
+            " detail=str(e) if type(e) is globals().get('GateError') and re.fullmatch('[a-zA-Z ,:]+',str(e)) else ''\n"
+            " print('APOLLO_ERROR {} code={} line={}'.format(kind,code if type(code) is int else 'none',frames[-1] if frames else 'none')+(' gate='+detail if detail else ''),file=sys.stderr)\n"
+            " sys.exit(1)\n")
 def previous_checkpoint(path):
     require(path.is_dir() and not path.is_symlink(),'checkpoint anterior ausente')
     entries={p.name:p for p in path.iterdir()}
@@ -431,7 +488,7 @@ def main():
     collect(issues,'Capacidade',capacity)
     def job(mode,base=None,backup=None,container=None):
         provenance=identity[-1]
-        call=script+'\ninvoke('+','.join(repr(x) for x in (mode,expected,seed,base,peer,provenance))+')'
+        call=engine_call(script,mode,expected,seed,base,peer,provenance,attestation)
         flag='MENU_HASH='+sha(menu)
         if mode=='test':
             cmd=['docker','run','--rm','-i','--network','container:'+container,'--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','-e',flag,'--entrypoint','python',app['Image']]
@@ -442,9 +499,17 @@ def main():
         return res if mode=='backup' else json.loads(res)
     audit=None
     preview=None
+    attestation=None
     if target and menu and script and seed is not None:
         app,mongo,peer,identity=target
-        audit=collect(issues,'Catalogo e gravacoes parciais',lambda:job('audit'))
+        def verify_admin():
+            return admin_proof(mongo,env(app)['DB_NAME'],identity[-1])
+        attestation=collect(issues,'Isolamento administrativo do Mongo',verify_admin)
+        if attestation:
+            print('Prova administrativa '+json.dumps(attestation),flush=True)
+            audit=collect(issues,'Catalogo e gravacoes parciais',lambda:job('audit'))
+        else:
+            issues.append('Catalogo e plano nao consultados: falta prova administrativa independente')
         if audit:
             for cp,proof in proofs.items():
                 if proof:
@@ -452,10 +517,12 @@ def main():
                         outcome=reconcile_checkpoint(proof,audit,package_hash)
                         print('Checkpoint reconciliado',cp,proof['events_sha256'],outcome,flush=True)
                     collect(issues,'Reconciliacao '+cp,reconcile)
-        if action in ('apply','preflight'):
+        if attestation and action in ('apply','preflight'):
             preview=collect(issues,'Plano somente leitura',lambda:job('preview'))
         if action in ('apply','preflight'):
             def monitor():
+                mounts=[m for m in app['Mounts'] if m['Destination']=='/backup-monitor']
+                require(len(mounts)==1 and mounts[0].get('RW') is False,'montagem do monitor nao e somente leitura')
                 require(job('monitor')['monitor']=='verified','historico de backup nao confirmado')
             collect(issues,'Backup externo',monitor)
     else:
@@ -465,6 +532,7 @@ def main():
     print('PRE-VALIDACAO OK: '+json.dumps(audit),flush=True)
     if action=='preflight':return
     require(identify()[3]==identity,'destino mudou apos a pre-validacao')
+    require(verify_admin()==attestation,'prova administrativa mudou apos validação')
     root.mkdir(mode=0o700,parents=True,exist_ok=False)
     log('Checkpoint '+str(root))
     log('Final confirmado por vhost 443, porta local, duas redes, volumes e manifestos '+expected)
@@ -500,6 +568,7 @@ def main():
     log('Restauracao isolada OK')
     ready()
     require(identify()[3]==identity,'destino mudou durante o ensaio')
+    require(verify_admin()==attestation,'prova administrativa mudou durante o ensaio')
     if action=='undo':
         log(str(job('undo')));return
     log('Simulacao '+json.dumps(trial))
@@ -511,6 +580,7 @@ def main():
     try:
         started=time.time()
         require(identify()[3]==identity,'historico ou destino mudou antes da transacao')
+        require(verify_admin()==attestation,'prova administrativa mudou antes da transacao')
         result=job('apply',trial['before'])
         require(all(result[k]==trial[k] for k in ('created','categories','updated','demo')),'simulacao divergiu')
         require(identify()[3]==identity,'historico ou destino mudou durante a transacao')

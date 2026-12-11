@@ -6,8 +6,11 @@ from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
 from pathlib import Path
 
+class GateError(ValueError):
+    pass
+
 def guard(ok, msg):
-    if not ok: raise ValueError(msg)
+    if not ok: raise GateError(msg)
 
 def sha(x):return hashlib.sha256(x).hexdigest()
 def canon(o):return json.dumps(o,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
@@ -189,7 +192,29 @@ def audit_batch(db,data):
                       combos='deferred',committed_at=prior.get('committed_at'))
     return report
 
-def invoke(mode,expected,seed,baseline,peer,provenance=None):
+def verify_privileges(client,db,collections,mode):
+    info=client.admin.command('connectionStatus',showPrivileges=True)['authInfo']
+    guard(bool(info['authenticatedUsers']),'application connection unauthenticated')
+    privileges=info['authenticatedUserPrivileges']
+    def permitted(collection,action):
+        for privilege in privileges:
+            target=privilege['resource']
+            if target.get('anyResource') or (target.get('db') in ('',db.name)
+                    and target.get('collection') in ('',collection)):
+                if action in privilege['actions'] or 'anyAction' in privilege['actions']:return True
+        return False
+    needed=[('', 'listCollections')]
+    needed.extend((c,'find') for c in set(collections)|{'apollo_catalog_checkpoints'})
+    needed.extend((c,'listIndexes') for c in collections)
+    if mode in ('preview','apply','undo'):
+        needed.extend((c,a) for c in ('products','categories') for a in ('insert','update','remove'))
+        needed.extend(('apollo_catalog_checkpoints',a) for a in ('insert','update'))
+        if 'apollo_catalog_checkpoints' not in collections:
+            needed.append(('apollo_catalog_checkpoints','createCollection'))
+    missing=sorted({a for c,a in needed if not permitted(c,a)})
+    guard(not missing,'application missing actions: '+','.join(missing))
+
+def invoke(mode,expected,seed,baseline,peer,provenance=None,admin_attestation=None):
     import socket,time
     if mode=='test':
         client=MongoClient('mongodb://127.0.0.1:27017/?directConnection=true',serverSelectionTimeoutMS=20000)
@@ -203,6 +228,8 @@ def invoke(mode,expected,seed,baseline,peer,provenance=None):
     else:
         from pymongo.uri_parser import parse_uri
         guard(json.loads(Path('/app/web/build-integrity.json').read_bytes())['commit']==expected,'build')
+        if mode=='monitor':
+            monitor();return
         uri=os.environ['MONGO_URL']; name=os.environ['DB_NAME']
         guard(re.fullmatch(r'apollo_[a-z0-9_]*(lab|final|homolog)[a-z0-9_]*',name) and 'prod' not in name,'database')
         parsed=parse_uri(uri)
@@ -212,18 +239,17 @@ def invoke(mode,expected,seed,baseline,peer,provenance=None):
         client=MongoClient(uri,directConnection=True,serverSelectionTimeoutMS=7000)
         db=client[name];info=client.admin.command('hello')
         guard(info.get('isWritablePrimary') and info.get('setName') and len(info.get('hosts',[]))==1,'replica')
-        databases={item['name'] for item in client.admin.command('listDatabases',nameOnly=True,
-                                                                 authorizedDatabases=False)['databases']}
-        guard(databases<={'admin','config','local',name} and name in databases
-              and {'categories','products','environments','employees'}<=set(db.list_collection_names()),'database isolation')
+        guard(admin_attestation and admin_attestation.get('database')==name
+              and admin_attestation.get('dbpath')=='/data/db' and admin_attestation.get('replica')==info['setName'],
+              'separate administrator proof missing or inconsistent')
+        collections=set(db.list_collection_names())
+        guard({'categories','products','environments','employees'}<=collections,'required collections missing')
         if provenance:
             build=client.admin.command('buildInfo')
             guard(build.get('version')==provenance['version'] and (
                   not provenance['git_version'] or build.get('gitVersion')==provenance['git_version']),
                   'process and database build differ')
-            parsed_options=client.admin.command('getCmdLineOpts').get('parsed',{})
-            guard(parsed_options.get('storage',{}).get('dbPath','/data/db').rstrip('/')=='/data/db',
-                  'effective mongo dbpath differs from protected mount')
+        verify_privileges(client,db,collections,mode)
         if mode=='audit':
             print(json.dumps(audit_batch(db,sys.stdin.buffer.read())));return
         if mode=='preview':
@@ -234,30 +260,6 @@ def invoke(mode,expected,seed,baseline,peer,provenance=None):
             report=migrate(db,sys.stdin.buffer.read(),seed,preview=True)
             guard(report.get('replay') or report.get('auto_print')=={'cozinha':True,'bar':True},'automatic printing inactive')
             print(json.dumps(report));return
-        if mode=='monitor':
-            import datetime as dt
-            path=os.environ.get('APOLLO_CLOUD_BACKUP_STATUS_FILE')
-            if not path:
-                print(json.dumps({'monitor':'unavailable'}));return
-            history=json.loads(Path(path).read_bytes())
-            verified=[v for v in history if v.get('status')=='verified' and re.fullmatch('[a-fA-F0-9]{64}',v.get('sha256') or '')]
-            def timestamp(value):
-                result=dt.datetime.fromisoformat(value.replace('Z','+00:00'))
-                guard(result.tzinfo is not None,'backup timestamp missing offset')
-                return result.timestamp()
-            by_time={timestamp(v['at']):v for v in verified}
-            points=sorted(by_time,reverse=True)[:3]
-            guard(len(points)==3 and 0<=time.time()-points[0]<=900 and all(0<a-b<=900 for a,b in zip(points,points[1:])),'backup outside rpo')
-            newest=by_time[points[0]]
-            if newest.get('started_at'):
-                started=timestamp(newest['started_at'])
-            else:
-                match=re.search(r'(?:^|[-_])([0-9]{8}T[0-9]{6}Z)(?:[-_.]|$)',newest.get('name',''))
-                guard(match,'backup capture timestamp unavailable')
-                started=dt.datetime.strptime(match[1],'%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc).timestamp()
-            guard(0<started<=points[0],'backup capture timestamp invalid')
-            print(json.dumps({'monitor':'verified','latest':points[0],'capture':started,'sha256':newest['sha256'],
-                              'gap_seconds':[round(a-b,2) for a,b in zip(points,points[1:])]}));return
         if mode=='backup':
             sys.stdout.buffer.write(snapshot(db));return
     data=sys.stdin.buffer.read()
@@ -267,3 +269,30 @@ def invoke(mode,expected,seed,baseline,peer,provenance=None):
         guard(migrate(db,data,seed).get('replay'),'replay')
         if not report.get('replay'):migrate(db,data,seed,undo=True)
     print(json.dumps(report))
+
+def monitor():
+    import datetime as dt
+    path=os.environ.get('APOLLO_CLOUD_BACKUP_STATUS_FILE')
+    if not path:
+        print(json.dumps({'monitor':'unavailable'}));return
+    path=Path(path).resolve()
+    guard(Path('/backup-monitor') in path.parents,'monitor outside backup mount')
+    history=json.loads(path.read_bytes())
+    verified=[v for v in history if v.get('status')=='verified' and re.fullmatch('[a-fA-F0-9]{64}',v.get('sha256') or '')]
+    def timestamp(value):
+        result=dt.datetime.fromisoformat(value.replace('Z','+00:00'))
+        guard(result.tzinfo is not None,'backup timestamp missing offset')
+        return result.timestamp()
+    by_time={timestamp(v['at']):v for v in verified}
+    points=sorted(by_time,reverse=True)[:3]
+    guard(len(points)==3 and 0<=time.time()-points[0]<=900 and all(0<a-b<=900 for a,b in zip(points,points[1:])),'backup outside rpo')
+    newest=by_time[points[0]]
+    if newest.get('started_at'):
+        started=timestamp(newest['started_at'])
+    else:
+        match=re.search(r'(?:^|[-_])([0-9]{8}T[0-9]{6}Z)(?:[-_.]|$)',newest.get('name',''))
+        guard(match,'backup capture timestamp unavailable')
+        started=dt.datetime.strptime(match[1],'%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc).timestamp()
+    guard(0<started<=points[0],'backup capture timestamp invalid')
+    print(json.dumps({'monitor':'verified','latest':points[0],'capture':started,'sha256':newest['sha256'],
+                      'gap_seconds':[round(a-b,2) for a,b in zip(points,points[1:])]}))
