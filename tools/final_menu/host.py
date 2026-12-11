@@ -30,11 +30,15 @@ def main():
     root.mkdir(mode=0o700,parents=True,exist_ok=False)
     log('Checkpoint '+str(root))
     ready()
-    import base64
-    body=base64.b64decode(sys.stdin.buffer.read().strip(),validate=True)
-    require(sha(body)==package_hash,'pacote')
-    with zipfile.ZipFile(io.BytesIO(body)) as z:
-        script=z.read('engine.py').decode();seed=json.loads(z.read('demo.json'));menu=z.read('menu.zip')
+    files=Path(__file__).resolve().parent
+    menu=(files/'dados.zip').read_bytes()
+    require(sha(menu)==package_hash,'pacote')
+    with zipfile.ZipFile(io.BytesIO(menu)) as z:
+        require(z.namelist()==['catalogo.json','detalhes.json'] and
+                sum(i.file_size for i in z.infolist())<=24576000 and
+                all(not i.flag_bits & 1 for i in z.infolist()) and z.testzip() is None,'ZIP de dados invalido')
+    script=(files/'engine.py').read_text(encoding='utf-8')
+    seed=json.loads((files/'demo.json').read_bytes())
     v=Path('/etc/httpd/conf.d/zz-apollo-p64383-final-https.conf').read_text()
     require(re.search(r'(?im)^\s*ServerName\s+final\.apollo-pdv\.com\s*$',v),'vhost')
     ports=set(re.findall(r'(?im)^\s*ProxyPass(?:Match)?\s+[^\n]*?https?://(?:localhost|127\.0\.0\.1):(\d+)',v))
@@ -114,10 +118,11 @@ def main():
         except Exception:pass
         time.sleep(15)
     log('PENDENTE backup posterior nao comprovado. Vendas suspensas.')
+    sys.exit(3)
 if __name__=='__main__':
     expected='96b41ee8acfc375abadafba946e6bb1e3b60b71a'
     host='final.apollo-pdv.com'
     package_hash,action=sys.argv[1:]
-    require(action in ('apply','undo'),'modo')
+    require(action in ('apply','undo') and re.fullmatch('[a-f0-9]{64}',package_hash),'modo')
     root=Path('/var/backups/apollo-menu-'+uuid.uuid4().hex)
     main()
