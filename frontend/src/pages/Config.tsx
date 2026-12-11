@@ -1,3 +1,4 @@
+import ConsumerImport from "@/components/ConsumerImport";
 import { useCloudBackupStatus } from "@/lib/cloud-backup";
 import { AdminSecurity } from "@/components/AdminMfa";
 import { DisplayControls } from "@/components/DisplayPreferences";
@@ -35,7 +36,7 @@ const invP = () => void queryClient.invalidateQueries({ queryKey: ["printers"] }
 
 export default function Config() {
   const [params, setParams] = useSearchParams();
-  const tabs = ["impressoras", "empresa", "taxas", "backup", "autoteste", "sync", "interface", "seguranca", "sistema"];
+  const tabs = ["impressoras", "empresa", "taxas", "backup", "autoteste", "sync", "interface", "seguranca", "sistema", "importacao"];
   const requestedTab = params.get("tab");
   const selectedTab = requestedTab && tabs.includes(requestedTab) ? requestedTab : "impressoras";
   return (
@@ -57,6 +58,7 @@ export default function Config() {
           <TabsTrigger value="sync" data-testid="config-tab-sync">Sincronização</TabsTrigger>
           <TabsTrigger value="interface">Visualização</TabsTrigger>
           <TabsTrigger value="seguranca">Segurança da Informação</TabsTrigger>
+          <TabsTrigger value="importacao" data-testid="config-tab-consumer">Importação Consumer</TabsTrigger>
           <TabsTrigger value="sistema" data-testid="config-tab-system">Sistema</TabsTrigger>
         </TabsList>
         <TabsContent value="impressoras" className="mt-3 lg:mt-0"><Printers /></TabsContent>
@@ -67,6 +69,7 @@ export default function Config() {
         <TabsContent value="sync" className="mt-3 lg:mt-0"><SyncPanel /></TabsContent>
         <TabsContent value="interface" className="min-w-0 rounded border border-border bg-panel p-3"><DisplayControls /></TabsContent>
         <TabsContent value="seguranca" className="mt-3 lg:mt-0"><AdminSecurity /></TabsContent>
+        <TabsContent value="importacao" className="min-w-0 mt-3 lg:mt-0"><ConsumerImport /></TabsContent>
         <TabsContent value="sistema" className="mt-3 lg:mt-0"><ReleaseDiagnostics /><SystemPanel /></TabsContent>
       </Tabs>
     </AppShell>
