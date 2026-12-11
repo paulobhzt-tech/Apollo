@@ -309,6 +309,14 @@ test("concilia desconto percentual e as três bandeiras no crédito e no débito
       if (mixed) expect(order.payments).toContainEqual(expect.objectContaining({ method: "dinheiro", amount: 2 }));
       orderIds.add(order.id);
       await expect(dialog).toBeHidden();
+      // A successful sale can open the simulated fiscal document. Close it
+      // through its normal accessible action before starting the next sale.
+      const invoice = page.getByTestId("invoice-dialog");
+      if ((await sale.json()).invoice) {
+        await expect(invoice).toBeVisible();
+        await invoice.getByRole("button", { name: "Fechar", exact: true }).click();
+        await expect(invoice).toBeHidden();
+      }
     }
   }
   expect(orderIds.size).toBe(6);
