@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Pacote,[Parameter(Mandatory=$true)][string]$Hash,[switch]$Reverter)
 $ErrorActionPreference='Stop'
+$Hash=$Hash.ToLowerInvariant()
 if($Hash -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $Pacote -Algorithm SHA256).Hash -ne $Hash){throw 'Pacote divergente'}
 $sha='96b41ee8acfc375abadafba946e6bb1e3b60b71a'
 $site='https://final.apollo-pdv.com'
