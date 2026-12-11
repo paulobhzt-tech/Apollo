@@ -131,6 +131,19 @@ try {
     if (!res.ok || (await res.json()).commit !== code) throw new Error("SHA servido diverge do esperado.");
   });
   if (stages[0]?.status === "passed") {
+    if (process.env.APOLLO_QA_APACHE === "1" && (env.APOLLO_QA_BROWSER ?? "chromium") === "chromium") {
+      await stage("Apache: identidade OCI/Web, PWA e prontidão da API real", () => {
+        env.APOLLO_TEST_BACKEND_ORIGIN = env.APOLLO_QA_ENDPOINT;
+        env.APOLLO_TEST_BUILD = path.join(output, "web-apache");
+        try {
+          docker(["cp", app + ":/app/web", env.APOLLO_TEST_BUILD]);
+          invoke("bash", ["deploy/vps/test-apache-web.sh"], { stdio: "inherit", timeout: 180_000, label: "Regressão Apache" });
+        } finally {
+          delete env.APOLLO_TEST_BACKEND_ORIGIN;
+          delete env.APOLLO_TEST_BUILD;
+        }
+      });
+    }
     await stage("Playwright: navegação, MFA, responsividade e mensagem 403", () => invoke(process.execPath,
       [path.join(tests, "node_modules/@playwright/test/cli.js"), "test", "--config", path.join(tests, "auto-qa.config.ts")],
       { stdio: "inherit", timeout: 300_000, label: "Playwright" }));

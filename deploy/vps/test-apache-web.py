@@ -43,7 +43,13 @@ for path in ("/assets/missing.js", "/missing.json", "/missing.js"):
     assert response(path)[0] == 404, path
 assert response("/login", "POST")[0] in (404, 405)
 assert response("/api")[0] == 200
-assert json.loads(response("/api/?probe=p57")[3]) == {"query": "probe=p57"}
+if os.environ.get("APOLLO_TEST_BACKEND_ORIGIN"):
+    assert response("/api/health/live")[:2] == (200, "application/json")
+    ready = response("/api/health/ready")
+    assert ready[:2] == (200, "application/json")
+    assert json.loads(ready[3])["status"] == "ready"
+else:
+    assert json.loads(response("/api/?probe=p57")[3]) == {"query": "probe=p57"}
 assert response("/api/auth/me")[:2] == (401, "application/json")
 assert response("/api/missing")[:2] == (404, "application/json")
 print(f"Apache: {len(manifest['files'])} arquivos íntegros; rotas Web, API, proteção e erros verificados.")

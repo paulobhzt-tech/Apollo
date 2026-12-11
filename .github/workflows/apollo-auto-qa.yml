@@ -43,6 +43,7 @@ jobs:
       APOLLO_QA_BROWSER: ${{ matrix.browser }}
       APOLLO_QA_SHA: ${{ github.sha }}
       APOLLO_QA_IMAGE: apollo-autoqa:ci
+      APOLLO_QA_APACHE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

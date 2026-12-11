@@ -23,6 +23,9 @@ cp -a "$build_dir/." "$scratch/site/"
 chmod -R a+rX "$scratch/site"
 export APOLLO_TEST_BUILD="$scratch/site"
 
+backend_origin="${APOLLO_TEST_BACKEND_ORIGIN:-http://127.0.0.1:18058}"
+[[ "$backend_origin" =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || { echo 'Backend de teste deve estar em loopback.' >&2; exit 2; }
+if [[ -z "${APOLLO_TEST_BACKEND_ORIGIN:-}" ]]; then
 python - <<'PY' &
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -40,6 +43,7 @@ class Backend(BaseHTTPRequestHandler):
 ThreadingHTTPServer(("127.0.0.1", 18058), Backend).serve_forever()
 PY
 backend_pid=$!
+fi
 
 cat > "$scratch/vhost.conf" <<'APACHE'
 Listen 127.0.0.1:18057
@@ -57,6 +61,7 @@ ServerName localhost
     Include /opt/apollo-web.conf
 </VirtualHost>
 APACHE
+sed -i "s|http://127.0.0.1:18058|$backend_origin|" "$scratch/vhost.conf"
 chmod 644 "$scratch/vhost.conf"
 docker run -d --name "$container" --network host \
   -v "$scratch:/opt/apollo-releases:ro" \
