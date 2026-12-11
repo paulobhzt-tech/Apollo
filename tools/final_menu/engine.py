@@ -217,11 +217,16 @@ def verify_privileges(client,db,collections,mode):
 def invoke(mode,expected,seed,baseline,peer,provenance=None,admin_attestation=None):
     import socket,time
     if mode=='test':
-        client=MongoClient('mongodb://127.0.0.1:27017/?directConnection=true',serverSelectionTimeoutMS=20000)
+        uri='mongodb://127.0.0.1:27017/?directConnection=true'
+        client=MongoClient(uri,serverSelectionTimeoutMS=20000)
         client.admin.command('replSetInitiate',{'_id':'private','members':[{'_id':0,'host':'127.0.0.1:27017'}]})
         for _ in range(60):
             if client.admin.command('hello').get('isWritablePrimary'):break
             time.sleep(.5)
+        else:
+            raise GateError('scratch replica did not elect primary')
+        client.close()
+        client=MongoClient(uri,serverSelectionTimeoutMS=20000)
         db=client.apollo_private_restore
         count=int(sys.stdin.buffer.readline())
         restore(db,sys.stdin.buffer.read(count))

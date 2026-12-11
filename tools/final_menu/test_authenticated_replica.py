@@ -17,8 +17,8 @@ pytestmark = pytest.mark.skipif(os.getenv("APOLLO_RUN_MONGO_INTEGRATION") != "1"
 
 
 def test_real_limited_account_with_separate_admin():
-    root = MongoClient("mongodb://fixtureRoot:fixtureRootPassword@127.0.0.1:27017/admin?directConnection=true",
-                       serverSelectionTimeoutMS=1500)
+    root_uri = "mongodb://fixtureRoot:fixtureRootPassword@127.0.0.1:27017/admin?directConnection=true"
+    root = MongoClient(root_uri, serverSelectionTimeoutMS=1500)
     for attempt in range(45):
         try:
             root.admin.command("ping")
@@ -32,6 +32,10 @@ def test_real_limited_account_with_separate_admin():
         if root.admin.command("hello").get("isWritablePrimary"):
             break
         time.sleep(1)
+    else:
+        pytest.fail("scratch replica did not elect primary")
+    root.close()
+    root = MongoClient(root_uri, serverSelectionTimeoutMS=1500)
     db = root.apollo_final
     for collection in ("products", "categories", "employees", "environments"):
         db.create_collection(collection)
