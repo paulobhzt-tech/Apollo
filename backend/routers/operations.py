@@ -21,7 +21,7 @@ from lib.db import db
 from lib.operation_receipts import operation_device, run_operation, with_device_transaction
 from lib.operation_receipts import with_order_transaction as order_transaction
 from lib.orders import (MARKET_FEES, allocate_item_refund, build_items, commercial_sales_count, compute_subtotal, create_ticket, current_cash, day_bounds, emit_invoice, finalize_payment, order_for_operator,
-                        fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, refresh_totals)
+                        fiado_reverse, free_table, method_totals, move_stock, new_order, now, pay_key, reduce_component_tickets, refresh_totals, require_component_transaction)
 from models.schemas import (CancelIn, CashCloseIn, CashMovement, CashMoveIn, CashOpenIn, CashSession,
                             DeliveryStatusIn, EmitInvoiceIn, Invoice, KitchenTicket, Order, OrderItem,
                             OrderItemIn, QuickSaleIn, SaleResult, SimulateIn, TicketStatusIn)
@@ -120,6 +120,7 @@ async def record_counter_sale(body: QuickSaleIn, user: dict, *, session=None):
     if independent_cash() and body.sync_context is not None and body.expected_cash_session_id is None:
         raise HTTPException(422, "Fila antiga sem identificação de turno. Solicite revisão administrativa antes de receber.")
     items = await build_items(body.items, channel="caixa")
+    require_component_transaction(any(item.components for item in items), session)
     recorded_items = [item.model_dump() for item in items]
     if body.expected_subtotal_cents is not None:
         current_subtotal = money_cents(compute_subtotal({"items": recorded_items}))
@@ -220,6 +221,7 @@ async def apply_cancel_order(id: str, body: CancelIn, user: dict, auth: str, *, 
         raise HTTPException(400, "Pedido já cancelado")
     if o.get("stock_completion") == "pending":
         raise HTTPException(409, "Confira a baixa pendente deste pedido antes de estornar.")
+    require_component_transaction(any(item.get("components") for item in o.get("items", [])), session)
     refund_cash_id = await guard_refund_cash(o, user, session=session)
     who = user["name"] if auth == user["name"] else f"{user['name']} (autorizado por {auth})"
     result = await db.orders.update_one({"id": id, "status": o["status"], "items": o.get("items", []), "stock_completion": {"$ne": "pending"},
@@ -268,6 +270,7 @@ async def apply_refund_item(id: str, item_id: str, body: CancelIn, user: dict, a
     item = next((i for i in o["items"] if i["id"] == item_id and not i.get("cancelled")), None)
     if not item:
         raise HTTPException(404, "Item não encontrado ou já cancelado")
+    require_component_transaction(bool(item.get("components")), session)
     refund_cash_id = await guard_refund_cash(o, user, session=session)
     who = user["name"] if auth == user["name"] else f"{user['name']} (autorizado por {auth})"
     event = audit_event("item_refunded" if o["status"] == "pago" else "item_cancelled", user,
@@ -287,6 +290,8 @@ async def apply_refund_item(id: str, item_id: str, body: CancelIn, user: dict, a
             raise HTTPException(409, "O pedido mudou. Atualize antes de cancelar o item.")
         if o.get("channel") != "delivery" or o.get("delivery_status") != "pendente":
             await move_stock([OrderItem(**item)], user["name"], f"Cancelamento #{o['number']}: {body.reason}", sign=1, historical_order_id=o.get("parent_order_id") or id, **options)
+        if item.get("components"):
+            await reduce_component_tickets(id, item_id, 0, **options)
         return await refresh_totals(id, **options)
     live = [i for i in o["items"] if not i.get("cancelled") and i["id"] != item_id]
     old_sub = o["subtotal"] or 1
@@ -321,6 +326,8 @@ async def apply_refund_item(id: str, item_id: str, body: CancelIn, user: dict, a
     if allocations:
         await record_refund_adjustment(o, refund_cash_id, allocations, "item:" + item_id, user, body.reason, session=session)
     await move_stock([OrderItem(**item)], user["name"], f"Estorno #{o['number']}: {body.reason}", sign=1, historical_order_id=o.get("parent_order_id") or id, **options)
+    if item.get("components") and not o.get("parent_order_id"):
+        await reduce_component_tickets(id, item_id, 0, **options)
     if not live and o.get("invoice_id"):
         await db.invoices.update_one({"id": o["invoice_id"]}, {"$set": {"status": "cancelada"}}, **options)
     if "fiado" in allocations:
@@ -462,6 +469,7 @@ async def apply_delivery_status(id: str, body: DeliveryStatusIn, user: dict, *, 
     upd: dict = {"delivery_status": body.status}
     items = [OrderItem(**i) for i in o["items"] if not i.get("cancelled")]
     if body.status == "aceito":
+        require_component_transaction(any(item.components for item in items), session)
         upd["stock_completion"] = "pending"
     elif body.status == "recusado":
         upd["status"] = "cancelado"

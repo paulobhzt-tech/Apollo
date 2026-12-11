@@ -144,7 +144,7 @@ export default function Produtos() {
         <span>Custo médio: {brl(visible.length ? visible.reduce((s, p) => s + p.cost, 0) / visible.length : 0)}</span>
         <span>Venda média: {brl(visible.length ? visible.reduce((s, p) => s + p.price, 0) / visible.length : 0)}</span>
       </div>
-      <ProductDialog editing={editing} copySource={copySource} onClose={() => { setEditing(null); setCopySource(null); }} cats={cats} ings={ingredients.data ?? []} />
+      <ProductDialog editing={editing} copySource={copySource} onClose={() => { setEditing(null); setCopySource(null); }} cats={cats} ings={ingredients.data ?? []} products={all} />
     </AppShell>
   );
 }
@@ -193,11 +193,11 @@ function Categorias({ cats }: { cats: Category[] }) {
 
 const EMPTY: ProductIn = { name: "", description: "", category_id: "", price: 0, code: "", image: "", active: true, recipe: [], cost_price: 0, options: [], station: "", print_ticket: true };
 
-function ProductDialog({ editing, copySource, onClose, cats, ings }: { editing: Product | "new" | null; copySource: Product | null; onClose: () => void; cats: Category[]; ings: Ingredient[] }) {
+function ProductDialog({ editing, copySource, onClose, cats, ings, products }: { editing: Product | "new" | null; copySource: Product | null; onClose: () => void; cats: Category[]; ings: Ingredient[]; products: Product[] }) {
   return (
     <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="grid max-h-[94dvh] min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-2 overflow-hidden border-border bg-elevated p-3 sm:max-w-5xl" data-testid="product-dialog">
-        {editing && <ProductForm key={editing === "new" ? "new" : editing.id} editing={editing} copySource={copySource} onClose={onClose} cats={cats} ings={ings} />}
+        {editing && <ProductForm key={editing === "new" ? "new" : editing.id} editing={editing} copySource={copySource} onClose={onClose} cats={cats} ings={ings} products={products} />}
       </DialogContent>
     </Dialog>
   );
@@ -210,7 +210,7 @@ const CHANNELS: { id: ProductChannel; label: string }[] = [
   { id: "delivery", label: "Delivery" },
 ];
 
-function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Product | "new"; copySource: Product | null; onClose: () => void; cats: Category[]; ings: Ingredient[] }) {
+function ProductForm({ editing, copySource, onClose, cats, ings, products }: { editing: Product | "new"; copySource: Product | null; onClose: () => void; cats: Category[]; ings: Ingredient[]; products: Product[] }) {
   const source = editing === "new" ? copySource : editing;
   const [f, setF] = useState<ProductIn>(() => {
     if (!source) return { ...EMPTY, category_id: cats[0]?.id ?? "" };
@@ -220,7 +220,11 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
   const categoryId = f.category_id || (!source ? cats[0]?.id ?? "" : "");
   const channels = f.channels ?? CHANNELS.map(({ id }) => id);
   const invalidOptions = f.options.some((group) => !group.name.trim() || !group.choices.length ||
-    group.choices.some((choice) => !choice.name.trim() || !Number.isFinite(choice.price) || choice.price < 0));
+    group.choices.some((choice) => !choice.name.trim() || !Number.isFinite(choice.price) || choice.price < 0 ||
+      (f.route_components && (!Number.isFinite(choice.component_qty ?? 1) || (choice.component_qty ?? 1) <= 0 || (choice.component_qty ?? 1) > 10000))));
+  const componentProducts = products.filter((product) =>
+    (editing === "new" || product.id !== editing.id) && !product.route_components);
+  const missingComponents = f.route_components && !f.options.some((group) => group.choices.some((choice) => choice.product_id));
   const [uploading, setUploading] = useState(false);
   const envs = useEnvironments();
   const catStation = cats.find((c) => c.id === categoryId)?.station ?? "cozinha";
@@ -335,6 +339,10 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
                 <Checkbox checked={f.print_ticket} onCheckedChange={(v) => setF({ ...f, print_ticket: !!v })} data-testid="product-print-checkbox" />
                 <PrinterIcon className="size-4 text-primary" /> Imprimir ticket no ambiente
               </label>
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Checkbox checked={f.route_components ?? false} onCheckedChange={(v) => setF({ ...f, route_components: !!v })} />
+                Encaminhar os componentes do combo aos setores de cada produto
+              </label>
               <label className="flex items-center gap-2 text-sm text-foreground"><Checkbox checked={f.active} onCheckedChange={(v) => setF({ ...f, active: !!v })} data-testid="product-active-checkbox" /> Disponível para venda</label>
               <fieldset className="grid gap-2 rounded-xl border border-white/10 p-3 sm:col-span-2 sm:grid-cols-2">
                 <legend className="px-1 text-sm font-medium">Disponibilidade por canal</legend>
@@ -366,10 +374,10 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
           <p className="mt-2 text-xs text-zinc-400">O preço informado corresponde a uma unidade de venda. Use até quatro casas decimais para venda por quilo ou litro.</p>
         </TabsContent>
         <TabsContent value="complementos" className="mt-4">
-          <OptionsEditor kind="complemento" value={f.options} onChange={(options) => setF({ ...f, options })} />
+          <OptionsEditor kind="complemento" value={f.options} routing={f.route_components ?? false} products={componentProducts} onChange={(options) => setF({ ...f, options })} />
         </TabsContent>
         <TabsContent value="perguntas" className="mt-4">
-          <OptionsEditor kind="pergunta" value={f.options} onChange={(options) => setF({ ...f, options })} />
+          <OptionsEditor kind="pergunta" value={f.options} routing={f.route_components ?? false} products={componentProducts} onChange={(options) => setF({ ...f, options })} />
         </TabsContent>
         <TabsContent value="ficha" className="mt-4">
       <div className="mt-2 rounded-2xl border border-white/5 bg-panel p-4">
@@ -413,18 +421,21 @@ function ProductForm({ editing, copySource, onClose, cats, ings }: { editing: Pr
       {!f.name.trim() && <p className="text-sm text-zinc-400">Informe o nome do produto.</p>}
       {!categoryExists && <p className="text-sm text-amber-800 dark:text-amber-300">{cats.length ? "Selecione uma categoria válida." : "Cadastre uma categoria na aba Categorias antes de salvar o produto."}</p>}
       {invalidAmounts && <p className="text-sm text-amber-800 dark:text-amber-300">Informe um preço válido. Preço e custo devem ser zero ou maiores.</p>}
+      {missingComponents && <p role="alert" className="text-sm">Vincule um produto a pelo menos uma opção do combo.</p>}
       {invalidOptions && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">Revise Complementos e Perguntas. Cada grupo precisa de nome e de pelo menos uma opção com nome e preço válido.</p>}
       {copySource && <p className="text-sm text-zinc-400">A cópia começa inativa e com o código em branco. Revise antes de salvar.</p>}
       {save.isError && <p role="alert" className="text-sm text-destructive">{errMsg(save.error)}</p>}
-      <Button className="mt-2 h-11" disabled={!f.name.trim() || !categoryExists || invalidAmounts || invalidOptions || uploading || save.isPending} onClick={() => save.mutate({ ...f, category_id: categoryId, name: f.name.trim(), code: f.code.trim(), price, cost_price: manualCost })} data-testid="product-save-button">{save.isPending ? "Salvando…" : "Salvar produto"}</Button>
+      <Button className="mt-2 h-11" disabled={!f.name.trim() || !categoryExists || invalidAmounts || invalidOptions || missingComponents || uploading || save.isPending} onClick={() => save.mutate({ ...f, category_id: categoryId, name: f.name.trim(), code: f.code.trim(), price, cost_price: manualCost })} data-testid="product-save-button">{save.isPending ? "Salvando…" : "Salvar produto"}</Button>
       </footer>
     </>
   );
 }
 
-function OptionsEditor({ kind, value, onChange }: {
+function OptionsEditor({ kind, value, routing, products, onChange }: {
   kind: NonNullable<OptionGroup["kind"]>;
   value: OptionGroup[];
+  routing: boolean;
+  products: Product[];
   onChange: (options: OptionGroup[]) => void;
 }) {
   const update = (index: number, patch: Partial<OptionGroup>) =>
@@ -445,6 +456,21 @@ function OptionsEditor({ kind, value, onChange }: {
             <div key={choiceIndex} className="flex flex-wrap items-center gap-2">
               <Input className="min-w-28 flex-1" aria-label="Nome da opção" placeholder="Opção" value={choice.name} onChange={(event) => update(index, { choices: group.choices.map((entry, i) => i === choiceIndex ? { ...entry, name: event.target.value } : entry) })} />
               <Input className="w-24" aria-label="Acréscimo em reais" type="number" min="0" step="0.01" value={Number.isFinite(choice.price) ? choice.price : ""} onChange={(event) => update(index, { choices: group.choices.map((entry, i) => i === choiceIndex ? { ...entry, price: event.target.validity.badInput ? NaN : Number(event.target.value) } : entry) })} />
+              {routing && <label className="text-xs">Produto do componente
+                <select className="block max-w-52 rounded-md border border-white/15 bg-background p-2"
+                  value={choice.product_id ?? ""}
+                  onChange={(event) => update(index, { choices: group.choices.map((entry, i) =>
+                    i === choiceIndex ? { ...entry, product_id: event.target.value || null } : entry) })}>
+                  <option value="">Sem vínculo</option>
+                  {products.map((product) => <option key={product.id} value={product.id} disabled={!product.active}>{product.name}</option>)}
+                </select>
+              </label>}
+              {routing && choice.product_id && <label className="text-xs">Qtd. por combo
+                <Input className="w-24" type="number" min="0.0001" max="10000" step="0.0001"
+                  value={Number.isNaN(choice.component_qty) ? "" : choice.component_qty ?? 1}
+                  onChange={(event) => update(index, { choices: group.choices.map((entry, i) =>
+                    i === choiceIndex ? { ...entry, component_qty: event.target.valueAsNumber } : entry) })} />
+              </label>}
               <Button type="button" size="icon-sm" variant="ghost" aria-label="Remover opção" onClick={() => update(index, { choices: group.choices.filter((_, i) => i !== choiceIndex) })}><Trash2 /></Button>
             </div>
           ))}

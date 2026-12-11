@@ -49,7 +49,7 @@ export interface Profile { id: string; username?: string | null; name: string; r
 
 export interface Category { id: string; name: string; station: Station; sort: number }
 export type CategoryIn = Omit<Category, "id">;
-export interface OptionChoice { name: string; price: number; product_id?: string | null }
+export interface OptionChoice { name: string; price: number; product_id?: string | null; component_qty?: number }
 export interface OptionGroup { kind?: "complemento" | "pergunta"; name: string; required: boolean; multi: boolean; choices: OptionChoice[] }
 export interface ChosenOption { group: string; name: string }
 export interface RecipeItem { ingredient_id: string; qty: number }
@@ -70,6 +70,7 @@ export interface Product {
   recipe: RecipeItem[];
   cost_price: number;
   options: OptionGroup[];
+  route_components?: boolean;
   station: string; // "" = environment of the category
   print_ticket: boolean;
   cost: number;

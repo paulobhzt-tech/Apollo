@@ -58,7 +58,7 @@ jobs:
           done
           exit 1
       - name: Testar pagamentos parciais, concorrencia e juncao de mesas
-        run: python -m pytest -q -n 0 tests/test_partial_payment_integration.py tests/test_table_merge_integration.py
+        run: python -m pytest -q -n 0 tests/test_partial_payment_integration.py tests/test_table_merge_integration.py tests/test_combo_routing_integration.py
 
   frontend:
     runs-on: ubuntu-latest

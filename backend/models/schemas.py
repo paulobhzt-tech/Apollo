@@ -141,7 +141,8 @@ class RecipeItem(BaseModel):
 class OptionChoice(BaseModel):
     name: str = Field(min_length=1)
     price: float = Field(default=0, ge=0, allow_inf_nan=False)
-    product_id: Optional[str] = None  # combo choice linked to a real product (stock + cost)
+    product_id: Optional[str] = None  # linked stock and optional production routing
+    component_qty: float = Field(default=1, gt=0, allow_inf_nan=False, le=10000)
 
 
 class OptionGroup(BaseModel):
@@ -173,6 +174,7 @@ class Product(BaseModel):
     recipe: list[RecipeItem] = []
     cost_price: float = 0  # manual cost; when > 0 it overrides the recipe cost
     options: list[OptionGroup] = []
+    route_components: bool = False
     station: str = ""  # empty = environment of the category
     print_ticket: bool = True
     cost: float = 0
@@ -194,6 +196,7 @@ class ProductIn(BaseModel):
     recipe: list[RecipeItem] = []
     cost_price: float = Field(default=0, ge=0, allow_inf_nan=False)
     options: list[OptionGroup] = []
+    route_components: bool = False
     station: str = ""
     print_ticket: bool = True
 
@@ -285,6 +288,15 @@ class Customer(BaseModel):
     cpf: str = ""
 
 
+class OrderComponent(BaseModel):
+    product_id: str
+    name: str
+    qty_per_combo: float
+    station: Station
+    print_ticket: bool
+    option_label: str
+
+
 class OrderItem(BaseModel):
     id: str = Field(default_factory=_id)
     product_id: str
@@ -299,6 +311,9 @@ class OrderItem(BaseModel):
     station: Station = "cozinha"
     options: list[str] = []
     option_products: list[str] = []
+    components: list[OrderComponent] = []
+    production_options: list[str] = []
+    produce_parent: bool = True
     print_ticket: bool = True
     cancelled: bool = False
     cancel_reason: str = ""
@@ -462,6 +477,7 @@ class CancelIn(BaseModel):
 # ---------- kitchen ----------
 class KitchenItem(BaseModel):
     order_item_id: Optional[str] = None
+    qty_per_combo: Optional[float] = None
     name: str
     qty: int | float
     notes: str = ""

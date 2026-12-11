@@ -9,7 +9,7 @@ from uuid import uuid4
 from pymongo.errors import DuplicateKeyError
 
 from lib.db import db
-from lib.orders import build_items, create_ticket, move_stock, refresh_totals
+from lib.orders import build_items, create_ticket, move_stock, refresh_totals, require_component_transaction
 from routers.catalog import products_with_cost
 from routers.operations import with_order_transaction, create_delivery_order
 from routers.tables import get_or_open_order, get_table
@@ -129,6 +129,7 @@ async def apply_public_table_order(id: str, body: PublicOrderIn, *, session=None
     if t["status"] in ("reservada", "conta"):
         raise HTTPException(409, "Mesa indisponível para novos pedidos. Chame um garçom.")
     items = await build_items(body.items, channel="qr")
+    require_component_transaction(any(item.components for item in items), session)
     order = await get_or_open_order(t, None, source="cardapio", **options)
     updated = await db.orders.update_one({"id": order["id"], "status": "aberto"}, {"$push": {"items": {"$each": [i.model_dump() for i in items]}}}, **options)
     if updated.modified_count != 1:

@@ -110,8 +110,13 @@ async def _validate_product(body: ProductIn, previous_recipe: list[dict] | None 
             if not choice.name or choice.name.casefold() in choice_names:
                 raise HTTPException(400, f"Informe opções com nomes distintos em {group.name}")
             choice_names.add(choice.name.casefold())
-            if choice.product_id not in product_ids:
+            if body.route_components:
+                if choice.product_id and choice.product_id not in product_ids:
+                    raise HTTPException(400, f"Produto componente inválido em {group.name}")
+            elif choice.product_id not in product_ids:
                 choice.product_id = names.get(choice.name.lower())
+    if body.route_components and not any(choice.product_id for group in body.options for choice in group.choices):
+        raise HTTPException(400, "Vincule pelo menos um produto aos componentes do combo")
     ids = {r.ingredient_id for r in body.recipe}
     if not ids:
         return
@@ -140,7 +145,7 @@ async def create_product(body: ProductIn, _: dict = Depends(require())):
 
 @router.put("/products/{id}", response_model=Product)
 async def update_product(id: str, body: ProductIn, _: dict = Depends(require())):
-    omitted = {"sale_unit", "channels", "stock_ingredient_id", "barcode"} - body.model_fields_set
+    omitted = {"sale_unit", "channels", "stock_ingredient_id", "barcode", "route_components"} - body.model_fields_set
     link_fields = {"sale_unit", "stock_ingredient_id"}
     missing_link_fields = link_fields & omitted
     query = {"id": id}
@@ -153,6 +158,12 @@ async def update_product(id: str, body: ProductIn, _: dict = Depends(require()))
         query[missing_field] = current.get(missing_field)
         saved_value = current.get(missing_field, getattr(body, missing_field))
         body = body.model_copy(update={missing_field: saved_value})
+
+    if "route_components" in omitted and body.options:
+        current = await db.products.find_one(query, {"_id": 0, "route_components": 1})
+        if current is None:
+            raise HTTPException(404, "Produto não encontrado")
+        body = body.model_copy(update={"route_components": current.get("route_components", False)})
 
     previous_recipe = None
     if any(not item.qty.is_integer() for item in body.recipe):

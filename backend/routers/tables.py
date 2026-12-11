@@ -19,7 +19,7 @@ from lib.db import db
 from lib.sync_identity import sync_context, validate_sync_context
 from lib.smart_devices import absent_receipt, mark_verified_receipt
 from lib.orders import (build_items, card_payment_audit, compute_subtotal, create_ticket, current_cash, finalize_payment, free_table, insert_payment_receipt,
-                        move_stock, new_order, next_seq, now, order_for_operator, payment_service_fee, record_fiado_payment, refresh_totals,
+                        move_stock, new_order, next_seq, now, order_for_operator, payment_service_fee, record_fiado_payment, reduce_component_tickets, refresh_totals, require_component_transaction,
                         validate_fiado_payment, validate_methods, validate_payment_details)
 from models.schemas import (SaleQuantity, AddItemsIn, CancelIn, OkOut, OpenTableIn, Order, OrderItem, PayIn, PrintAttempt, SaleResult, Table, TableIn,
                             OrderItemIn, SyncContext, TablePayIn, TableStatusIn, TableUpdate, TransferIn, table_label)
@@ -300,10 +300,18 @@ async def table_item_progress(id: str, _: dict = Depends(require(*STAFF))):
     if not table.get("order_id"):
         return {}
     progress = {}
-    async for ticket in db.kitchen_tickets.find({"order_id": table["order_id"]}, {"status": 1, "items.order_item_id": 1}):
+    stage = {"novo": 0, "preparo": 1, "pronto": 2, "entregue": 3}
+    async for ticket in db.kitchen_tickets.find({"order_id": table["order_id"]}, {
+        "status": 1, "items.order_item_id": 1, "items.qty_per_combo": 1,
+    }):
         for item in ticket.get("items", []):
-            if item.get("order_item_id"):
-                progress[item["order_item_id"]] = ticket["status"]
+            item_id = item.get("order_item_id")
+            if not item_id:
+                continue
+            status = ticket["status"]
+            if (item.get("qty_per_combo") is None or item_id not in progress
+                    or stage[status] < stage[progress[item_id]]):
+                progress[item_id] = status
     return progress
 
 
@@ -404,9 +412,10 @@ async def apply_add_items(id: str, body: AddItemsIn, user: dict, *, session=None
                 if not batch["complete"]:
                     raise HTTPException(409, "Envio pendente de conferência. Atualize a comanda e verifique o preparo e o estoque antes de reenviar.")
                 return order
-    else:
-        order = await get_or_open_order(t, user, **options)
     items = await build_items(body.items, channel="comanda")
+    require_component_transaction(any(item.components for item in items), session)
+    if not body.order_id:
+        order = await get_or_open_order(t, user, **options)
     if expected_prices is not None and any(item.unit_price != price for item, price in zip(items, expected_prices)):
         raise HTTPException(409, "Preço alterado desde o preparo do pedido. Revise o envio.")
     customers = t.get("customers") or ([t["customer_name"]] if t.get("customer_name") else [])
@@ -593,7 +602,7 @@ async def apply_cancel_item(id: str, item_id: str, body: CancelIn, user: dict, a
     if not item:
         raise HTTPException(404, "Item não encontrado")
     reason = body.reason if auth == user["name"] else f"{body.reason} (autorizado por {auth})"
-    from models.schemas import OrderItem
+    require_component_transaction(bool(item.get("components")), session)
     qty = body.qty if body.qty and body.qty < item["qty"] else item["qty"]
     if item.get("sale_unit", "un") == "un" and qty != int(qty):
         raise HTTPException(400, "Informe uma quantidade inteira para este produto")
@@ -618,6 +627,8 @@ async def apply_cancel_item(id: str, item_id: str, body: CancelIn, user: dict, a
     if result.modified_count != 1:
         raise HTTPException(409, "Pedido alterado durante o cancelamento. Atualize a comanda.")
     await move_stock([OrderItem(**{**item, "qty": qty})], user["name"], f"Cancelamento: {body.reason}", sign=1, **options)
+    if item.get("components"):
+        await reduce_component_tickets(order["id"], item_id, round(item["qty"] - qty, 4), **options)
     return await refresh_totals(order["id"], **options)
 
 

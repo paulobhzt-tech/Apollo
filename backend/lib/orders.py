@@ -15,7 +15,7 @@ from lib.audit import audit_event
 from lib.cash_scope import cash_scope, claim_cash, independent_cash
 from lib.bill_allocation import money_cents
 from lib.db import PIX_REFERENCE_INDEX, db
-from models.schemas import CustomerMove, Invoice, InvoiceItem, KitchenItem, KitchenTicket, OrderItem, OrderItemIn, PayIn, PRODUCT_CHANNELS, ProductChannel, StockMove
+from models.schemas import CustomerMove, Invoice, InvoiceItem, KitchenItem, KitchenTicket, OrderComponent, OrderItem, OrderItemIn, PayIn, PRODUCT_CHANNELS, ProductChannel, StockMove
 
 TZ = ZoneInfo("America/Sao_Paulo")
 MARKET_FEES = {"ifood": 0.23, "99food": 0.15, "keeta": 0.12, "site": 0.0}
@@ -95,16 +95,53 @@ async def build_items(items_in: list[OrderItemIn], *, channel: ProductChannel | 
         if sale_unit == "un" and it.qty != int(it.qty):
             raise HTTPException(400, f"{p['name']} aceita somente unidades inteiras")
         groups = {g["name"]: g for g in p.get("options", [])}
+        routes_components = p.get("route_components", False)
         labels, extra, linked = [], 0.0, []
+        components, preparation_options = [], []
+        component_recipes = []
+        component_cost = 0.0
+        seen_choices = set()
         for ch in it.options:
             g = groups.get(ch.group)
             c = next((c for c in g["choices"] if c["name"] == ch.name), None) if g else None
             if not c:
                 raise HTTPException(400, f"Opção inválida: {ch.group} / {ch.name}")
-            labels.append(f"{ch.group}: {ch.name}")
+            choice_key = (ch.group, ch.name)
+            if routes_components and choice_key in seen_choices:
+                raise HTTPException(400, "Opção de combo repetida")
+            seen_choices.add(choice_key)
+            label = f"{ch.group}: {ch.name}"
+            labels.append(label)
             extra += c["price"]
-            if c.get("product_id"):
-                linked.append(c["product_id"])
+            component_id = c.get("product_id")
+            if not component_id:
+                preparation_options.append(label)
+                continue
+            linked.append(component_id)
+            component = linked_map.get(component_id)
+            if routes_components:
+                if (not component or not component.get("active", True) or component_id == p["id"]
+                        or component.get("route_components") or any(g.get("required") for g in component.get("options", []))):
+                    raise HTTPException(400, f"Componente indisponível ou incompatível: {ch.name}")
+                quantity = c.get("component_qty", 1)
+                if (component.get("sale_unit", "un") == "un"
+                        and (quantity != int(quantity) or sale_unit != "un")):
+                    raise HTTPException(400, f"{ch.name} aceita somente unidades inteiras")
+                station = component.get("station") or cats.get(component["category_id"], {}).get("station")
+                if not station:
+                    raise HTTPException(400, f"Componente sem setor cadastrado: {ch.name}")
+                components.append(OrderComponent(
+                    product_id=component_id, name=component["name"], qty_per_combo=quantity,
+                    station=station,
+                    print_ticket=component.get("print_ticket", True), option_label=label,
+                ))
+                component_recipes.extend(
+                    {**entry, "qty": entry["qty"] * quantity} for entry in stock_recipe(component)
+                )
+                component_cost += product_cost(component, ings) * quantity
+            elif component is not None:
+                component_recipes.extend(stock_recipe(component))
+                component_cost += product_cost(component, ings)
         for g in groups.values():
             n = sum(1 for ch in it.options if ch.group == g["name"])
             if g.get("required") and not n:
@@ -113,10 +150,11 @@ async def build_items(items_in: list[OrderItemIn], *, channel: ProductChannel | 
                 raise HTTPException(400, f"Escolha apenas uma opção em {g['name']}")
         out.append(OrderItem(
             product_id=p["id"], name=p["name"], qty=it.qty, sale_unit=sale_unit, stock_ref=stock_ref,
-            stock_recipe=[entry for pid in [p["id"], *linked]
-                          for entry in stock_recipe(p if pid == p["id"] else linked_map.get(pid, {}))],
+            stock_recipe=[*stock_recipe(p), *component_recipes],
+            components=components, production_options=preparation_options if components else [],
+            produce_parent=not components or bool(stock_recipe(p)),
             unit_price=round(p["price"] + extra, 2), options=labels, option_products=linked,
-            unit_cost=round(product_cost(p, ings) + sum(product_cost(linked_map[x], ings) for x in linked if x in linked_map), 2), notes=it.notes,
+            unit_cost=round(product_cost(p, ings) + component_cost, 2), notes=it.notes,
             station=p.get("station") or cats.get(p["category_id"], {}).get("station", "cozinha"), print_ticket=p.get("print_ticket", True),
         ))
     return out
@@ -263,6 +301,41 @@ def ticket_label(order: dict) -> str:
     return f"{SOURCE_LABEL.get(order['source'], order['source'])} #{order['number']}"
 
 
+def require_component_transaction(has_components: bool, session) -> None:
+    if has_components and session is None:
+        raise HTTPException(503, "Pedidos com componentes por setor exigem banco com transações habilitadas.")
+
+
+async def reduce_component_tickets(order_id: str, item_id: str, remaining: float, *, session=None) -> None:
+    """Update pending production while preserving the print attempts already recorded."""
+    timestamp = now()
+    tickets = db.kitchen_tickets.find(
+        {"order_id": order_id, "items.order_item_id": item_id, "status": {"$ne": "entregue"}},
+        {"id": 1, "items": 1}, **_session_args(session),
+    )
+    async for ticket in tickets:
+        items = []
+        for line in ticket["items"]:
+            if line.get("order_item_id") != item_id:
+                items.append(line)
+            elif remaining:
+                items.append({**line, "qty": component_quantity(remaining, line.get("qty_per_combo") or 1)})
+        updates = {"items": items, "updated_at": timestamp}
+        if not items:
+            updates.update(status="entregue", cancelled_at=timestamp)
+        await db.kitchen_tickets.update_one(
+            {"id": ticket["id"], "status": {"$ne": "entregue"}},
+            {"$set": updates, "$push": {"audit_events": {
+                "action": "combo_quantity_reduced", "order_item_id": item_id, "remaining": remaining, "at": timestamp,
+            }}}, **_session_args(session),
+        )
+
+
+def component_quantity(combo_qty: float, multiplier: float) -> int | float:
+    quantity = round(combo_qty * multiplier, 8)
+    return int(quantity) if quantity == int(quantity) else quantity
+
+
 async def create_ticket(order: dict, items: list[OrderItem], *, session=None) -> None:
     """Create an independent production ticket per station.
 
@@ -271,13 +344,23 @@ async def create_ticket(order: dict, items: list[OrderItem], *, session=None) ->
     """
     by_station: dict[str, list[KitchenItem]] = {}
     for item in items:
-        station = item.station or "cozinha"
-        by_station.setdefault(station, []).append(
-            KitchenItem(order_item_id=item.id, name=item.name, qty=item.qty, notes=item.notes,
-                        station=station, options=item.options,
-                        print_ticket=item.print_ticket,
-                        customer_name=item.customer_name)
-        )
+        if item.cancelled:
+            continue
+        common = {"order_item_id": item.id, "notes": item.notes, "customer_name": item.customer_name}
+        if item.produce_parent:
+            station = item.station or "cozinha"
+            by_station.setdefault(station, []).append(KitchenItem(
+                **common, name=item.name, qty=item.qty, station=station, print_ticket=item.print_ticket,
+                options=item.production_options if item.components else item.options,
+                qty_per_combo=1 if item.components else None,
+            ))
+        for component in item.components:
+            by_station.setdefault(component.station, []).append(KitchenItem(
+                **common, name=component.name, qty=component_quantity(item.qty, component.qty_per_combo),
+                station=component.station, print_ticket=component.print_ticket,
+                qty_per_combo=component.qty_per_combo,
+                options=[f"{item.name} · {component.option_label}", *item.production_options],
+            ))
     if not by_station:
         return
     tickets = [
