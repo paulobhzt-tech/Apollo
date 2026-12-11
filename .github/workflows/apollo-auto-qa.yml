@@ -1,0 +1,50 @@
+name: Apollo Auto QA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/p64-38-3-liberacao-operacional-definitiva]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'tests/**'
+      - 'Dockerfile'
+      - '.github/workflows/apollo-auto-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      APOLLO_QA_BROWSER: ${{ matrix.browser }}
+      APOLLO_QA_SHA: ${{ github.sha }}
+      APOLLO_QA_IMAGE: apollo-autoqa:ci
+      APOLLO_QA_SETUP_UI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm --prefix tests ci --no-audit --no-fund
+      - working-directory: tests
+        run: npx playwright install --with-deps "$APOLLO_QA_BROWSER"
+      - run: |
+          docker pull mongo:7.0.16
+          docker build --build-arg APOLLO_SOURCE_COMMIT="$APOLLO_QA_SHA" -t "$APOLLO_QA_IMAGE" .
+      - run: npm --prefix tests run qa:full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apollo-auto-qa-${{ matrix.browser }}
+          path: |
+            tests/test-results/apollo-autoqa-*/resultado.json
+            tests/test-results/apollo-autoqa-*/resultado.md
+          if-no-files-found: ignore

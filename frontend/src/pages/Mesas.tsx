@@ -97,6 +97,17 @@ const invalidateTables = () => {
 
 export default function Mesas() {
   const { data: me } = useMe();
+  const setupMode = useQuery({
+    queryKey: ["table-setup-mode"],
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/__gestao/operacao-bloqueada.json", { signal, cache: "no-store" });
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return null;
+      const value = await response.json() as { code?: unknown; detail?: unknown };
+      return value?.code === "GESTAO_CONFIGURACAO" && typeof value.detail === "string" ? value.detail : null;
+    },
+    retry: false,
+  });
+  const workspaceLocked = setupMode.isPending || Boolean(setupMode.data);
   const { pathname, search } = useLocation();
   const mobileMode = pathname === "/comanda-mobile";
   const queueView = mobileMode && new URLSearchParams(search).get("fila") === "1";
@@ -162,7 +173,7 @@ export default function Mesas() {
     return true;
   });
   const sortedList = [...list].sort((a, b) => desktopSort === "valor" ? (b.total ?? 0) - (a.total ?? 0) || a.number - b.number : desktopSort === "tempo" ? (b.opened_at ? minutesSince(b.opened_at, clock) : 0) - (a.opened_at ? minutesSince(a.opened_at, clock) : 0) || a.number - b.number : a.number - b.number);
-  const sel = tables.data?.find((t) => t.id === selId) ?? null;
+  const sel = workspaceLocked ? null : tables.data?.find((t) => t.id === selId) ?? null;
   const keyForDraft = (table: Table) => table.order_id ? JSON.stringify([me?.id, table.id, table.order_id]) : null;
   const draftKey = sel ? keyForDraft(sel) : null;
   const storeDraft = (update: SetStateAction<Pending[]>) => {
@@ -188,18 +199,21 @@ export default function Mesas() {
           </nav> : <div className="flex gap-1 rounded-xl border border-white/8 p-1">
             {(["mesa", "comanda"] as const).map((k) => <button key={k} type="button" onClick={() => setKind(k)} data-testid={`kind-tab-${k}`} className={cn("rounded-lg px-4 py-1.5 text-sm", kind === k ? "bg-primary text-white" : "text-zinc-400 hover:text-white")}>{k === "mesa" ? "Mesas" : "Comandas"} ({all.filter((t) => t.kind === k).length})</button>)}
           </div>}
-          <Link to="/mesas-offline" className="rounded border px-3 py-2">Mesas offline</Link>
+          {!workspaceLocked && <Link to="/mesas-offline" className="rounded border px-3 py-2">Mesas offline</Link>}
           {canCreate && (!mobileMode || mobileSection !== "fechar") && (
             <Button onClick={() => setCreating(true)} data-testid="new-table-open-button"><Plus className="size-4" /> Nova {kind === "mesa" ? "mesa" : "comanda"}</Button>
           )}
         </>
       } />
+      {setupMode.data && <p role="status" className="mb-4 rounded border border-border bg-panel p-3 text-sm">
+        {setupMode.data}
+      </p>}
       {pendingSplits.length > 0 && (
         <div role="status" className="mb-4 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4" data-testid="pending-qr-splits">
           <p className="font-semibold text-amber-200">Divisões de conta aguardando o caixa ({pendingSplits.length})</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {pendingSplits.map(request => <Button key={request.table_id} variant="outline" size="sm"
-              onClick={() => { setKind(request.kind === "comanda" ? "comanda" : "mesa"); setSelId(request.table_id); }}>
+              disabled={workspaceLocked} onClick={() => { setKind(request.kind === "comanda" ? "comanda" : "mesa"); setSelId(request.table_id); }}>
               {request.kind === "comanda" ? "Comanda" : "Mesa"} {request.number} · {brl(request.subtotal)}
             </Button>)}
           </div>
@@ -212,7 +226,7 @@ export default function Mesas() {
           <p className="font-semibold text-emerald-300">Pedidos prontos para entregar ({ready.length}){myReady.length > 0 && ` · ${myReady.length} de suas mesas`}</p>
           <ul className="mt-2 space-y-1">{ready.map(({ ticket, table }) => (
             <li key={ticket.id}>
-              <Button variant="outline" className="h-auto min-h-11 w-full justify-start whitespace-normal text-left" onClick={() => setSelId(table.id)}>
+              <Button variant="outline" className="h-auto min-h-11 w-full justify-start whitespace-normal text-left" disabled={workspaceLocked} onClick={() => setSelId(table.id)}>
                 {tableLabel(table)} · Pedido #{ticket.order_number}
               </Button>
             </li>
@@ -308,7 +322,7 @@ export default function Mesas() {
           <ul className="divide-y divide-border" data-testid="tables-list">
             {sortedList.map(table => (
               <li key={table.id}>
-                <button type="button" onClick={() => setSelId(table.id)}
+                <button type="button" disabled={workspaceLocked} onClick={() => setSelId(table.id)}
                   data-testid={`${table.kind === "comanda" ? "comanda" : "table"}-card-${table.number}`}
                   className="grid w-full min-w-0 gap-x-3 gap-y-1 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <span className="min-w-0 wrap-anywhere font-semibold">{tableLabel(table)}{table.customer_name && <small className="block font-normal text-muted-foreground">{table.customer_name}</small>}</span>
@@ -340,7 +354,7 @@ export default function Mesas() {
             ? "grid-cols-[repeat(auto-fill,minmax(min(100%,5rem),1fr))]"
             : "grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))]")} data-testid="tables-grid">
             {group.items.map(t => (
-              <button key={t.id} type="button" onClick={() => setSelId(t.id)}
+              <button key={t.id} type="button" disabled={workspaceLocked} onClick={() => setSelId(t.id)}
                 data-testid={`${t.kind === "comanda" ? "comanda" : "table"}-card-${t.number}`}
                 className={cn("relative flex min-w-0 flex-col items-center justify-between rounded px-2 py-1 text-center text-white transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", mobileMode ? "min-h-28" : compactTiles ? "min-h-14" : "min-h-18", group.color)}>
                 <span className="text-[10px] font-medium">{t.status === "livre" ? "ABRIR" : t.status === "reservada" ? "RESERVADA" :
@@ -366,7 +380,7 @@ export default function Mesas() {
       )}
       </div>
       {!mobileMode && sortedList.length > 0 &&
-        <TableOverview choices={sortedList} selectedId={detailId} select={setDetailId} open={setSelId} clock={clock}
+        <TableOverview choices={sortedList} selectedId={detailId} select={setDetailId} open={setSelId} clock={clock} locked={workspaceLocked}
           showTotal={showTableTotals} readyIds={readyTableIds} enabled={!sel && !tables.isError} />}
       </div>
       <NewTableDialog open={creating} kind={kind} existing={all.filter((t) => t.kind === kind)} onClose={() => setCreating(false)} />
@@ -376,9 +390,9 @@ export default function Mesas() {
   );
 }
 
-function TableOverview({ choices, selectedId, select, open, clock, showTotal, readyIds, enabled }:
+function TableOverview({ choices, selectedId, select, open, clock, showTotal, readyIds, enabled, locked }:
   { choices: Table[]; selectedId: string | null; select: (id: string) => void; open: (id: string) => void;
-    clock: number; showTotal: boolean; readyIds: Set<string>; enabled: boolean }) {
+    clock: number; showTotal: boolean; readyIds: Set<string>; enabled: boolean; locked: boolean }) {
   const table = choices.find((entry) => entry.id === selectedId) ?? choices.find((entry) => entry.order_id) ?? choices[0];
   const order = useQuery({
     queryKey: ["table-overview", table.id, table.order_id],
@@ -414,7 +428,7 @@ function TableOverview({ choices, selectedId, select, open, clock, showTotal, re
     {showTotal && table.order_id && <p className="flex justify-between gap-2 rounded bg-muted p-2 font-semibold">
       <span>Consumo</span><span className="tabular-nums">{brl(table.total)}</span>
     </p>}
-    <Button type="button" className="w-full" onClick={() => open(table.id)}>
+    <Button type="button" className="w-full" disabled={locked} onClick={() => open(table.id)}>
       {table.order_id ? "Abrir atendimento" : table.kind === "mesa" ? "Abrir mesa" : "Abrir comanda"}
     </Button>
   </aside>;
