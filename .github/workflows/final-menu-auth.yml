@@ -24,6 +24,6 @@ jobs:
           openssl rand -base64 512 > "$key"
           sudo chown 999:999 "$key"
           sudo chmod 400 "$key"
-          trap 'docker rm -f -v apollo-menu-ci >/dev/null 2>&1 || true; rm -f -- "$key"' EXIT
-          docker run -d --name apollo-menu-ci -p 127.0.0.1:27017:27017 -e MONGO_INITDB_ROOT_USERNAME=fixtureRoot -e MONGO_INITDB_ROOT_PASSWORD=fixtureRootPassword -v "$key:/run/replica-key:ro" mongo:7.0.45 --replSet private --bind_ip_all --keyFile /run/replica-key
+          trap 'docker rm -f -v apollo-menu-ci >/dev/null 2>&1 || true; sudo rm -f -- "$key"' EXIT
+          docker run -d --name apollo-menu-ci -p 127.0.0.1:27017:27017 -e MONGO_INITDB_ROOT_USERNAME=fixtureRoot -e MONGO_INITDB_ROOT_PASSWORD=fixtureRootPassword -v "$key:/run/replica-key:ro" mongo@sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4 --replSet private --bind_ip_all --keyFile /run/replica-key
           APOLLO_RUN_MONGO_INTEGRATION=1 pytest -q test_identity.py test_authenticated_replica.py
