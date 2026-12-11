@@ -137,10 +137,11 @@ class MongoIntegration(unittest.TestCase):
             self.assertEqual(self.db[name].count_documents({}), 0)
 
     def test_atomic_failure_and_modified_record(self):
-        from pymongo.errors import DuplicateKeyError
+        from pymongo.errors import BulkWriteError
         self.db.products.create_index("price", unique=True)
-        with self.assertRaises(DuplicateKeyError):
+        with self.assertRaises(BulkWriteError) as failure:
             self.run_action("apply")
+        self.assertEqual(failure.exception.details["writeErrors"][0]["code"], 11000)
         for name in importer.COLLECTIONS:
             self.assertEqual(self.db[name].count_documents({}), 0)
         self.db.products.drop_index("price_1")
