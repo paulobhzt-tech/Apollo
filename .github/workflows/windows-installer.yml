@@ -86,7 +86,7 @@ jobs:
           }
       - name: Instalar dependencias do aplicativo desktop
         working-directory: desktop
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Verificar sintaxe dos scripts desktop
         working-directory: desktop
         run: |
