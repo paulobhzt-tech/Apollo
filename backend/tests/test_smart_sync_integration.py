@@ -164,3 +164,71 @@ async def test_receipt_epoch_checks_restore_started_during_legacy_upgrade(monkey
             assert response.headers["Cache-Control"] == "no-store"
     finally:
         await db.settings.delete_one(key)
+
+
+@pytest.mark.parametrize("case,expected", [
+    ("authorized", None), ("revoked", 403), ("restoring", 409),
+    ("old_epoch", 409), ("changed_body", 409), ("missing_receipt", 409),
+])
+async def test_concurrent_receipt_recovery_preserves_security(monkeypatch, case, expected):
+    from unittest.mock import AsyncMock
+    from pymongo.errors import DuplicateKeyError
+    from lib import operation_receipts as receipts
+
+    reference = "synthetic-operation-001"
+    user = {"id": "fictional-cashier"}
+    identity = {"server_id": "test-server", "establishment_id": "test-store"}
+    body = {"amount": 10}
+    fingerprint = receipts.digest(["cash_movement", "test-shift", body])
+    receipt = {"fingerprint": fingerprint, "result": {"ok": True}, "epoch": "current"}
+    restore = {"operation_epoch": "current", "operation_ready": True}
+    if case == "restoring":
+        restore["operation_ready"] = False
+    if case == "old_epoch":
+        receipt["epoch"] = "old"
+    if case == "changed_body":
+        receipt["fingerprint"] = "different"
+    if case == "missing_receipt":
+        receipt = None
+
+    session = object()
+    apply = AsyncMock()
+    mark = AsyncMock()
+    claim = AsyncMock(side_effect=HTTPException(403, "revoked") if case == "revoked" else None)
+    find_receipt = AsyncMock(return_value=receipt)
+    find_restore = AsyncMock(return_value=restore)
+    monkeypatch.setattr(receipts, "db", SimpleNamespace(
+        operation_receipts=SimpleNamespace(find_one=find_receipt),
+        settings=SimpleNamespace(find_one=find_restore),
+    ))
+    monkeypatch.setattr(receipts, "receipt_key", AsyncMock(return_value=("synthetic-key", identity)))
+    monkeypatch.setattr(receipts, "claim_operation_device", claim)
+    monkeypatch.setattr(receipts, "mark_verified_receipt", mark)
+
+    attempts = []
+    async def transaction(callback, *, required=False):
+        assert required
+        attempts.append(callback)
+        if len(attempts) == 1:
+            raise DuplicateKeyError("synthetic collision")
+        return await callback(session)
+
+    monkeypatch.setattr(receipts, "with_order_transaction", transaction)
+    request = SimpleNamespace(headers={"Idempotency-Key": reference})
+    if expected is None:
+        assert await receipts.run_operation(request, user, "cash_movement", "test-shift", body, apply) == {"ok": True}
+        mark.assert_awaited_once_with(request, reference, "cash_movement")
+    else:
+        with pytest.raises(HTTPException) as error:
+            await receipts.run_operation(request, user, "cash_movement", "test-shift", body, apply)
+        assert error.value.status_code == expected
+        mark.assert_not_awaited()
+    assert len(attempts) == 2
+    claim.assert_awaited_once_with(request, identity, session)
+    apply.assert_not_awaited()
+    if case == "revoked":
+        find_receipt.assert_not_awaited()
+    else:
+        find_receipt.assert_awaited_once_with({"_id": "synthetic-key"}, session=session)
+        if case != "missing_receipt":
+            find_restore.assert_awaited_once_with({"_id": "smart_sync_last_restore"}, session=session)
