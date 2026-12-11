@@ -59,6 +59,7 @@ jobs:
         with:
           name: apollo-auto-qa-${{ matrix.browser }}
           path: |
+            tests/test-results/apollo-autoqa-*/controles.json
             tests/test-results/apollo-autoqa-*/resultado.json
             tests/test-results/apollo-autoqa-*/resultado.md
             tests/test-results/apollo-autoqa-*/index.html

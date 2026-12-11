@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
-import { confirmFictitiousEnrollment, submitFictitiousPassword } from "./fictitious-mfa";
+import { confirmFictitiousEnrollment, resetFictitiousAdmin, submitFictitiousPassword } from "./fictitious-mfa";
 
 const source = readFileSync(path.resolve(__dirname, "../../frontend/src/App.tsx"), "utf8");
 const routes = [...new Set([...source.matchAll(/<Route\s+path="(\/[^"]*)"/g)].map(m => m[1]))];
@@ -13,6 +13,20 @@ const dimensions = [[800,600],[1024,768],[1280,720],[1366,768],[1920,1080],
 
 test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ page }, info) => {
   const evidence: { route: string; status?: number; controls?: number; overflow?: string[]; elapsedMs?: number }[] = [];
+  const catalog: { route: string; controls: Awaited<ReturnType<typeof inventory>> }[] = [];
+  const inventory = () => page.locator(
+    "button, a[href], input, select, textarea, form, details, summary, dialog, [role=button], [role=tab], [role=menuitem], [role=dialog], [role=combobox], [contenteditable], [aria-keyshortcuts]",
+  ).evaluateAll(elements => elements.map(element => ({
+    tag: element.tagName.toLowerCase(),
+    role: element.getAttribute("role"),
+    testId: element.getAttribute("data-testid"),
+    type: element.getAttribute("type"),
+    name: element.getAttribute("aria-label") || element.getAttribute("placeholder") ||
+      (element instanceof HTMLButtonElement ? element.textContent?.trim().slice(0, 100) : null),
+    shortcut: element.getAttribute("aria-keyshortcuts"),
+    disabled: element.matches(":disabled, [aria-disabled=true]"),
+    rendered: element.getClientRects().length > 0,
+  })));
   const apiFailures: { screen: string; path: string; method: string; status: number }[] = [];
   page.on("response", response => {
     const url = new URL(response.url());
@@ -25,6 +39,8 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
   page.on("pageerror", error => errors.push(error.name + ": " + error.message.slice(0, 120)));
   try {
     await page.goto("/login");
+    catalog.push({ route: "/login", controls: await inventory() });
+    resetFictitiousAdmin();
     await submitFictitiousPassword(page, "p40admin");
     await confirmFictitiousEnrollment(page);
     await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
@@ -50,12 +66,18 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
         }));
         if (tooWide) overflow.push(`${width}x${height}`);
       }
+      catalog.push({ route, controls: await inventory() });
       evidence.push({ route, status: response?.status(), elapsedMs,
         controls: await page.locator("button, a[href], input, select, textarea, [role=tab]").count(), overflow });
       expect.soft(overflow, route).toEqual([]);
     }
     expect.soft(errors).toEqual([]);
   } finally {
+    const report = { routesDeclared: routes, catalog,
+      totalControls: catalog.reduce((total, screen) => total + screen.controls.length, 0),
+      scope: "Controles presentes no DOM após a navegação. A interação é comprovada pelos cenários Playwright, não pela presença no inventário.",
+    };
+    writeFileSync(path.join(process.env.APOLLO_QA_OUTPUT!, "controles.json"), JSON.stringify(report, null, 2) + "\n");
     await info.attach("rotas-e-geometria", { body: JSON.stringify({ evidence, errors, apiFailures }),
       contentType: "application/json" });
   }

@@ -26,6 +26,12 @@ export function authenticatorCode(secret: string, counter = Math.floor(Date.now(
 }
 
 export function resetFictitiousAdmin() {
+  const container = process.env.APOLLO_QA_FIXTURE_CONTAINER;
+  if (container) {
+    if (!/^apollo-autoqa-[0-9a-f]{10}-app$/.test(container)) throw new Error("Contêiner de fixture inválido");
+    execFileSync("docker", ["exec", "-e", "APOLLO_QA_FIXTURE_CONTAINER=" + container, container, "python", "/app/backend/scripts/reset-fictitious-mfa.py"]);
+    return;
+  }
   const fixture = path.resolve(__dirname, "../../backend/scripts/reset-fictitious-mfa.py");
   execFileSync(process.env.APOLLO_TEST_PYTHON || "python", [fixture]);
 }
@@ -50,7 +56,7 @@ export async function confirmFictitiousEnrollment(page: Page) {
 }
 
 export async function signInFixture(page: Page, username = "p40admin") {
-  const usesMfa = username === "p40admin" && Boolean(process.env.APOLLO_MFA_KEY);
+  const usesMfa = username === "p40admin" && Boolean(process.env.APOLLO_MFA_KEY || process.env.APOLLO_QA_FIXTURE_CONTAINER);
   if (usesMfa) resetFictitiousAdmin();
   await submitFictitiousPassword(page, username);
   if (usesMfa) await confirmFictitiousEnrollment(page);

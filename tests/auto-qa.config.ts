@@ -12,7 +12,7 @@ if (browser !== "chromium" && browser !== "firefox" && browser !== "webkit") {
 const output = process.env.APOLLO_QA_OUTPUT!;
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "auto-qa.spec.ts",
+  testMatch: /(?:auto-qa|p6421-payment-precision|p6426-bill-settlement|p6431-sales-history)\.spec\.ts$/,
   outputDir: path.join(output, "artefatos"),
   workers: 1,
   timeout: 180_000,

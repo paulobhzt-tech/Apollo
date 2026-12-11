@@ -118,6 +118,9 @@ try {
     const binding = docker(["port", app, "10000/tcp"]);
     if (!/^127\.0\.0\.1:\d+$/.test(binding)) throw new Error("A porta de QA precisa estar em loopback.");
     env.APOLLO_QA_ENDPOINT = "http://" + binding;
+    env.APOLLO_E2E_BASE_URL = env.APOLLO_QA_ENDPOINT;
+    env.APOLLO_QA_FIXTURE_CONTAINER = app;
+    delete env.APOLLO_P647_SIDE;
     await waitFor(async () => {
       try {
         const res = await fetch(env.APOLLO_QA_ENDPOINT + "/api/health/ready", { signal: AbortSignal.timeout(2000) });
