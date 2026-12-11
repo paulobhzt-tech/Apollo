@@ -122,11 +122,19 @@ async def run_operation(request: Request | None, user, kind, target, body, apply
     try:
         result = await with_order_transaction(execute, required=True)
     except DuplicateKeyError:
-        receipt = await db.operation_receipts.find_one({"_id": key})
-        if receipt is None:
-            raise HTTPException(409, "Operação concorrente. Consulte o estado antes de tentar novamente.") from None
-        await checked_receipt_epoch(receipt)
-        result = replay(receipt)
+        # Recovery must obey the same device authorization and restore checks
+        # as the normal transaction, even when another writer won the race.
+        async def recover(session):
+            await claim_operation_device(request, identity, session)
+            receipt = await db.operation_receipts.find_one({"_id": key}, session=session)
+            if receipt is None:
+                raise HTTPException(409, "Operação concorrente. Consulte o estado antes de tentar novamente.")
+            restore = await db.settings.find_one({"_id": "smart_sync_last_restore"}, session=session)
+            if restore and (restore.get("operation_ready") is False or not restore.get("operation_epoch")
+                            or receipt.get("epoch") != restore["operation_epoch"]):
+                raise HTTPException(409, "Recibo anterior à restauração. Solicite conciliação.")
+            return replay(receipt)
+        result = await with_order_transaction(recover, required=True)
     except PyMongoError as error:
         if error.has_error_label("UnknownTransactionCommitResult"):
             raise HTTPException(503, "Confirmação desconhecida. Consulte o recibo antes de continuar.") from error
