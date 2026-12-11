@@ -77,7 +77,7 @@ function ProductionBatchForm({ ingredients, products, onSaved }: { ingredients: 
 type Purchase = {
   id: string; supplier_id: string; supplier_name: string; ingredient_id: string; ingredient_name: string;
   qty: number; remaining_qty?: number; unit: Unit; unit_cost: number;
-  input_unit?: Unit | "pacote" | "caixa" | null; input_qty?: number | null; total_cost: number; expiry_date?: string | null;
+  input_unit?: Unit | "pacote" | "caixa" | "barril" | null; input_qty?: number | null; total_cost: number; expiry_date?: string | null;
   lot_number: string; note: string; created_at: string; product_name?: string; manufactured_on?: string | null;
 };
 type ExpiryPurchase = Purchase & { days_to_expiry: number };
@@ -90,7 +90,7 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
   const [ingredientId, setIngredientId] = useState("");
   const [productId, setProductId] = useState("");
   const [qty, setQty] = useState("");
-  const [purchaseUnit, setPurchaseUnit] = useState<{ ingredientId: string; unit: Unit | "pacote" | "caixa" }>();
+  const [purchaseUnit, setPurchaseUnit] = useState<{ ingredientId: string; unit: Unit | "pacote" | "caixa" | "barril" }>();
   const [packageQty, setPackageQty] = useState("");
   const [unitCost, setUnitCost] = useState("");
   const [freightCost, setFreightCost] = useState("0,00");
@@ -109,7 +109,7 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
   const supplierExists = suppliers.data?.some((supplier) => supplier.id === supplierId);
   const selected = ingredients.find((ingredient) => ingredient.id === ingredientId);
   const inputUnit = purchaseUnit?.ingredientId === ingredientId ? purchaseUnit?.unit : selected?.unit;
-  const packaged = inputUnit === "pacote" || inputUnit === "caixa";
+  const packaged = inputUnit === "pacote" || inputUnit === "caixa" || inputUnit === "barril";
   const packageContent = catalogNumber(packageQty);
   const compatibleUnits = selected?.unit === "kg" || selected?.unit === "g" ? ["kg", "g"]
     : selected?.unit === "L" || selected?.unit === "ml" ? ["L", "ml"] : ["un"];
@@ -171,8 +171,8 @@ function PurchasePanel({ ingredients, products, onSaved }: { ingredients: Ingred
         <div><Label htmlFor="purchase-ingredient">Item de estoque</Label><Select disabled={!!productId} value={ingredientId} onValueChange={setIngredientId}><SelectTrigger id="purchase-ingredient" data-testid="purchase-ingredient"><SelectValue placeholder="Selecione insumo" /></SelectTrigger><SelectContent>{ingredients.map((i) => <SelectItem key={i.id} value={i.id}>{i.name} ({i.unit})</SelectItem>)}</SelectContent></Select></div>
         {selected && <label className="block text-sm">Unidade da compra
           <select className="mt-1 block w-full rounded border border-white/15 bg-background p-2" value={inputUnit}
-            onChange={(event) => { setPurchaseUnit({ ingredientId, unit: event.target.value as Unit | "pacote" | "caixa" }); setPackageQty(""); }}>
-            {[...compatibleUnits, "pacote", "caixa"].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+            onChange={(event) => { setPurchaseUnit({ ingredientId, unit: event.target.value as Unit | "pacote" | "caixa" | "barril" }); setPackageQty(""); }}>
+            {[...compatibleUnits, "pacote", "caixa", ...(selected?.unit === "L" || selected?.unit === "ml" ? ["barril"] : [])].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
           </select>
         </label>}
         {packaged && <div><Label htmlFor="purchase-package-qty">Conteúdo por {inputUnit} ({selected?.unit})</Label>
