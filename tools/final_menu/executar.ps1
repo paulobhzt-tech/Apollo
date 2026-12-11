@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Pacote,[Parameter(Mandatory=$true)][string]$Hash,[switch]$Reverter)
+param([Parameter(Mandatory=$true)][string]$Pacote,[Parameter(Mandatory=$true)][string]$Hash,[Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$Anterior,[switch]$Reverter)
 $ErrorActionPreference='Stop'
 $Hash=$Hash.ToLowerInvariant()
 if($Hash -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $Pacote -Algorithm SHA256).Hash -ne $Hash){throw 'Pacote divergente'}
@@ -17,31 +17,51 @@ $checkpoint=Join-Path $env:LOCALAPPDATA ('ApolloQA\menu-'+[guid]::NewGuid().ToSt
 New-Item -Type Directory -Path $checkpoint | Out-Null
 $log=Join-Path $checkpoint 'resultado.txt'
 Write-Host "Checkpoint Windows $checkpoint"
-$base='https://raw.githubusercontent.com/paulobhzt-tech/Apollo/bdbb8267e8cee0e02fb7171e9273c5ce249381b3/tools/final_menu'
+$base='https://raw.githubusercontent.com/paulobhzt-tech/Apollo/2ff30c61f015cf2f06ee61e8c3176ee5425f273b/tools/final_menu'
 $digests=[ordered]@{
- 'host.py'='41d2b5b7ed7677e72ef767c7a26beb53bd5fc2c110c20f433e5d63033a35e617'
- 'engine.py'='b898f4b965310b9d1d97cbd2ec6bc222749b2fa95a405255c9efd8bf3fb88e93'
+ 'host.py'='aa904515d5a2e2da40e31371d700ddd042c3930b2737a16a5fb17a664e52d759'
+ 'engine.py'='397dc02d62c26a13283c344c914a0511fb2b4c62b638bcd80e61d8c7c727737c'
  'demo.json'='7567992e3d7b02add3823102ae7d680ab02e4d9e973c493eb94d88a52842718a'
  'dados.zip'=$Hash
 }
-$remote='set -eu; umask 077; folder=$(mktemp -d /var/tmp/apollo-menu.XXXXXXXXXX); cd $folder; '
-$parts=@()
+$local=@{}
 foreach($file in $digests.Keys){
  $src=$Pacote
  if($file -ne 'dados.zip'){
    $src=Join-Path $checkpoint $file
    Invoke-WebRequest -UseBasicParsing -Uri "$base/$file" -OutFile $src -TimeoutSec 90
  }
- $expected=$digests[$file]
- if((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne $expected){throw "SHA-256 divergente em $file"}
- $parts+=[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $src).Path))
- $remote+='IFS= read -r line; printf %s $line | tr -d \\015 | base64 -d > '+$file+'; test $(sha256sum '+$file+' | cut -c1-64) = '+$expected+'; echo OK '+$file+'; '
+ if((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne $digests[$file]){throw "SHA-256 divergente em $file"}
+ $local[$file]=(Resolve-Path -LiteralPath $src).Path
 }
-$remote+="python3 -I host.py $Hash $mode"
-$cmd="if test `$(id -u) = 0; then P=; else P='sudo -n'; fi; `$P sh -c '$remote'"
-$parts | & ssh.exe -T -p 22022 -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no -o ClearAllForwardings=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 $ssh $cmd | Tee-Object -FilePath $log
-$rc=$LASTEXITCODE
-if($rc -eq 3){throw 'Backup posterior nao confirmado. Confira o checkpoint, sem repetir a importacao.'}
-if($rc -ne 0){throw "Etapa remota interrompida ($rc). Confira o checkpoint antes de prosseguir."}
+foreach($cached in @($true,$false)){
+ $parts=@()
+ $remote='set -eu; umask 077; folder=$(mktemp -d /var/tmp/apollo-menu.XXXXXXXXXX); cd $folder; '
+ if($cached){
+   $remote+='for src in /var/tmp/apollo-menu.??????????; do test -d $src && test ! -L $src && test $(stat -c %u:%a $src) = 0:700 || continue; '
+   foreach($file in 'dados.zip','demo.json'){
+     $remote+='test -f $src/'+$file+' && test ! -L $src/'+$file+' && test $(sha256sum $src/'+$file+' | cut -c1-64) = '+$digests[$file]+' || continue; '
+   }
+   $remote+='cp $src/dados.zip $src/demo.json .; break; done; test -f dados.zip || exit 42; echo CACHE_OK; '
+ }
+ foreach($file in $digests.Keys){
+    if(!$cached -or $file -in @('host.py','engine.py')){
+       $parts+=[Convert]::ToBase64String([IO.File]::ReadAllBytes($local[$file]))
+       $remote+='IFS= read -r line; printf %s $line | tr -d \\015 | base64 -d > '+$file+'; '
+    }
+    $remote+='test $(sha256sum '+$file+' | cut -c1-64) = '+$digests[$file]+'; echo OK '+$file+'; '
+ }
+ $remote+="python3 -I host.py $Hash $mode $Anterior"
+ $cmd="if test `$(id -u) = 0; then P=; else P='sudo -n'; fi; `$P sh -c '$remote'"
+ $parts | & ssh.exe -T -p 22022 -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no -o ClearAllForwardings=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 $ssh $cmd | Tee-Object -FilePath $log
+ $rc=$LASTEXITCODE
+ if($cached -and $rc -eq 42){
+    Write-Host 'Cache ausente ou divergente. Transferindo a copia local ja validada.'
+    continue
+ }
+ if($rc -eq 3){throw 'Backup posterior nao confirmado. Confira o checkpoint, sem repetir a importacao.'}
+ if($rc -ne 0){throw "Etapa remota interrompida ($rc). Confira o checkpoint antes de prosseguir."}
+ break
+}
 CheckFinalMenu
 Write-Host 'HTTPS externo confirmado. Mantenha vendas suspensas ate a conferencia visual e backup externo.'
