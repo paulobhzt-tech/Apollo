@@ -10,6 +10,8 @@ const run = randomBytes(5).toString("hex");
 const network = "apollo-autoqa-" + run;
 const db = network + "-db";
 const app = network + "-app";
+const drillDb = network + "-restaurant-db";
+const drillNetwork = network + "-restaurant";
 const output = path.join(tests, "test-results", network);
 const code = process.env.APOLLO_QA_SHA ?? "61d755520fcd09e9ce177616f92e848ccd0dc0fd";
 if (!/^[0-9a-f]{40}$/.test(code)) throw new Error("APOLLO_QA_SHA deve ser um SHA completo.");
@@ -23,6 +25,9 @@ const backendStats = {};
 let createdNetwork = false;
 let createdDb = false;
 let createdApp = false;
+let createdDrillDb = false;
+let createdDrillNetwork = false;
+let restaurant;
 let browserStats;
 mkdirSync(output, { recursive: true });
 
@@ -71,6 +76,18 @@ function runBackend(group, name, files, databasePrefix, flags = []) {
       } catch { /* A terminated pytest run may have no result file. */ }
     }
   });
+}
+
+function verifyDrillManifest(directory) {
+  const manifest = readFileSync(path.join(directory, "SHA256SUMS.txt"), "utf8").trim();
+  for (const line of manifest.split("\n")) {
+    const entry = /^([a-f0-9]{64})  ([\w./-]+)$/.exec(line);
+    if (!entry || entry[2].startsWith("/") || entry[2].split("/").includes("..")) {
+      throw new Error("Entrada inválida no manifesto do restaurante.");
+    }
+    const actual = createHash("sha256").update(readFileSync(path.join(directory, entry[2]))).digest("hex");
+    if (actual !== entry[1]) throw new Error("Arquivo divergente no manifesto do restaurante.");
+  }
 }
 
 try {
@@ -138,6 +155,41 @@ try {
         "restore_disposable_integration",
       ], "apollo_restore_test_empty_", ["APOLLO_ALLOW_DISPOSABLE_RESTORE=1"]);
     }
+    await stage("Restaurante: dois caixas, três garçons, KDS, reenvios e restauração", async () => {
+      const evidence = path.join(output, "restaurante");
+      mkdirSync(evidence);
+      docker(["network", "create", "--internal", drillNetwork]); createdDrillNetwork = true;
+      docker(["run", "-d", "--pull", "never", "--name", drillDb, "--network", drillNetwork,
+        "--ulimit", "nofile=16384:16384", "--memory", "768m", mongoImage,
+        "mongod", "--bind_ip", "127.0.0.1", "--replSet", "apollo"]);
+      createdDrillDb = true;
+      await waitFor(() => {
+        try {
+          docker(["exec", drillDb, "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"],
+            { quiet: true, timeout: 3000 });
+          return true;
+        } catch { return false; }
+      }, "MongoDB do restaurante não respondeu.");
+      docker(["exec", drillDb, "mongosh", "--quiet", "--eval",
+        'quit(rs.initiate({_id:"apollo",members:[{_id:0,host:"127.0.0.1:27017"}]}).ok ? 0 : 1)']);
+      docker(["run", "--rm", "--init", "--pull", "never", "--network", "container:" + drillDb,
+        "--mount", "type=bind,source=" + root + ",destination=/scenario,readonly",
+        "--mount", "type=bind,source=" + evidence + ",destination=/evidence",
+        "--entrypoint", "python", image, "/scenario/tools/p6431-endurance.py",
+        "--sha", code, "--output", "/evidence/result", "--smoke",
+      ], { stdio: "inherit", timeout: 300_000, label: "Ensaio do restaurante" });
+      const resultPath = path.join(evidence, "result");
+      verifyDrillManifest(resultPath);
+      const result = JSON.parse(readFileSync(path.join(resultPath, "result.json"), "utf8"));
+      if (result.sha !== code || result.status !== "smoke_passed" || result.completed_cycles !== 1) {
+        throw new Error("O ensaio do restaurante não comprova um ciclo para o SHA solicitado.");
+      }
+      const log = readFileSync(path.join(resultPath, "cycle-0001", "restaurant.log"), "utf8");
+      const { cash_difference_brl, paid_orders, kds_tickets, spooler_acceptances,
+        stock_deductions_per_ingredient, backend_restarted } = JSON.parse(log.trim().split("\n").at(-1));
+      restaurant = { cash_difference_brl, paid_orders, kds_tickets, spooler_acceptances,
+        stock_deductions_per_ingredient, backend_restarted };
+    });
   }
   await stage("Desktop: fila, persistência e impressão virtual", () => invoke(process.execPath, [
     "--test", "desktop/thermal-print.test.js", "desktop/scripts/durable-store.test.js",
@@ -148,6 +200,8 @@ try {
     [createdApp, ["rm", "-fv", app], "Limpeza da aplicação descartável"],
     [createdDb, ["rm", "-fv", db], "Limpeza do banco descartável"],
     [createdNetwork, ["network", "rm", network], "Limpeza da rede descartável"],
+    [createdDrillDb, ["rm", "-fv", drillDb], "Limpeza do banco do restaurante"],
+    [createdDrillNetwork, ["network", "rm", drillNetwork], "Limpeza da rede do restaurante"],
   ]) {
     if (enabled) {
       try { docker(args); }
@@ -155,7 +209,7 @@ try {
     }
   }
   const passed = stages.every(item => item.status === "passed");
-  const report = { sha: code, run, browser: process.env.APOLLO_QA_BROWSER ?? "chromium", passed, stages, browserStats, backendStats };
+  const report = { sha: code, run, browser: process.env.APOLLO_QA_BROWSER ?? "chromium", passed, stages, browserStats, backendStats, restaurant };
   writeFileSync(path.join(output, "resultado.json"), JSON.stringify(report, null, 2) + "\n");
   writeFileSync(path.join(output, "resultado.md"), [
     "# APOLLO QA REPORT", "", `SHA: ${code}`, "",
@@ -182,6 +236,8 @@ try {
     ...rows, "</tbody></table>",
     "<h2>Navegador</h2>", browserSummary,
     "<h2>Backend</h2><ul>", ...summary, "</ul>",
+    ...(restaurant ? ["<h2>Restaurante fictício</h2>",
+      `<p>${escape(restaurant.paid_orders)} pedidos pagos. Diferenças por caixa em reais: ${escape(restaurant.cash_difference_brl.join(", "))}.</p>`] : []),
     '<p><a href="resultado.json">Resultado JSON</a> · <a href="resultado.md">Resumo Markdown</a> · <a href="SHA256SUMS.txt">Manifesto SHA-256</a></p></html>',
   ].join("\n") + "\n");
   const manifest = ["resultado.json", "resultado.md", "index.html"].map(file =>

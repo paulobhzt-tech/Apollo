@@ -9,6 +9,8 @@ on:
       - 'frontend/**'
       - 'desktop/**'
       - 'tests/**'
+      - 'tools/**'
+      - 'local-server/**'
       - 'Dockerfile'
       - '.github/workflows/apollo-auto-qa.yml'
 
