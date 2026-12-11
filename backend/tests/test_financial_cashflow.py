@@ -61,3 +61,55 @@ def test_menu_abc_empty_and_negative_revenue():
     result = revenue_abc([{"product_id": "negative", "name": "Teste", "revenue": -1}])
     assert result["negative"]["abc_class"] is None
     assert result["negative"]["cumulative_revenue_pct"] is None
+
+
+def test_paid_report_rejects_overflow_instead_of_truncation(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import Mock, AsyncMock
+    import pytest
+    from fastapi import HTTPException
+    from routers import reports
+    start = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    end = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    rows = [{"id": str(i)} for i in range(4)]
+    cursor = Mock()
+    cursor.limit.return_value = cursor
+    cursor.to_list = AsyncMock(return_value=rows)
+    find = Mock(return_value=cursor)
+    monkeypatch.setattr(reports, "db", SimpleNamespace(orders=SimpleNamespace(find=find)))
+    monkeypatch.setattr(reports, "REPORT_ORDER_LIMIT", 3)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(reports.paid_between(start, end))
+    assert error.value.status_code == 422
+    cursor.limit.assert_called_once_with(4)
+    cursor.to_list.assert_awaited_once_with(4)
+    find.assert_called_once_with({"status": "pago", "paid_at": {"$gte": start, "$lt": end}}, {"_id": 0})
+    cursor.to_list.return_value = rows[:3]
+    assert asyncio.run(reports.paid_between(start, end)) == rows[:3]
+
+
+def test_paid_item_stream_projects_items_and_closes_cursor(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import Mock, AsyncMock
+    from routers import reports
+    start = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    end = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    rows = [{"items": [{"qty": i}]} for i in range(257)]
+    class Cursor:
+        def __init__(self):
+            self.batch_size = Mock(return_value=self)
+            self.close = AsyncMock()
+        async def __aiter__(self):
+            for row in rows:
+                yield row
+    cursor = Cursor()
+    find = Mock(return_value=cursor)
+    monkeypatch.setattr(reports, "db", SimpleNamespace(orders=SimpleNamespace(find=find)))
+    async def collect():
+        return [row async for row in reports.iter_paid_items(start, end)]
+    assert asyncio.run(collect()) == rows
+    find.assert_called_once_with({"status": "pago", "paid_at": {"$gte": start, "$lt": end}}, {"_id": 0, "items": 1})
+    cursor.batch_size.assert_called_once_with(128)
+    cursor.close.assert_awaited_once()
