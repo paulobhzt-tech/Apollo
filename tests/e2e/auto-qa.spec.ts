@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { createServer, request } from "node:http";
+import type { AddressInfo } from "node:net";
 import { confirmFictitiousEnrollment, submitFictitiousPassword } from "./fictitious-mfa";
 
 const source = readFileSync(path.resolve(__dirname, "../../frontend/src/App.tsx"), "utf8");
@@ -48,39 +50,75 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
   }
 });
 
-test("o 403 de configuração apresenta a orientação do proxy", async ({ page }) => {
-  await page.route("**/__gestao/operacao-bloqueada.json", route => route.abort());
-  await page.goto("/login");
-  await submitFictitiousPassword(page, "p40garcom");
-  await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
-  await page.goto("/mesas");
-  await expect(page.getByTestId("table-card-401")).toBeVisible();
-  await page.route("**/api/tables/p40table401/open", route => route.fulfill({
-    status: 403,
-    json: { detail: "Gestão está em modo de configuração. Use o laboratório privado.",
-      code: "GESTAO_CONFIGURACAO" },
-  }));
-  await page.getByTestId("table-card-401").click();
-  await page.getByTestId("open-table-button").click();
-  await expect(page.getByText(/Gestão está em modo de configuração/)).toBeVisible();
+const setupMessage = "Gestão está em modo de configuração. Use o laboratório privado.";
+
+const managementTest = test.extend<{ management: { url: string; openings: () => number } }>({
+  management: async ({ baseURL }, use, info) => {
+    const publishNotice = info.tags.includes("@aviso-gestao");
+    let openings = 0;
+    const app = new URL(baseURL!);
+    const server = createServer((incoming, outgoing) => {
+      const pathname = new URL(incoming.url ?? "/", app).pathname;
+      const notice = pathname === "/__gestao/operacao-bloqueada.json";
+      const opening = incoming.method === "POST" && /^\/api\/tables\/[^/]+\/open$/.test(pathname);
+      if (opening) openings++;
+      if (opening || notice) {
+        const status = opening ? 403 : publishNotice ? 200 : 404;
+        outgoing.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        outgoing.end(JSON.stringify(status === 404 ? { detail: "Not Found" }
+          : { code: "GESTAO_CONFIGURACAO", detail: setupMessage }));
+        return;
+      }
+      // Use the browser-facing Host/Origin so the real app checks the same origin.
+      const upstream = request(app, {
+        path: incoming.url, method: incoming.method, headers: incoming.headers,
+      }, response => {
+        outgoing.writeHead(response.statusCode ?? 502, response.headers);
+        response.pipe(outgoing);
+      });
+      upstream.on("error", () => outgoing.destroy());
+      incoming.pipe(upstream);
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      await use({ url: "http://127.0.0.1:" + (server.address() as AddressInfo).port, openings: () => openings });
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  },
 });
 
-test("modo de configuração desabilita atendimento e mantém o cadastro", async ({ page }) => {
-  test.skip(process.env.APOLLO_QA_SETUP_UI !== "1", "Requer o build que inclui o modo de configuração.");
-  await page.route("**/__gestao/operacao-bloqueada.json", route => route.fulfill({
-    json: { code: "GESTAO_CONFIGURACAO", detail: "Gestão está em modo de configuração." },
-  }));
-  await page.route("**/api/tables/*/open", route => {
-    throw new Error("O modo de configuração não deve enviar abertura de mesa: " + route.request().method());
-  });
-  await page.goto("/login");
-  await submitFictitiousPassword(page, "p40caixa1");
+managementTest("o 403 de configuração apresenta a orientação do proxy", async ({ page, management }) => {
+  await page.goto(management.url + "/login");
+  await submitFictitiousPassword(page, "p40garcom");
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
-  await page.goto("/mesas");
-  await expect(page.getByRole("status").filter({ hasText: "Gestão está em modo de configuração." })).toBeVisible();
-  await expect(page.getByTestId("table-card-401")).toBeDisabled();
-  await expect(page.getByTestId("new-table-open-button")).toBeEnabled();
+  await page.goto(management.url + "/mesas");
+  await page.getByTestId("table-card-401").click();
+  const blocked = page.waitForResponse(response =>
+    response.url().endsWith("/api/tables/p40table401/open") && response.request().method() === "POST");
+  await page.getByTestId("open-table-button").click();
+  expect((await blocked).status()).toBe(403);
+  await expect(page.getByText(setupMessage, { exact: true })).toBeVisible();
+  expect(management.openings()).toBe(1);
 });
+
+managementTest("modo de configuração desabilita atendimento e mantém o cadastro",
+  { tag: "@aviso-gestao" }, async ({ page, management }) => {
+    await page.goto(management.url + "/login");
+    await submitFictitiousPassword(page, "p40caixa1");
+    await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
+    await page.goto(management.url + "/mesas");
+    await expect(page.getByRole("status").filter({ hasText: setupMessage })).toBeVisible();
+    const table = page.getByTestId("table-card-401");
+    await expect(table).toBeDisabled();
+    await expect(page.getByTestId("new-table-open-button")).toBeEnabled();
+    await expect(page.getByTestId("open-table-button")).toHaveCount(0);
+    expect(management.openings()).toBe(0);
+  });
 
 test("mesa, balcão e estoque reconciliam com o fechamento fictício", async ({ page, baseURL }) => {
   await page.goto("/login");
@@ -99,7 +137,14 @@ test("mesa, balcão e estoque reconciliam com o fechamento fictício", async ({ 
   };
   const before = (await get("/ingredients")).find((i: { id: string }) => i.id === "p40ing").stock;
   const cash = await send("/cash/open", { opening_amount: 0 });
-  const table = await send("/tables/p40table402/open", { people: 2 });
+  await page.goto("/mesas");
+  await page.getByTestId("table-card-402").click();
+  const opening = page.waitForResponse(response =>
+    response.url().endsWith("/api/tables/p40table402/open") && response.request().method() === "POST");
+  await page.getByTestId("open-table-button").click();
+  const opened = await opening;
+  expect(opened.ok()).toBe(true);
+  const table = await opened.json();
   const entry = { order_id: table.order_id, client_ref: randomUUID(),
     items: [{ product_id: "p40product", qty: 1 }] };
   await send("/tables/p40table402/items", entry);
