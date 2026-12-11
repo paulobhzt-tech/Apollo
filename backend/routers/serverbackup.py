@@ -48,6 +48,10 @@ class CloudRestoreDrill(BaseModel):
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class CloudBackupSchedule(BaseModel):
+    minutes: list[int] = Field(min_length=1, max_length=60)
+
+
 def read_cloud_metadata(path: Path, schema: TypeAdapter):
     with path.open("rb") as source:
         content = source.read(32769)
@@ -66,7 +70,18 @@ def cloud_backup_status(_: dict = Depends(require())):
     if not state:
         return result
     now = datetime.now(timezone.utc)
-    result["next_scheduled_at"] = now.replace(second=0, microsecond=0) + timedelta(minutes=15 - now.minute % 15)
+    minutes = [0, 15, 30, 45]
+    try:
+        schedule = read_cloud_metadata(Path(state).with_name("schedule.json"), TypeAdapter(CloudBackupSchedule))
+        if all(0 <= minute < 60 for minute in schedule.minutes):
+            minutes = schedule.minutes
+    except (OSError, ValueError):
+        pass
+    hour = now.replace(minute=0, second=0, microsecond=0)
+    result["next_scheduled_at"] = min(
+        hour + timedelta(minutes=minute + (60 if minute <= now.minute else 0))
+        for minute in minutes
+    )
     result["status"] = "waiting"
     try:
         result["last_restore"] = read_cloud_metadata(Path(state).with_name("restore.json"), TypeAdapter(CloudRestoreDrill))

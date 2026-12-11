@@ -145,6 +145,9 @@ async def test_cloud_status_and_manual_signal_are_admin_only(health_context, mon
         assert body["latest"]["sha256"] == "a" * 64
         assert "credential" not in body["history"][0]
         assert datetime.fromisoformat(body["next_scheduled_at"]).minute % 15 == 0
+        (tmp_path / "schedule.json").write_text(json.dumps({"minutes": [7, 17, 27, 37, 47, 57]}))
+        response = await client.get("/backups/cloud")
+        assert datetime.fromisoformat(response.json()["next_scheduled_at"]).minute % 10 == 7
 
         assert (await client.post("/backups/cloud/request")).status_code == 202
         assert signal.read_bytes() == b""
