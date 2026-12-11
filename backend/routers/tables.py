@@ -628,7 +628,7 @@ async def apply_cancel_item(id: str, item_id: str, body: CancelIn, user: dict, a
         raise HTTPException(409, "Pedido alterado durante o cancelamento. Atualize a comanda.")
     await move_stock([OrderItem(**{**item, "qty": qty})], user["name"], f"Cancelamento: {body.reason}", sign=1, **options)
     if item.get("components"):
-        await reduce_component_tickets(order["id"], item_id, round(item["qty"] - qty, 4), **options)
+        await reduce_component_tickets(order["id"], item_id, qty, **options)
     return await refresh_totals(order["id"], **options)
 
 

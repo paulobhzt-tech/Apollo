@@ -306,11 +306,11 @@ def require_component_transaction(has_components: bool, session) -> None:
         raise HTTPException(503, "Pedidos com componentes por setor exigem banco com transações habilitadas.")
 
 
-async def reduce_component_tickets(order_id: str, item_id: str, remaining: float, *, session=None) -> None:
-    """Update pending production while preserving the print attempts already recorded."""
+async def reduce_component_tickets(order_id: str, item_id: str, cancelled_qty: float, *, session=None) -> None:
+    """Reduce production and authorized reprints while preserving print attempt history."""
     timestamp = now()
     tickets = db.kitchen_tickets.find(
-        {"order_id": order_id, "items.order_item_id": item_id, "status": {"$ne": "entregue"}},
+        {"order_id": order_id, "items.order_item_id": item_id, "cancelled_at": None},
         {"id": 1, "items": 1}, **_session_args(session),
     )
     async for ticket in tickets:
@@ -318,15 +318,18 @@ async def reduce_component_tickets(order_id: str, item_id: str, remaining: float
         for line in ticket["items"]:
             if line.get("order_item_id") != item_id:
                 items.append(line)
-            elif remaining:
-                items.append({**line, "qty": component_quantity(remaining, line.get("qty_per_combo") or 1)})
+            else:
+                reduction = component_quantity(cancelled_qty, line.get("qty_per_combo") or 1)
+                remaining = round(line["qty"] - reduction, 8)
+                if remaining > 0:
+                    items.append({**line, "qty": component_quantity(remaining, 1)})
         updates = {"items": items, "updated_at": timestamp}
         if not items:
             updates.update(status="entregue", cancelled_at=timestamp)
         await db.kitchen_tickets.update_one(
-            {"id": ticket["id"], "status": {"$ne": "entregue"}},
+            {"id": ticket["id"], "cancelled_at": None},
             {"$set": updates, "$push": {"audit_events": {
-                "action": "combo_quantity_reduced", "order_item_id": item_id, "remaining": remaining, "at": timestamp,
+                "action": "combo_quantity_reduced", "order_item_id": item_id, "cancelled_qty": cancelled_qty, "at": timestamp,
             }}}, **_session_args(session),
         )
 

@@ -242,6 +242,10 @@ async def apply_cancel_order(id: str, body: CancelIn, user: dict, auth: str, *, 
         await db.invoices.update_one({"id": o["invoice_id"]}, {"$set": {"status": "cancelada"}}, **options)
     if o.get("table_id") and o["status"] == "aberto":
         await free_table(o["table_id"], expected_order_id=o["id"], **options)
+    if o.get("parent_order_id"):
+        for item in o["items"]:
+            if item.get("components") and not item.get("cancelled"):
+                await reduce_component_tickets(o["parent_order_id"], item["id"], item["qty"], **options)
     await db.kitchen_tickets.update_many({"order_id": id}, {"$set": {"status": "entregue", "cancelled_at": now()}}, **options)
     return await db.orders.find_one({"id": id}, {"_id": 0}, **options)
 
@@ -291,7 +295,7 @@ async def apply_refund_item(id: str, item_id: str, body: CancelIn, user: dict, a
         if o.get("channel") != "delivery" or o.get("delivery_status") != "pendente":
             await move_stock([OrderItem(**item)], user["name"], f"Cancelamento #{o['number']}: {body.reason}", sign=1, historical_order_id=o.get("parent_order_id") or id, **options)
         if item.get("components"):
-            await reduce_component_tickets(id, item_id, 0, **options)
+            await reduce_component_tickets(o.get("parent_order_id") or id, item_id, item["qty"], **options)
         return await refresh_totals(id, **options)
     live = [i for i in o["items"] if not i.get("cancelled") and i["id"] != item_id]
     old_sub = o["subtotal"] or 1
@@ -326,8 +330,8 @@ async def apply_refund_item(id: str, item_id: str, body: CancelIn, user: dict, a
     if allocations:
         await record_refund_adjustment(o, refund_cash_id, allocations, "item:" + item_id, user, body.reason, session=session)
     await move_stock([OrderItem(**item)], user["name"], f"Estorno #{o['number']}: {body.reason}", sign=1, historical_order_id=o.get("parent_order_id") or id, **options)
-    if item.get("components") and not o.get("parent_order_id"):
-        await reduce_component_tickets(id, item_id, 0, **options)
+    if item.get("components"):
+        await reduce_component_tickets(o.get("parent_order_id") or id, item_id, item["qty"], **options)
     if not live and o.get("invoice_id"):
         await db.invoices.update_one({"id": o["invoice_id"]}, {"$set": {"status": "cancelada"}}, **options)
     if "fiado" in allocations:

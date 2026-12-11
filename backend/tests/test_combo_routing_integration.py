@@ -133,7 +133,7 @@ async def test_combo_routes_finance_inventory_print_and_retries():
             mobile = {
                 "client_ref": prefix + "-mobile", "sync_context": await sync_context(actor),
                 "table": {"number": 128}, "existing": {"table_id": table_id, "order_id": order_id},
-                "items": [{**item, "qty": 1, "expected_price": 25}],
+                "items": [{**item, "expected_price": 25}],
             }
             for _ in range(2):
                 synced = await client.post("/offline/tables", json=mobile)
@@ -143,10 +143,26 @@ async def test_combo_routes_finance_inventory_print_and_retries():
             assert checked.status_code == 200, checked.text
             assert checked.json()["state"] == "confirmed"
             assert await db.kitchen_tickets.count_documents({"order_id": order_id}) == 4
+            open_order = await db.orders.find_one({"id": order_id})
+            assert open_order["total"] == 75
+            slot = open_order["items"][-1]["id"]
+            assert (await db.ingredients.find_one({"id": ingredient}))["stock"] == 4
+            actor["role"] = "admin"
+            pay = await client.post(f"/tables/{table_id}/partial-bill/pay", json={
+                "quantities": {slot: 1}, "client_ref": prefix + "-partial",
+                "payment": {"payments": [{"method": "dinheiro", "amount": 25}], "emit_invoice": False},
+            })
+            assert pay.status_code == 200, pay.text
+            receipt = pay.json()["order"]
+            refunded = await client.post(f"/orders/{receipt['id']}/items/{slot}/refund", json={"reason": "Estorno da cota"})
+            assert refunded.status_code == 200, refunded.text
+            assert refunded.json()["refunded_total"] == 25
             assert (await db.orders.find_one({"id": order_id}))["total"] == 50
             assert (await db.ingredients.find_one({"id": ingredient}))["stock"] == 6
+            active_tickets = await db.kitchen_tickets.find({"order_id": order_id, "items.order_item_id": slot}).to_list(None)
+            assert sorted(line["qty"] for ticket in active_tickets for line in ticket["items"]) == [1, 1, 2]
     finally:
-        orders = await db.orders.find({"$or": [{"id": order_id}, {"client_ref": prefix}]}, {"id": 1}).to_list(None)
+        orders = await db.orders.find({"$or": [{"id": order_id}, {"parent_order_id": order_id}, {"client_ref": prefix}]}, {"id": 1}).to_list(None)
         order_ids = [order["id"] for order in orders]
         await db.kitchen_tickets.delete_many({"order_id": {"$in": order_ids}})
         await db.orders.delete_many({"id": {"$in": order_ids}})
