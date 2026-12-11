@@ -195,6 +195,58 @@ def verify_plan(wrapper):
     plan = wrapper["plan"]
     require(wrapper.get("sha256") == digest(plan) and plan.get("format") == "apollo_consumer_lab_v1", "Manifesto adulterado")
     require(set(plan["documents"]) == set(COLLECTIONS), "Coleções inválidas")
+    require(isinstance(plan.get("scope"), str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", plan["scope"]), "Escopo inválido")
+    fields = {
+        "environments": {"id", "key", "name", "auto_print", "sort"},
+        "categories": {"id", "name", "station", "sort"},
+        "products": {"id", "name", "description", "category_id", "price", "cost_price",
+                     "code", "barcode", "image", "sale_unit", "stock_ingredient_id",
+                     "channels", "active", "recipe", "options", "station", "print_ticket"},
+    }
+    for key in COLLECTIONS:
+        rows = plan["documents"][key]
+        require(isinstance(rows, list) and len(rows) <= 2000, "Coleção excessiva ou inválida")
+        seen = set()
+        for doc in rows:
+            require(isinstance(doc, dict) and set(doc) == fields[key], "Campos de cadastro não autorizados")
+            require(isinstance(doc["id"], str) and re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", doc["id"]), "ID inválido")
+            label(doc["name"])
+            if key == "environments":
+                require(isinstance(doc["key"], str) and re.fullmatch(r"consumer-" + re.escape(plan["scope"]) + r"-[1-9][0-9]*", doc["key"]), "Setor inválido")
+                require(doc["auto_print"] is False, "Impressão automática não autorizada")
+            if key != "products":
+                require(type(doc["sort"]) is int and 0 <= doc["sort"] < 2000, "Ordenação inválida")
+            if key == "products":
+                label(doc["code"], 128)
+                if doc["barcode"]:
+                    label(doc["barcode"], 128)
+                require(isinstance(doc["barcode"], str), "Código de barras inválido")
+            keys = identities(key, doc)
+            require(not seen.intersection(keys), "Cadastro duplicado")
+            seen.update(keys)
+    cats = {d["id"] for d in plan["documents"]["categories"]}
+    sectors = {d["key"] for d in plan["documents"]["environments"]}
+    for doc in plan["documents"]["categories"]:
+        require(doc["station"] == "", "Categoria com setor não autorizado")
+    for doc in plan["documents"]["products"]:
+        require(isinstance(doc["category_id"], str) and doc["category_id"] in cats, "Categoria ausente")
+        require(isinstance(doc["station"], str) and (not doc["station"] or doc["station"] in sectors), "Setor ausente")
+        require(doc["stock_ingredient_id"] is None and doc["recipe"] == [] and doc["options"] == [], "Vínculos operacionais não autorizados")
+        require(doc["description"] == "" and doc["sale_unit"] in ("un", "kg", "L"), "Cadastro de produto inválido")
+        require(type(doc["active"]) is bool and type(doc["print_ticket"]) is bool and (not doc["print_ticket"] or doc["station"]), "Estado de produto inválido")
+        for field in ("price", "cost_price"):
+            v = doc[field]
+            require(type(v) in (int, float) and 0 <= v <= 99999999.99 and Decimal(str(v)) == Decimal(str(v)).quantize(Decimal(".01")), "Preço ou custo inválido")
+        require(not doc["active"] or doc["price"] > 0, "Produto ativo sem preço")
+        channels = doc["channels"]
+        require(isinstance(channels, list) and all(isinstance(c, str) and c in ("caixa", "comanda", "qr") for c in channels) and len(channels) == len(set(channels)), "Canal inválido")
+        image = doc["image"]
+        require(isinstance(image, str) and len(image) <= 1400000, "Imagem inválida")
+        if image:
+            match = re.fullmatch(r"data:image/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})", image)
+            require(match is not None, "Imagem não autorizada")
+            raw = base64.b64decode(match.group(2), validate=True)
+            require(0 < len(raw) <= MAX_IMAGE and ((match.group(1) == "png" and raw.startswith(b"\x89PNG\r\n\x1a\n")) or (match.group(1) == "jpeg" and raw.startswith(b"\xff\xd8\xff") and raw.endswith(b"\xff\xd9"))), "Assinatura de imagem inválida")
     return plan
 
 
