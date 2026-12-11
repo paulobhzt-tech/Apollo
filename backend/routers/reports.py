@@ -38,8 +38,32 @@ def payment_totals(orders: list[dict]) -> dict[str, float]:
     return method_totals(orders)
 
 
+REPORT_ORDER_LIMIT = 50000
+
+
 async def paid_between(start: datetime, end: datetime) -> list[dict]:
-    return await db.orders.find({"status": "pago", "paid_at": {"$gte": start, "$lt": end}}, {"_id": 0}).to_list(50000)
+    # Existing multi-pass reports need a bounded list. Detect overflow rather
+    # than silently publishing a partial financial statement.
+    rows = await db.orders.find(
+        {"status": "pago", "paid_at": {"$gte": start, "$lt": end}},
+        {"_id": 0},
+    ).limit(REPORT_ORDER_LIMIT + 1).to_list(REPORT_ORDER_LIMIT + 1)
+    if len(rows) > REPORT_ORDER_LIMIT:
+        raise HTTPException(422, "Período excede 50 mil pedidos pagos. Selecione um intervalo menor para obter um relatório completo.")
+    return rows
+
+
+async def iter_paid_items(start: datetime, end: datetime):
+    # Item-only reports do not need the entire order or a list of all orders.
+    cursor = db.orders.find(
+        {"status": "pago", "paid_at": {"$gte": start, "$lt": end}},
+        {"_id": 0, "items": 1},
+    ).batch_size(128)
+    try:
+        async for order in cursor:
+            yield order
+    finally:
+        await cursor.close()
 
 
 @router.get("/reports/opening-weekdays")
@@ -650,7 +674,7 @@ async def sales_intelligence(start: Optional[str] = None, end: Optional[str] = N
         raise HTTPException(400, "Data inicial deve ser anterior à final")
     products = await db.products.find({"active": True}, {"_id": 0, "id": 1, "name": 1}).to_list(5000)
     grouped: dict[str, dict] = {}
-    for order in await paid_between(s, e):
+    async for order in iter_paid_items(s, e):
         for item in order.get("items", []):
             if item.get("cancelled"):
                 continue
@@ -707,7 +731,7 @@ async def product_profit(start: Optional[str] = None, end: Optional[str] = None,
     if s >= e:
         raise HTTPException(400, "Data inicial deve ser anterior à final")
     grouped: dict[str, dict] = {}
-    for order in await paid_between(s, e):
+    async for order in iter_paid_items(s, e):
         for item in order.get("items", []):
             if item.get("cancelled"):
                 continue
@@ -745,7 +769,7 @@ async def option_ranking(start: Optional[str] = None, end: Optional[str] = None,
     s, _e = day_bounds(start)
     _s, e = day_bounds(end)
     agg: dict[tuple[str, str], dict] = {}
-    for o in await paid_between(s, e):
+    async for o in iter_paid_items(s, e):
         for i in o["items"]:
             if i.get("cancelled"):
                 continue
