@@ -46,14 +46,21 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
     await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
     expect(routes.length).toBeGreaterThan(20);
     for (const route of routes) {
-      if (route === "/login" || route.includes(":")) {
+      if (route === "/login") {
         evidence.push({ route });
         continue;
       }
+      const resolved = route === "/cardapio/:tableId" ? "/cardapio/p40table401" : route;
+      expect(resolved, "A rota parametrizada precisa de uma fixture").not.toContain(":");
       const start = performance.now();
-      const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+      const response = await page.goto(resolved, { waitUntil: "domcontentloaded" });
       const elapsedMs = Math.round(performance.now() - start);
-      await expect.soft(page, route).toHaveURL(url => url.pathname === route);
+      await expect.soft(page, route).toHaveURL(url => url.pathname === resolved);
+      if (resolved !== route) {
+        await expect(page.getByTestId("public-table-label")).toContainText("Mesa 401");
+        await page.getByTestId("public-track-preparation").click();
+        await expect(page.getByTestId("public-preparation-status")).toContainText("Nenhum pedido em preparo");
+      }
       expect.soft(response?.status(), route).toBe(200);
       await expect.soft(page.locator("body"), route).toBeVisible();
       const overflow: string[] = [];
@@ -251,5 +258,67 @@ test.describe("toque e orientação", () => {
     await expect(search).toHaveValue("401");
     await page.getByTestId("table-card-401").tap();
     await expect(page.getByTestId("open-table-button")).toBeVisible();
+  });
+});
+
+
+test("concilia desconto percentual e as três bandeiras no crédito e no débito", async ({ page, baseURL }, info) => {
+  await page.goto("/login");
+  await submitFictitiousPassword(page, "p40caixa2");
+  await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
+  const headers = { Origin: baseURL! };
+  const opening = await page.request.post("/api/cash/open", { headers, data: { opening_amount: 0 } });
+  expect(opening.ok()).toBe(true);
+  const shift = await opening.json();
+  await page.goto("/pdv");
+
+  const brands = ["visa", "mastercard", "elo"] as const;
+  const methods = ["credito", "debito"] as const;
+  const orderIds = new Set<string>();
+  for (const method of methods) {
+    for (const brand of brands) {
+      const mixed = method === "credito" && brand === "visa";
+      await page.getByTestId("product-card-p40product").click();
+      await page.getByTestId("pdv-checkout-button").click();
+      const dialog = page.getByTestId("payment-dialog");
+      const confirm = dialog.getByTestId("payment-confirm-button");
+      const add = dialog.getByTestId("payment-add-button");
+      if (mixed) {
+        await dialog.getByRole("button", { name: "Consumo e ajustes" }).click();
+        await dialog.getByLabel("Desconto (%)", { exact: true }).fill("20");
+        await dialog.getByRole("button", { name: "Aplicar desconto" }).click();
+        await expect(dialog.getByTestId("payment-discount-input")).toHaveValue("2,00");
+        await dialog.getByText("Justificativa do desconto").locator("input").fill("Desconto fictício");
+        await dialog.getByTestId("payment-method-dinheiro").click();
+        await dialog.getByTestId("payment-amount-input").fill("2,00");
+        await add.click();
+      }
+      await dialog.getByTestId(`payment-method-${method}`).click();
+      await dialog.getByRole("button", { name: /Usar saldo/ }).click();
+      await expect(add).toBeDisabled();
+      await dialog.getByTestId(`card-brand-${brand}`).click();
+      await add.click();
+      const response = page.waitForResponse(r => r.url().endsWith("/api/pdv/sale") && r.request().method() === "POST");
+      await confirm.click();
+      const sale = await response;
+      expect(sale.ok()).toBe(true);
+      const { order } = await sale.json();
+      expect(order).toMatchObject({ total: mixed ? 8 : 10, discount: mixed ? 2 : 0, change: 0 });
+      expect(order.payments).toHaveLength(mixed ? 2 : 1);
+      expect(order.payments).toContainEqual(expect.objectContaining({ method, brand, amount: mixed ? 6 : 10 }));
+      if (mixed) expect(order.payments).toContainEqual(expect.objectContaining({ method: "dinheiro", amount: 2 }));
+      orderIds.add(order.id);
+      await expect(dialog).toBeHidden();
+    }
+  }
+  expect(orderIds.size).toBe(6);
+  const closing = await page.request.post("/api/cash/close", {
+    headers, data: { expected_session_id: shift.id, counted_amount: 2 },
+  });
+  expect(closing.ok()).toBe(true);
+  expect(await closing.json()).toMatchObject({ status: "fechado", difference: 0, sales_count: 6 });
+  await info.attach("bandeiras-e-fechamento", {
+    body: JSON.stringify({ brands, methods, sales: orderIds.size, difference: 0, percentageDiscount: 20 }),
+    contentType: "application/json",
   });
 });
