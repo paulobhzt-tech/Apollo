@@ -17,6 +17,29 @@ import type { CardFees, Dre, Expense, ExpenseCat, OptionRank } from "@/lib/types
 import { cn } from "@/lib/utils";
 import { CHART_COLORS, Empty, Panel, tooltipStyle } from "./Dashboard";
 
+function MenuPricing() {
+  const [cost, setCost] = useState("");
+  const [price, setPrice] = useState("");
+  const [fees, setFees] = useState("0");
+  const [margin, setMargin] = useState("30");
+  const values = [cost, price, fees, margin].map(v => v.trim() === "" ? NaN : Number(v.replace(",", ".")));
+  const [c, p, f, m] = values;
+  const valid = values.every(v => Number.isFinite(v) && v >= 0 && v <= 10000000) && f + m < 100;
+  const suggested = valid ? Math.ceil(c / (1 - (f + m) / 100) * 100 - 1e-8) / 100 : 0;
+  const contribution = valid ? p * (1 - f / 100) - c : 0;
+  return <Panel title="Simulador de precificação">
+    <div className="grid gap-3 sm:grid-cols-2" data-testid="menu-pricing">
+      {([{label: "Custo unitário (R$)", value: cost, set: setCost}, {label: "Preço atual (R$)", value: price, set: setPrice}, {label: "Despesas variáveis (%)", value: fees, set: setFees}, {label: "Margem desejada (%)", value: margin, set: setMargin}]).map(field => <label key={field.label} className="space-y-1 text-sm"><span>{field.label}</span><Input inputMode="decimal" value={field.value} onChange={e => field.set(e.target.value)} /></label>)}
+    </div>
+    {valid ? <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <Stat label="Preço sugerido" value={brl(suggested)} testid="menu-price-suggested" />
+      <Stat label="Contribuição atual" value={brl(contribution)} testid="menu-price-contribution" />
+      <Stat label="Margem de contribuição atual" value={p > 0 ? (contribution / p * 100).toFixed(2) + "%" : "—"} testid="menu-price-margin" />
+    </div> : <p className="mt-2 text-sm text-muted-foreground" role="status">Informe valores não negativos; despesas e margem somadas devem ser inferiores a 100%.</p>}
+    <p className="mt-2 text-xs text-muted-foreground">Simulação manual: não altera preços cadastrados. Não inclui despesas fixas.</p>
+  </Panel>;
+}
+
 type Forecast = {
   historical_months: number;
   average_monthly_profit: number;
@@ -357,7 +380,7 @@ export default function Financeiro() {
   const dre = useQuery({ queryKey: ["dre", start, end], queryFn: () => apiGet<Dre>(`/reports/dre?start=${start}&end=${end}`), enabled: validPeriod });
   const d = dre.isError ? undefined : dre.data;
   const intelligence = useQuery({ queryKey: ["sales-intelligence", start, end], queryFn: () => apiGet<{ top: { product_id: string; name: string; qty: number; revenue: number }[]; least: { product_id: string; name: string; qty: number; revenue: number }[]; unsold: { id: string; name: string }[]; note: string }>(`/reports/sales-intelligence?start=${start}&end=${end}`), enabled: validPeriod });
-  const productProfit = useQuery({ queryKey: ["product-profit", start, end], queryFn: () => apiGet<{ products: { product_id: string; name: string; qty: number; revenue: number; cost: number; profit: number; margin_pct: number }[]; profit: number; revenue: number; cost: number; note: string }>(`/reports/product-profit?start=${start}&end=${end}`), enabled: validPeriod });
+  const productProfit = useQuery({ queryKey: ["product-profit", start, end], queryFn: () => apiGet<{ products: { product_id: string; name: string; qty: number; revenue: number; cost: number; profit: number; margin_pct: number; abc_class?: string | null; revenue_share_pct?: number; cumulative_revenue_pct?: number | null; revenue_rank?: number }[]; profit: number; revenue: number; cost: number; note: string }>(`/reports/product-profit?start=${start}&end=${end}`), enabled: validPeriod });
   const preset = (days: number) => { const s = new Date(); s.setDate(s.getDate() - days + 1); setStart(isoLocal(s)); setEnd(isoLocal(new Date())); };
 
   return (
@@ -473,11 +496,12 @@ export default function Financeiro() {
             <Stat label="Custo dos itens" value={brl(productProfit.data.cost)} testid="product-profit-cost" />
             <Stat label="Margem bruta em R$" value={brl(productProfit.data.profit)} testid="product-profit-gross" />
           </div>
-          <Panel title="Produtos mais rentáveis">
+          <MenuPricing />
+          <Panel title="Engenharia de cardápio — produtos mais rentáveis">
             <Table stacked aria-label="Rentabilidade dos produtos"><TableHeader><TableRow>
               <TableHead>Produto</TableHead><TableHead className="text-right">Qtd.</TableHead>
               <TableHead className="text-right">Receita</TableHead><TableHead className="text-right">Custo</TableHead>
-              <TableHead className="text-right">Lucro bruto</TableHead><TableHead className="text-right">Margem</TableHead>
+              <TableHead className="text-right">Lucro bruto</TableHead><TableHead className="text-right">Margem</TableHead><TableHead>ABC</TableHead><TableHead className="text-right">Participação</TableHead><TableHead>Perfil</TableHead>
             </TableRow></TableHeader><TableBody>
               {productProfit.data.products.map((p) => <TableRow key={p.product_id}>
                 <TableCell label="Produto">{p.name}</TableCell><TableCell label="Quantidade" className="text-right">{p.qty}</TableCell>
@@ -485,10 +509,21 @@ export default function Financeiro() {
                 <TableCell label="Custo" className="text-right">{brl(p.cost)}</TableCell>
                 <TableCell label="Lucro bruto" className="text-right">{brl(p.profit)}</TableCell>
                 <TableCell label="Margem" className="text-right">{p.margin_pct}%</TableCell>
+                <TableCell label="ABC">{p.abc_class ?? "—"}</TableCell>
+                <TableCell label="Participação" className="text-right">{p.revenue_share_pct == null ? "—" : p.revenue_share_pct + "%"}</TableCell>
+                <TableCell label="Perfil">{(() => {
+                  const rows = productProfit.data.products;
+                  const qtyAvg = rows.reduce((sum, r) => sum + r.qty, 0) / rows.length;
+                  const qtyTotal = rows.reduce((sum, r) => sum + r.qty, 0);
+                  const unitProfitAvg = qtyTotal > 0 ? productProfit.data.profit / qtyTotal : 0;
+                  const popular = p.qty >= qtyAvg;
+                  const profitable = p.qty > 0 && p.profit / p.qty > 0 && p.profit / p.qty >= unitProfitAvg;
+                  return popular ? (profitable ? "Estrela" : "Popular") : (profitable ? "Potencial" : "Baixo desempenho");
+                })()}</TableCell>
               </TableRow>)}
             </TableBody></Table>
             {!productProfit.data.products.length && <p className="text-sm text-zinc-400">Nenhuma venda paga no período.</p>}
-            <p className="mt-3 text-xs text-zinc-400">{productProfit.data.note}</p>
+            <p className="mt-3 text-xs text-zinc-400">{productProfit.data.note}</p><p className="mt-2 text-xs text-muted-foreground">ABC por receita bruta positiva (80/95% acumulados). Perfil comparativo entre produtos vendidos no período: quantidade média e contribuição bruta média ponderada por unidade; unidades de venda diferentes limitam a comparação.</p>
           </Panel>
         </>}
       </section>
