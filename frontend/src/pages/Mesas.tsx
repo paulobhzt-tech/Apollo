@@ -101,14 +101,23 @@ export default function Mesas() {
     queryKey: ["table-setup-mode"],
     queryFn: ({ signal }) => withRequestTimeout(async (requestSignal) => {
       const response = await fetch("/__gestao/operacao-bloqueada.json", { signal: requestSignal, cache: "no-store" });
-      if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return null;
+      // Legacy operational hosts expose no marker (404 or SPA fallback).
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error("Não foi possível confirmar o modo de operação.");
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        if (response.headers.get("content-type")?.includes("text/html")) return null;
+        throw new Error("Resposta inválida ao consultar o modo de operação.");
+      }
       const value = await response.json() as { code?: unknown; detail?: unknown };
-      return value?.code === "GESTAO_CONFIGURACAO" && typeof value.detail === "string" ? value.detail : null;
+      if (value?.code === "GESTAO_CONFIGURACAO" && typeof value.detail === "string" && value.detail.trim()) return value.detail;
+      throw new Error("Modo de operação não reconhecido.");
     }, 2000, signal),
     networkMode: "always",
     retry: false,
   });
-  const workspaceLocked = setupMode.isPending || Boolean(setupMode.data);
+  const { offline, context } = useOffline();
+  const workspaceLocked = setupMode.isPending || Boolean(setupMode.data) ||
+    (setupMode.isError && !(offline && context && setupMode.data === null));
   const { pathname, search } = useLocation();
   const mobileMode = pathname === "/comanda-mobile";
   const queueView = mobileMode && new URLSearchParams(search).get("fila") === "1";
@@ -209,6 +218,10 @@ export default function Mesas() {
       {setupMode.data && <p role="status" className="mb-4 rounded border border-border bg-panel p-3 text-sm">
         {setupMode.data}
       </p>}
+      {setupMode.isError && workspaceLocked && !setupMode.data && <div role="alert" className="mb-4 rounded border border-border bg-panel p-3 text-sm">
+        Não foi possível confirmar o modo de operação. Atendimento indisponível até nova consulta.
+        <Button size="sm" variant="outline" className="ml-2" onClick={() => void setupMode.refetch()}>Consultar novamente</Button>
+      </div>}
       {pendingSplits.length > 0 && (
         <div role="status" className="mb-4 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4" data-testid="pending-qr-splits">
           <p className="font-semibold text-amber-200">Divisões de conta aguardando o caixa ({pendingSplits.length})</p>
@@ -280,7 +293,7 @@ export default function Mesas() {
           <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={showTableTotals} onChange={(event) => setShowTableTotals(event.target.checked)} />
-              Mostrar consumo e tempo
+              Mostrar consumo
             </label>
             <label className="flex items-center gap-2">
               Tamanho dos cartões
@@ -334,8 +347,8 @@ export default function Mesas() {
                     {table.call && <span className="text-muted-foreground">{table.call === "garcom" ? "Chamou o garçom" : "Solicitou a conta"}</span>}
                   </span>
                   <span className="min-w-0 wrap-anywhere text-xs text-muted-foreground">{table.waiter_name || "—"}</span>
-                  {showTableTotals && table.order_id && <span className="text-xs tabular-nums sm:text-right">
-                    <strong className="block">{brl(table.total)}</strong>
+                  {table.order_id && <span className="text-xs tabular-nums sm:text-right">
+                    {showTableTotals && <strong className="block">{brl(table.total)}</strong>}
                     {table.opened_at && <span className="text-muted-foreground">{minutesSince(table.opened_at, clock)} min</span>}
                   </span>}
                 </button>
@@ -359,7 +372,7 @@ export default function Mesas() {
                 data-testid={`${t.kind === "comanda" ? "comanda" : "table"}-card-${t.number}`}
                 className={cn("relative flex min-w-0 flex-col items-center justify-between rounded px-2 py-1 text-center text-white transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", mobileMode ? "min-h-28" : compactTiles ? "min-h-14" : "min-h-18", group.color)}>
                 <span className="text-[10px] font-medium">{t.status === "livre" ? "ABRIR" : t.status === "reservada" ? "RESERVADA" :
-                  [t.status === "conta" ? "CONTA" : "", (mobileMode || showTableTotals) && t.opened_at ? `${minutesSince(t.opened_at, clock)} min` : ""].filter(Boolean).join(" · ")}</span>
+                  [t.status === "conta" ? "CONTA" : "", t.opened_at ? `${minutesSince(t.opened_at, clock)} min` : ""].filter(Boolean).join(" · ")}</span>
                 {t.call && <Bell className="absolute right-1 top-1 size-3 animate-pulse" aria-label="Chamada pendente" />}
                 <span className="text-2xl font-bold tabular-nums">{String(t.number).padStart(2, "0")}</span>
                 <span className="w-full truncate text-xs tabular-nums">{t.order_id && (mobileMode || showTableTotals) ? brl(t.total) : (t.name || t.customer_name || " ")}</span>
@@ -451,15 +464,35 @@ function NewTableForm({ kind, existing, onClose }: { kind: Kind; existing: Table
   const [qty, setQty] = useState("1");
   const [name, setName] = useState("");
   const [seats, setSeats] = useState("4");
+  const [batchFailure, setBatchFailure] = useState<string | null>(null);
+  const start = Number(num);
+  const count = Number(qty);
+  const places = Number(seats);
+  const valid = Number.isSafeInteger(start) && start > 0 &&
+    Number.isSafeInteger(count) && count >= 1 && count <= 50 &&
+    Number.isSafeInteger(start + count - 1) &&
+    (kind !== "mesa" || (Number.isSafeInteger(places) && places >= 1));
   const create = useMutation({
+    ...onlineMutation,
     mutationFn: async () => {
-      const start = Number(num);
-      const n = Math.min(Math.max(Number(qty) || 1, 1), 50);
-      for (let i = 0; i < n; i++) {
-        const body: TableIn = { number: start + i, kind, name: n === 1 ? name : name ? `${name} ${i + 1}` : "", seats: Number(seats) || 1 };
-        await apiPost<Table>("/tables", body);
+      if (!valid || batchFailure) throw new Error("Confira os dados antes de cadastrar.");
+      const fresh = await onlineOperation(() => apiGet<Table[]>("/tables"));
+      const conflict = fresh.find(t => t.kind === kind && t.number >= start && t.number < start + count);
+      if (conflict) throw new Error(`Número ${conflict.number} já cadastrado. Escolha outro intervalo.`);
+      const confirmed: number[] = [];
+      for (let i = 0; i < count; i++) {
+        const number = start + i;
+        const body: TableIn = { number, kind, name: count === 1 ? name : name ? `${name} ${i + 1}` : "", seats: kind === "mesa" ? places : 4 };
+        try {
+          await onlineOperation(() => apiPost<Table>("/tables", body));
+          confirmed.push(number);
+        } catch (error) {
+          const remaining = count - i - 1;
+          setBatchFailure(`Confirmadas: ${confirmed.length ? confirmed.join(", ") : "nenhuma"}. Cadastro ${number} não confirmado. Não enviados: ${remaining}. Feche e confira a lista atualizada antes de tentar novamente.`);
+          throw error;
+        }
       }
-      return n;
+      return count;
     },
     onSuccess: (n) => { toast.success(`${n} ${kind === "mesa" ? "mesa(s)" : "comanda(s)"} criada(s)`); invalidateTables(); onClose(); },
     onError: (e) => { toast.error(errMsg(e)); invalidateTables(); },
@@ -473,7 +506,9 @@ function NewTableForm({ kind, existing, onClose }: { kind: Kind; existing: Table
         <div className="col-span-2"><Label htmlFor="new-table-name" className="text-xs text-zinc-400">Nome (opcional)</Label><Input id="new-table-name" value={name} placeholder={kind === "mesa" ? "Ex: Varanda, Salão VIP" : "Ex: Balcão bar"} onChange={(e) => setName(e.target.value)} className="mt-1" data-testid="new-table-name" /></div>
         {kind === "mesa" && <div><Label htmlFor="new-table-seats" className="text-xs text-zinc-400">Lugares</Label><Input id="new-table-seats" value={seats} inputMode="numeric" onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))} className="mt-1 font-mono" data-testid="new-table-seats" /></div>}
       </div>
-      <Button disabled={!Number(num) || create.isPending} onClick={() => create.mutate()} data-testid="new-table-save">
+      {!valid && <p role="status" className="text-sm text-muted-foreground">Informe número inicial e lugares inteiros positivos e quantidade entre 1 e 50.</p>}
+      {batchFailure && <p role="alert" className="text-sm text-destructive" data-testid="table-batch-failure">{batchFailure}</p>}
+      <Button disabled={!valid || !!batchFailure || create.isPending} onClick={() => create.mutate()} data-testid="new-table-save">
         {create.isPending ? "Criando…" : `Criar ${Number(qty) > 1 ? `${qty} ${kind}s` : kind}`}
       </Button>
     </>
