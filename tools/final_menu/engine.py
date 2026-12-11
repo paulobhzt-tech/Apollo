@@ -164,28 +164,32 @@ def audit_batch(db,data):
     ids=[p['id'] for p in products]
     codes=[p['code'] for p in products]
     guard(len(set(ids))==len(set(codes))==207,'duplicate source')
-    prior=db.apollo_catalog_checkpoints.find_one({'_id':sha(data)})
-    state=prior['state'] if prior else 'absent'
-    guard(state in ('absent','reverted','applied'),'journal unknown')
-    hits=db.products.count_documents({'$or':[{'id':{'$in':ids}},{'code':{'$in':codes}},{'barcode':{'$in':codes}}]})
-    cats=db.categories.count_documents({'id':{'$in':[c['id'] for c in docs['categories']]}})
-    if state=='applied':
-        guard(hits==207 and prior['after']=={k:signature(db[k].find()) for k in ('products','categories','environments')},'catalog drift')
-        matched=list(db.products.find({'id':{'$in':ids}}))
-        guard({p['id'] for p in matched}==set(ids),'catalog identity')
-        verify_counts(matched,docs['categories'])
-    elif hits or cats:
-        # A previous, different, committed lot can be updated only from its exact post-state.
-        last=db.apollo_catalog_checkpoints.find_one({'state':'applied','after.products':signature(db.products.find())})
-        guard(last and last['after']=={k:signature(db[k].find()) for k in ('products','categories','environments')},'partial import or untracked collision')
-        state='tracked predecessor'
-    report=dict(state=state,products=hits,categories=cats)
+    with db.client.start_session(snapshot=True) as session:
+        rows={k:list(db[k].find({},session=session)) for k in ('products','categories','environments')}
+        baseline={k:signature(v) for k,v in rows.items()}
+        prior=db.apollo_catalog_checkpoints.find_one({'_id':sha(data)},session=session)
+        state=prior['state'] if prior else 'absent'
+        guard(state in ('absent','reverted','applied'),'journal unknown')
+        ids,codes=set(ids),set(codes)
+        categories={c['id'] for c in docs['categories']}
+        matched=[p for p in rows['products'] if p.get('id') in ids]
+        hits=sum(p.get('id') in ids or p.get('code') in codes or p.get('barcode') in codes for p in rows['products'])
+        cats=sum(c.get('id') in categories for c in rows['categories'])
+        if state=='applied':
+            guard(hits==207 and prior['after']==baseline,'catalog drift')
+            guard({p['id'] for p in matched}==ids,'catalog identity')
+            verify_counts(matched,docs['categories'])
+        elif hits or cats:
+            last=db.apollo_catalog_checkpoints.find_one({'state':'applied','after.products':baseline['products']},session=session)
+            guard(last and last['after']==baseline,'partial import or untracked collision')
+            state='tracked predecessor'
+    report=dict(state=state,products=hits,categories=cats,baseline=baseline)
     if state=='applied':
         report.update(active=201,inactive=6,photos=117,batch_categories=11,stations=2,duplicates=0,
                       combos='deferred',committed_at=prior.get('committed_at'))
     return report
 
-def invoke(mode,expected,seed,baseline,peer):
+def invoke(mode,expected,seed,baseline,peer,provenance=None):
     import socket,time
     if mode=='test':
         client=MongoClient('mongodb://127.0.0.1:27017/?directConnection=true',serverSelectionTimeoutMS=20000)
@@ -208,7 +212,18 @@ def invoke(mode,expected,seed,baseline,peer):
         client=MongoClient(uri,directConnection=True,serverSelectionTimeoutMS=7000)
         db=client[name];info=client.admin.command('hello')
         guard(info.get('isWritablePrimary') and info.get('setName') and len(info.get('hosts',[]))==1,'replica')
-        guard(set(client.list_database_names())<={'admin','config','local',name} and {'categories','products','environments','employees'}<=set(db.list_collection_names()),'database isolation')
+        databases={item['name'] for item in client.admin.command('listDatabases',nameOnly=True,
+                                                                 authorizedDatabases=False)['databases']}
+        guard(databases<={'admin','config','local',name} and name in databases
+              and {'categories','products','environments','employees'}<=set(db.list_collection_names()),'database isolation')
+        if provenance:
+            build=client.admin.command('buildInfo')
+            guard(build.get('version')==provenance['version'] and (
+                  not provenance['git_version'] or build.get('gitVersion')==provenance['git_version']),
+                  'process and database build differ')
+            parsed_options=client.admin.command('getCmdLineOpts').get('parsed',{})
+            guard(parsed_options.get('storage',{}).get('dbPath','/data/db').rstrip('/')=='/data/db',
+                  'effective mongo dbpath differs from protected mount')
         if mode=='audit':
             print(json.dumps(audit_batch(db,sys.stdin.buffer.read())));return
         if mode=='preview':

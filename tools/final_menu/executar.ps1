@@ -12,6 +12,7 @@ if ($Hash -notmatch '^[0-9a-f]{64}$') { throw 'SHA-256 invalido.' }
 if (!$SshTarget) { $SshTarget = Read-Host 'Alias SSH validado ou usuario@host da VPS' }
 if ($SshTarget -notmatch '^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$') { throw 'Destino SSH invalido.' }
 $mode = if ($Reverter) { 'undo' } elseif ($SomenteValidar) { 'preflight' } else { 'apply' }
+Write-Host 'Janela exclusiva: mantenha vendas suspensas e nao inicie o MongoDB historico durante esta execucao.'
 $site = 'https://final.apollo-pdv.com'
 function Test-FinalHttps {
     try {
@@ -31,8 +32,8 @@ if ($externalIssues) {
     $mode = 'preflight'
 }
 $digests = [ordered]@{
-    'host.py' = '76561d1e299590f2935024d4555ae7e28fbbb2c995269d48526e851f129a9520'
-    'engine.py' = '8fa1abe238bc228da4940dae59b388463959de07fb15e2e41a453cceb6496b30'
+    'host.py' = 'afdb377c509f308b9e6a936389f9941163c02fa75c2cd7cbabda4f50544bacb2'
+    'engine.py' = '5fbbb8c5eab936e831ebec9c09b067917df98289d1feead4f04b8cef87fd1384'
     'demo.json' = '7567992e3d7b02add3823102ae7d680ab02e4d9e973c493eb94d88a52842718a'
     'dados.zip' = $Hash
 }

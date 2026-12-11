@@ -27,14 +27,84 @@ VHOST=Path('/etc/httpd/conf.d/zz-apollo-p64383-final-https.conf')
 NETWORKS={'p64383-final-net': ('192.168.64.0/20', True),
           'p64383-final-web': ('192.168.80.0/20', False)}
 CHECKPOINTS=('c48151eaa03849919eec28e4f3ba01f5','69ab791fe2924fdf910e6c6391ef8f7b')
+MONGO_ID='sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4'
+MONGO_VERSION='7.0.45'
+MONGO_HISTORY='/p64383-final-mongo-pre-auth-20261211165052'
 def previous_checkpoint(path):
     require(path.is_dir() and not path.is_symlink(),'checkpoint anterior ausente')
-    entries=list(path.iterdir())
-    require(len(entries)==1 and entries[0].name=='events' and not entries[0].is_symlink()
-            and entries[0].is_file() and entries[0].stat().st_size<1024,'checkpoint anterior inesperado')
-    require(re.fullmatch(r'[0-9]+ Checkpoint '+re.escape(str(path))+r'\n?',entries[0].read_text()),
-            'checkpoint anterior avancou')
-    return sha(entries[0].read_bytes())
+    entries={p.name:p for p in path.iterdir()}
+    require('events' in entries and all(p.is_file() and not p.is_symlink() for p in entries.values()),
+            'checkpoint contem entradas nao regulares')
+    unknown=set(entries)-{'events','antes.zip','SHA256SUMS'}
+    require(not unknown,'checkpoint tem artefatos adicionais nao reconhecidos')
+    events=entries['events']
+    require(events.stat().st_size<=128*1024,'registro de eventos acima do limite')
+    raw=events.read_bytes()
+    lines=raw.decode().splitlines()
+    require(lines and re.fullmatch(r'[0-9]+ Checkpoint '+re.escape(str(path)),lines[0]),
+            'checkpoint inicial nao corresponde ao diretorio')
+    phases=['inicializacao']
+    baseline=None
+    write_possible=False
+    predecessors=[]
+    package=None
+    recorded_backup=None
+    safe=('Checkpoint anterior somente inicializacao ','Final confirmado por vhost 443, ',
+          'APP_URL ','Estado anterior ','Monitor externo ','Restauracao isolada OK')
+    for index,line in enumerate(lines[1:],2):
+        match=re.fullmatch(r'[0-9]+ (.+)',line)
+        require(match,'linha de checkpoint invalida: '+str(index))
+        event=match[1]
+        if event.startswith('Checkpoint anterior somente inicializacao '):
+            digest=event.split()[-1]
+            require(re.fullmatch('[a-f0-9]{64}',digest),'hash de checkpoint precedente invalido')
+            predecessors.append(digest)
+            phases.append('verificacao do precedente')
+        elif event.startswith('Pacote '):
+            package=event[7:]
+            require(re.fullmatch('[a-f0-9]{64}',package),'hash de pacote anterior invalido')
+            phases.append('pacote')
+        elif event.startswith('Backup verificado '):
+            recorded_backup=event[len('Backup verificado '):]
+            require(re.fullmatch('[a-f0-9]{64}',recorded_backup),'hash do backup anterior invalido')
+            phases.append('backup')
+        elif event.startswith('Simulacao '):
+            baseline=json.loads(event[10:]).get('before')
+            require(isinstance(baseline,dict) and set(baseline)=={'products','categories','environments'}
+                    and all(re.fullmatch('[a-f0-9]{64}',str(v)) for v in baseline.values()),
+                    'simulacao anterior sem assinaturas de origem')
+            write_possible=True
+            phases.append('simulacao')
+        elif event.startswith(('Aplicacao ','Persistencia ','Novo backup verificado pelo monitor ',
+                                'Falha na aplicacao.','Sem lote confirmado para reverter',
+                                'PENDENTE backup posterior','Lote ja aplicado','{')):
+            write_possible=True
+            phases.append('possivel escrita')
+        elif event.startswith(safe):
+            phases.append('verificacao')
+        else:
+            raise RuntimeError('evento nao reconhecido na linha '+str(index)+' SHA-256 '+sha(event.encode()))
+    if recorded_backup or 'antes.zip' in entries or 'SHA256SUMS' in entries:
+        require({'antes.zip','SHA256SUMS'} <= entries.keys() and entries['SHA256SUMS'].stat().st_size<1024,
+                'backup anterior sem par de manifesto')
+        match=re.fullmatch(r'([a-f0-9]{64})  antes\.zip\n?',entries['SHA256SUMS'].read_text())
+        require(match,'manifesto do backup anterior invalido')
+        digest=hashlib.sha256()
+        with entries['antes.zip'].open('rb') as file:
+            for chunk in iter(lambda:file.read(1024*1024),b''):digest.update(chunk)
+        require(digest.hexdigest()==match[1] and recorded_backup in (None,match[1]),
+                'integridade do backup anterior divergente')
+    return dict(events_sha256=sha(raw),phases=list(dict.fromkeys(phases)),
+                write_possible=write_possible,baseline=baseline,package=package,predecessors=predecessors)
+
+def reconcile_checkpoint(proof,audit,package_hash):
+    if not proof['write_possible']:return 'rastros anteriores a transacao'
+    require(proof['package']==package_hash,'checkpoint com possivel escrita de outro lote ou lote desconhecido')
+    if audit['state']=='applied':
+        return 'lote ja aplicado; diario e assinaturas atuais conferem'
+    require(proof['baseline'] and audit['baseline']==proof['baseline'],
+            'possivel escrita anterior sem diario aplicado ou firmas de catalogo equivalentes')
+    return 'catalogo atual coincide com a linha de base anterior; sem escrita residual do lote'
 
 def proxy_port(text,dump):
     lines=[s.strip() for s in text.splitlines() if s.strip() and not s.lstrip().startswith('#')]
@@ -57,6 +127,105 @@ def proxy_port(text,dump):
         ports.extend(destinations)
     require(len(set(ports))==1,'proxy ambiguo')
     return ports[0]
+
+def mount_role(node,mount):
+    dst=mount.get('Destination','').lower()
+    if node['Name'].endswith('-mongo') and (dst=='/data/db' or dst.startswith('/data/db/')):
+        return 'dados Mongo'
+    if 'backup' in dst or 'restore' in dst:return 'backup'
+    if dst=='/data/configdb' or re.search(r'(^|/)(?:etc|config|keyfile)(?:/|$)',dst):
+        return 'configuracao'
+    return 'auxiliar'
+
+def mount_description(node,mount):
+    access='RW' if mount.get('RW') else 'RO'
+    return f"{node['Name']} ({mount_role(node,mount)}, {access}): {mount.get('Source','?')} -> {mount.get('Destination','?')}"
+
+def mongo_image(mongo):
+    ident=mongo['Image']
+    require(ident==MONGO_ID,'ID imutavel do Mongo difere do comprovado')
+    image=json.loads(run('docker','image','inspect',ident))[0]
+    layers=image.get('RootFS',{}).get('Layers') or []
+    require(image['Id']==ident and layers and all(re.fullmatch(r'sha256:[a-f0-9]{64}',x) for x in layers),
+            'ID ou camadas da imagem Mongo nao comprovados')
+    scan="for f in /proc/[0-9]*/comm; do IFS= read -r n < \"$f\" || continue; if [ \"$n\" = mongod ]; then readlink \"${f%/comm}/exe\"; fi; done"
+    paths=run('docker','exec',mongo['Id'],'sh','-c',scan).decode().splitlines()
+    require(len(paths)==1 and re.fullmatch(r'(?:/[a-zA-Z0-9_.-]+)+/mongod',paths[0]),
+            'processo efetivo mongod ausente ou ambiguo')
+    binary=paths[0]
+    require(not any(binary==m['Destination'] or binary.startswith(m['Destination'].rstrip('/')+'/')
+                    for m in mongo['Mounts']),'executavel Mongo sobreposto por montagem')
+    version=run('docker','exec',mongo['Id'],binary,'--version').decode()
+    found=re.search(r'(?m)^db version v([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*)\s*$',version)
+    git=re.search(r'"gitVersion"\s*:\s*"([a-f0-9]{40})"',version)
+    require(found and found[1]==MONGO_VERSION,'versao do processo Mongo difere da comprovada')
+    refs=[value for value in image.get('RepoDigests') or []
+          if re.fullmatch(r'[a-zA-Z0-9_./:-]+@sha256:[a-f0-9]{64}',value)]
+    labels=image.get('Config',{}).get('Labels') or {}
+    source=labels.get('org.opencontainers.image.source','')
+    revision=labels.get('org.opencontainers.image.revision','')
+    tag=mongo['Config'].get('Image','')
+    entry=(mongo['Config'].get('Entrypoint') or [None])[0]
+    cmd=(mongo['Config'].get('Cmd') or [None])[0]
+    def executable(value):
+        return value if isinstance(value,str) and re.fullmatch(r'[a-zA-Z0-9_./-]+',value) else None
+    result=dict(id=ident,binary=binary,version=found[1],git_version=git[1] if git else None,
+                rootfs_sha256=sha(json.dumps(layers).encode()),repo_digests=refs,
+                source=source if re.fullmatch(r'https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_/.-]+',source) else None,
+                revision=revision if re.fullmatch('[a-f0-9]{40,64}',revision) else None,
+                configured_image=tag if re.fullmatch(r'[a-zA-Z0-9_./:@-]+',tag) else None,
+                entrypoint=executable(entry),command=executable(cmd))
+    print('Mongo efetivo '+json.dumps(result),flush=True)
+    return result
+
+def history_record(inventory):
+    matches=[row for row in inventory if row[1]==MONGO_HISTORY]
+    require(len(matches)==1,'container historico esperado ausente ou ambiguo')
+    record=matches[0]
+    state,policy=record[4:6]
+    require(state['Status']=='exited' and not state['Running'] and not state['Restarting'],
+            'historico deve permanecer desligado')
+    name=policy.get('Name')
+    if name=='unless-stopped':
+        require(re.fullmatch('[0-9a-f]{64}',record[0]),'ID historico invalido')
+        docker_root=Path(run('docker','info','--format','{{.DockerRootDir}}').decode().strip())
+        config=docker_root/'containers'/record[0]/'config.v2.json'
+        require(docker_root.is_absolute() and config.is_file() and not config.is_symlink()
+                and config.stat().st_size<1024*1024,'estado persistido de parada Docker indisponivel')
+        meta=json.loads(config.read_bytes())
+        require(meta.get('ID')==record[0] and meta.get('HasBeenManuallyStopped') is True,
+                'Docker nao comprovou a parada manual exigida por unless-stopped')
+    else:
+        require(name in ('','no'),'historico tem politica de reinicio automatico')
+    return record
+
+def wiredtiger_lock(mongo):
+    data=next(m for m in mongo['Mounts'] if m['Destination']=='/data/db')
+    volume=json.loads(run('docker','volume','inspect','p64383-final-data'))[0]
+    require(volume['Name']==data['Name'] and Path(volume['Mountpoint']).resolve()==Path(data['Source']).resolve(),
+            'ponto de montagem do volume Mongo divergente')
+    processes=run('docker','top',mongo['Id'],'-eo','pid,comm').decode()
+    pids=re.findall(r'(?m)^\s*([0-9]+)[ \t]+mongod[ \t]*$',processes)
+    require(len(pids)==1,'PID efetivo do Mongo nao comprovado')
+    pid=pids[0]
+    file=Path(data['Source'])/'WiredTiger.lock'
+    require(os.path.samefile(file,Path('/proc')/pid/'root/data/db/WiredTiger.lock'),
+            'lock WiredTiger nao pertence ao volume do processo')
+    stat=file.stat()
+    for line in Path('/proc/locks').read_text().splitlines():
+        match=re.fullmatch(r'\d+: POSIX ADVISORY WRITE (\d+) ([a-fA-F0-9]+):([a-fA-F0-9]+):(\d+) \d+ (?:\d+|EOF)',line)
+        if match and (match[1],int(match[2],16),int(match[3],16),int(match[4]))==(
+                pid,os.major(stat.st_dev),os.minor(stat.st_dev),stat.st_ino):
+            print('Bloqueio exclusivo WiredTiger confirmado no volume p64383-final-data',flush=True)
+            return pid,stat.st_dev,stat.st_ino
+    raise RuntimeError('kernel nao confirmou bloqueio exclusivo WiredTiger do Mongo ativo')
+
+def historical_mount(owner,mount,peer_name,peer_mount,history):
+    return (history is not None and owner['Name']=='/p64383-final-mongo' and peer_name==MONGO_HISTORY
+            and mount.get('Type')==peer_mount.get('Type')=='volume' and bool(mount.get('Name'))
+            and mount.get('Name')==peer_mount.get('Name') and mount.get('Source')==peer_mount.get('Source')
+            and mount.get('Destination')==peer_mount.get('Destination') in ('/data/db','/data/configdb')
+            and (mount['Destination']!='/data/db' or mount['Name']=='p64383-final-data'))
 
 def topology(app,mongo,networks,port,inventory):
     import ipaddress
@@ -107,19 +276,24 @@ def topology(app,mongo,networks,port,inventory):
             addresses[net_name,node['Id']]=address
     check(len(set(addresses.values()))==len(addresses),'enderecos de rede duplicados')
     check(not any(mongo['NetworkSettings']['Ports'].values()),'mongo exposto')
-    check('mongo' in mongo['Config']['Image'].lower() or any(
-        os.path.basename(x)=='mongod' for x in mongo['Config'].get('Cmd') or []),'imagem Mongo desconhecida')
+    history=collect(errors,'Historico',lambda:history_record(inventory))
     data=[m for m in mongo['Mounts'] if m['Destination']=='/data/db']
-    check(len(data)==1 and bool(data[0].get('RW')) and data[0].get('Type') in ('volume','bind'),
-          'volume persistente do Mongo ausente ou somente leitura')
+    check(len(data)==1 and bool(data[0].get('RW')) and data[0].get('Type')=='volume'
+          and data[0].get('Name')=='p64383-final-data','volume p64383-final-data exclusivo do Mongo nao confirmado')
+    if history:
+        for destination in ('/data/db','/data/configdb'):
+            mounts=[m for m in mongo['Mounts'] if m['Destination']==destination]
+            previous=[m for m in history[2] if m['Destination']==destination]
+            check(len(mounts)==len(previous)==1 and historical_mount(mongo,mounts[0],MONGO_HISTORY,previous[0],history),
+                  'montagem historica nao corresponde exatamente em '+destination)
     for owner in (app,mongo):
         for mount in owner['Mounts']:
-            if not mount.get('RW') and mount not in data:continue
+            print('Montagem Final '+mount_description(owner,mount),flush=True)
             src=mount.get('Source','')
             check(src.startswith('/') and src!='/',owner['Name']+': origem de volume invalida')
             if not src.startswith('/') or src=='/':continue
             src=os.path.realpath(src)
-            for ident,attached,ports in inventory:
+            for ident,other_name,attached,ports,state,policy in inventory:
                 if ident==owner['Id']:continue
                 for other in attached or []:
                     candidate=other.get('Source','')
@@ -127,8 +301,17 @@ def topology(app,mongo,networks,port,inventory):
                     if candidate.startswith('/'):
                         path=os.path.realpath(candidate)
                         same=same or os.path.commonpath([src,path]) in (src,path)
-                    check(not same,owner['Name']+': volume gravavel compartilhado')
-    for ident,_,ports in inventory:
+                        if not same and os.path.exists(src) and os.path.exists(path):
+                            same=os.path.samefile(src,path)
+                    if same:
+                        peer_node={'Name':other_name}
+                        effective=f" [origens resolvidas: {src} | {os.path.realpath(candidate)}]" if candidate.startswith('/') else ''
+                        description=mount_description(owner,mount)+' <> '+mount_description(peer_node,other)+effective
+                        if historical_mount(owner,mount,other_name,other,history):
+                            print('Montagem historica permitida, container desligado '+description,flush=True)
+                        elif mount.get('RW') or mount_role(peer_node,other)=='dados Mongo':
+                            check(False,'sobreposicao: '+description)
+    for ident,_,_,ports,_,_ in inventory:
         if ident!=app['Id'] and port is not None:
             check(not any(p.get('HostPort')==port for bindings in (ports or {}).values()
                           for p in bindings or []),'porta do proxy tambem publicada por outro container')
@@ -155,7 +338,7 @@ def identify():
         ids=run('docker','ps','-aq','--no-trunc').decode().split()
         require(ids,'inventario Docker vazio')
         rows=[json.loads(line) for line in run('docker','inspect','--type','container','--format',
-            '[{{json .Id}},{{json .Mounts}},{{json .NetworkSettings.Ports}}]',*ids).splitlines()]
+            '[{{json .Id}},{{json .Name}},{{json .Mounts}},{{json .NetworkSettings.Ports}},{{json .State}},{{json .HostConfig.RestartPolicy}}]',*ids).splitlines()]
         require({row[0] for row in rows}==set(ids),'inventario Docker mudou')
         return rows
     port=collect(errors,'Apache',apache_port)
@@ -168,10 +351,12 @@ def identify():
         if rows is not None and not {app['Id'],mongo['Id']} <= {row[0] for row in rows}:
             errors.append('Inventario: IDs do Final ausentes')
         peer=collect(errors,'Topologia',lambda:topology(app,mongo,nets,port,rows or []))
+    provenance=collect(errors,'Imagem e processo Mongo',lambda:mongo_image(mongo)) if mongo else None
+    storage_lock=collect(errors,'Exclusao de acesso simultaneo ao volume',lambda:wiredtiger_lock(mongo)) if peer else None
     public=collect(errors,'Manifesto HTTPS',lambda:https('build-integrity.json'))
     if public is not None and (public.get('commit')!=expected or not public.get('files')):
         errors.append('Manifesto HTTPS: SHA ou arquivos divergentes')
-    if port and app and peer and not errors:
+    if port and app:
         direct=collect(errors,'Manifesto proxy',lambda:json.loads(run('curl','-q','-fsS','--max-time','10',
             '--noproxy','*','-H','Host: '+host,'http://127.0.0.1:'+port+'/build-integrity.json')))
         disk=collect(errors,'Manifesto disco',lambda:json.loads(run('docker','exec',app['Id'],'cat','/app/web/build-integrity.json')))
@@ -180,7 +365,8 @@ def identify():
     identity=(app['Id'],app['Image'],mongo['Id'],mongo['Image'],tuple(nets[n]['Id'] for n in NETWORKS),
               peer,port,sha(VHOST.read_bytes()),sha(json.dumps([app['Mounts'],mongo['Mounts'],
               app['NetworkSettings']['Networks'],mongo['NetworkSettings']['Networks']],sort_keys=True).encode()))
-    return app,mongo,peer,identity
+    old=history_record(rows)
+    return app,mongo,peer,identity+(old[0],old[4]['StartedAt'],old[4]['FinishedAt'],storage_lock,provenance)
 
 def main():
     import fcntl
@@ -209,13 +395,19 @@ def main():
     seed=collect(issues,'Assinaturas demo',lambda:json.loads((files/'demo.json').read_bytes()))
     proofs={cp:collect(issues,'Checkpoint '+cp,lambda:previous_checkpoint(Path('/var/backups/apollo-menu-'+cp)))
             for cp in CHECKPOINTS}
+    first,second=(proofs[cp] for cp in CHECKPOINTS)
+    if first and second and first['events_sha256'] not in second['predecessors']:
+        issues.append('Checkpoints: o segundo nao referencia o hash efetivo do primeiro')
+    for cp,proof in proofs.items():
+        if proof:print('Checkpoint',cp,proof['events_sha256'],', '.join(proof['phases']),flush=True)
     target=collect(issues,'Destino Final',identify)
     def capacity():
         require(shutil.disk_usage('/var/backups').free>2*1024**3,'menos de 2 GiB para o checkpoint')
         require(os.access('/var/backups',os.W_OK),'diretorio de checkpoint indisponivel')
     collect(issues,'Capacidade',capacity)
     def job(mode,base=None,backup=None,container=None):
-        call=script+'\ninvoke('+','.join(repr(x) for x in (mode,expected,seed,base,peer))+')'
+        provenance=identity[-1]
+        call=script+'\ninvoke('+','.join(repr(x) for x in (mode,expected,seed,base,peer,provenance))+')'
         flag='MENU_HASH='+sha(menu)
         if mode=='test':
             cmd=['docker','run','--rm','-i','--network','container:'+container,'--read-only','--cap-drop=ALL','--security-opt=no-new-privileges','-e',flag,'--entrypoint','python',app['Image']]
@@ -229,6 +421,13 @@ def main():
     if target and menu and script and seed is not None:
         app,mongo,peer,identity=target
         audit=collect(issues,'Catalogo e gravacoes parciais',lambda:job('audit'))
+        if audit:
+            for cp,proof in proofs.items():
+                if proof:
+                    def reconcile():
+                        outcome=reconcile_checkpoint(proof,audit,package_hash)
+                        print('Checkpoint reconciliado',cp,proof['events_sha256'],outcome,flush=True)
+                    collect(issues,'Reconciliacao '+cp,reconcile)
         if action in ('apply','preflight'):
             preview=collect(issues,'Plano somente leitura',lambda:job('preview'))
         if action in ('apply','preflight'):
@@ -239,7 +438,6 @@ def main():
         issues.append('Catalogo e backup nao consultados: identidade ou arquivos nao confirmados')
     if issues:
         raise RuntimeError('PRE-VALIDACAO BLOQUEADA:\n - '+'\n - '.join(issues))
-    for cp,digest in proofs.items():print('Checkpoint somente inicializacao',cp,digest,flush=True)
     print('PRE-VALIDACAO OK: '+json.dumps(audit),flush=True)
     if action=='preflight':return
     require(identify()[3]==identity,'destino mudou apos a pre-validacao')
@@ -265,7 +463,9 @@ def main():
     require(archive and sha(path.read_bytes())==sha(archive),'integridade')
     (root/'SHA256SUMS').write_text(sha(archive)+'  antes.zip\n')
     log('Backup verificado '+sha(archive))
-    tmp=run('docker','run','--network','none','--rm','-d','--memory=1g','--tmpfs','/data/db:rw,size=1g','--tmpfs','/data/configdb:rw,size=64m',mongo['Image'],'mongod','--bind_ip','127.0.0.1','--wiredTigerCacheSizeGB','0.25',*(['--replSet','private'] if action=='apply' else [])).decode().strip()
+    tmp=run('docker','run','--network','none','--rm','-d','--memory=1g','--tmpfs','/data/db:rw,size=1g','--tmpfs','/data/configdb:rw,size=64m',
+            '--entrypoint',identity[-1]['binary'],mongo['Image'],'--dbpath','/data/db','--bind_ip','127.0.0.1',
+            '--wiredTigerCacheSizeGB','0.25',*(['--replSet','private'] if action=='apply' else [])).decode().strip()
     try:
         if action=='apply':trial=job('test',backup=path.read_bytes(),container=tmp)
         else:
@@ -286,8 +486,10 @@ def main():
     require(job('monitor')['monitor']=='verified','backup deixou de ser valido')
     try:
         started=time.time()
+        require(identify()[3]==identity,'historico ou destino mudou antes da transacao')
         result=job('apply',trial['before'])
         require(all(result[k]==trial[k] for k in ('created','categories','updated','demo')),'simulacao divergiu')
+        require(identify()[3]==identity,'historico ou destino mudou durante a transacao')
         ready()
         log('Aplicacao '+json.dumps(result))
     except Exception:

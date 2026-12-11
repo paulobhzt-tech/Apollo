@@ -18,15 +18,19 @@ def fixtures():
             NetworkSettings=dict(Networks={internal:dict(NetworkID='n',IPAddress=ip)},Ports={}),
             Mounts=[],Image='sha256:'+str(n)*64)
     a,b=node(3),node(2)
+    b['Image']=h.MONGO_ID
     a['NetworkSettings']['Networks'][web]=dict(NetworkID='w',IPAddress='192.168.80.2')
     a['NetworkSettings']['Ports']={'10000/tcp':[dict(HostIp='127.0.0.1',HostPort='18080')]}
-    b['Mounts']=[dict(Source='/volumes/test',Destination='/data/db',Type='volume',RW=True)]
+    b['Mounts']=[dict(Source='/volumes/test',Destination='/data/db',Type='volume',RW=True,Name='p64383-final-data'),
+                 dict(Source='/volumes/config',Destination='/data/configdb',Type='volume',RW=True,Name='config')]
     def net(name,identity,containers):
         subnet,private=h.NETWORKS[name]
         return dict(Id=identity,Name=name,Driver='bridge',Internal=private,IPAM={'Config':[{'Subnet':subnet}]},Containers=containers)
     networks={internal:net(internal,'n',{str(i):dict(IPv4Address='192.168.64.%d/20'%i) for i in [2,3]}),
               web:net(web,'w',{'3':{'IPv4Address':'192.168.80.2/20'}})}
-    return a,b,networks,'18080',[]
+    state=dict(Status='exited',Running=False,Restarting=False,StartedAt='old-start',FinishedAt='old-end')
+    history=('1',h.MONGO_HISTORY,[dict(m) for m in b['Mounts']],{},state,{'Name':'no'})
+    return a,b,networks,'18080',[history]
 
 @pytest.mark.parametrize('url',[None,'','https://final.apollo-pdv.com','https://final.apollo-pdv.com/'])
 def test_ok(url):
@@ -60,11 +64,15 @@ def test_wrong_origin(value):
     lambda a,b,n,m:b['NetworkSettings']['Networks'].update(other={}),
     lambda a,b,n,m:b['NetworkSettings']['Networks']['p64383-final-net'].update(IPAddress='172.25.0.9'),
     lambda a,b,n,m:b['NetworkSettings']['Networks']['p64383-final-net'].update(NetworkID='other'),
-    lambda a,b,n,m:b['Config'].update(Image='unknown'),
+    lambda a,b,n,m:b.update(Name='/other-mongo'),
     lambda a,b,n,m:b['Mounts'].clear(),
-    lambda a,b,n,m:m.append(('other',[{'Source':'/volumes/test'}],{})),
-    lambda a,b,n,m:m.append(('other',[{'Source':'/volumes'}],{})),
-    lambda a,b,n,m:m.append(('other',[],{'80/tcp':[{'HostPort':'18080'}]}))])
+    lambda a,b,n,m:m.append(('other','/other',[{'Source':'/volumes/test'}],{},{},{})),
+    lambda a,b,n,m:m.append(('other','/other',[{'Source':'/volumes'}],{},{},{})),
+    lambda a,b,n,m:m.append(('other','/other',[],{'80/tcp':[{'HostPort':'18080'}]},{},{})),
+    lambda a,b,n,m:m[0][4].update(Status='running',Running=True),
+    lambda a,b,n,m:m[0][5].update(Name='always'),
+    lambda a,b,n,m:m[0][2][1].update(Name='foreign'),
+    lambda a,b,n,m:m[0][2].append(dict(Source='/volumes/test',Destination='/wrong',Type='volume',RW=True,Name='p64383-final-data'))])
 def test_isolation(change):
     a,b,n,p,m=fixtures()
     change(a,b,n,m)
@@ -78,6 +86,28 @@ def test_topology_consolidates():
     with pytest.raises(RuntimeError,match='redes do Mongo.*membros inesperados.*mongo exposto'):
         h.topology(a,b,n,p,m)
 
+def test_other_container_named_in_mount_conflict():
+    a,b,n,p,m=fixtures()
+    conflict=dict(b['Mounts'][0],Destination='/foreign-db')
+    m.append(('unrelated','/producao',[conflict],{},{},{}))
+    with pytest.raises(RuntimeError,match=r'sobreposicao: .*p64383-final-mongo.* /data/db .*producao.* /foreign-db'):
+        h.topology(a,b,n,p,m)
+
+def test_historical_checkpoint_requires_matching_live_evidence():
+    proof=dict(write_possible=True,baseline={'products':'before'},package='a'*64)
+    assert 'sem escrita residual' in h.reconcile_checkpoint(proof,{'state':'absent','baseline':proof['baseline']},'a'*64)
+    with pytest.raises(RuntimeError,match='possivel escrita'):
+        h.reconcile_checkpoint(proof,{'state':'absent','baseline':{'products':'changed'}},'a'*64)
+
+def test_mongo_digest_is_not_a_name_heuristic():
+    _,mongo,*_=fixtures()
+    mongo['Config']['Image']=h.MONGO_ID
+    inspected={'Id':h.MONGO_ID,'RootFS':{'Layers':['sha256:'+'a'*64]}}
+    with patch.object(h,'run',side_effect=[json.dumps([inspected]).encode(),b'/usr/bin/mongod\n',b'db version v7.0.45\n']):
+        assert h.mongo_image(mongo)['version']==h.MONGO_VERSION
+    mongo['Image']='sha256:'+'a'*64
+    with pytest.raises(RuntimeError,match='ID imutavel'):h.mongo_image(mongo)
+
 @pytest.mark.parametrize('v,d',[(vhost,''),(vhost,dump.replace('443','80')),(vhost,dump.replace('zz-','other-')),
     (vhost.replace('final.',''),dump),(vhost.replace('127.0.0.1','other'),dump),
     (vhost.replace('ProxyPass','ServerAlias other\nProxyPass'),dump),
@@ -90,7 +120,11 @@ def test_checkpoint(tmp_path):
     with pytest.raises(RuntimeError):h.previous_checkpoint(tmp_path)
     event=tmp_path/'events'
     event.write_text('123 Checkpoint '+str(tmp_path)+'\n')
-    assert h.previous_checkpoint(tmp_path)==h.sha(event.read_bytes())
+    assert h.previous_checkpoint(tmp_path)['events_sha256']==h.sha(event.read_bytes())
+    event.write_text('123 Checkpoint '+str(tmp_path)+'\n124 APP_URL confere\n')
+    assert not h.previous_checkpoint(tmp_path)['write_possible']
+    event.write_text('1797027284 Checkpoint '+str(tmp_path)+'\n1797027284 Checkpoint anterior somente inicializacao 44fd44b2b698a532786952a3bcd899f79cfe8b8a4f4bb982277f8c31020599d5\n')
+    assert h.previous_checkpoint(tmp_path)['predecessors']==['44fd44b2b698a532786952a3bcd899f79cfe8b8a4f4bb982277f8c31020599d5']
     (tmp_path/'antes.zip').touch()
     with pytest.raises(RuntimeError):h.previous_checkpoint(tmp_path)
     event.write_text('123 Checkpoint other\n')
@@ -104,14 +138,19 @@ def test_chain(tmp_path,bad):
         return dict(commit='x' if bad in (which,'all') else h.expected,files={'index.html':'a'})
     def run(*args,**kw):
         if args[0]=='curl':value=manifest('direct')
-        elif args[1]=='exec':value=manifest('disk')
+        elif args[1]=='image':value=[{'Id':b['Image'],'RootFS':{'Layers':[b['Image']]}}]
+        elif args[1]=='exec':
+            if args[-1]=='--version':return b'db version v7.0.45\n'
+            if args[3]=='sh':return b'/usr/bin/mongod\n'
+            value=manifest('disk')
         elif args[1]=='network':value=[n[args[-1]]]
-        elif args[1]=='ps':return b'2\n3'
-        elif '--format' in args:return b'["2",[],{}]\n["3",[],{}]'
+        elif args[1]=='ps':return b'1\n2\n3'
+        elif '--format' in args:return ('\n'.join(json.dumps(row) for row in
+            [*m,('2','/p64383-final-mongo',b['Mounts'],{},{},{}),('3','/p64383-final-app',[],{},{},{})])).encode()
         else:value=[a if args[-1]=='p64383-final-app' else b]
         return json.dumps(value).encode()
     active=f'port 443 namevhost final.apollo-pdv.com ({cfg}:1)'
-    with patch.object(h,'VHOST',cfg),patch.object(h,'https',return_value=manifest('https')),patch.object(h,'run',run),patch.object(h.sp,'run',return_value=SimpleNamespace(stdout=active.encode())):
+    with patch.object(h,'VHOST',cfg),patch.object(h,'https',return_value=manifest('https')),patch.object(h,'run',run),patch.object(h,'wiredtiger_lock',return_value=('101',10,20)),patch.object(h.sp,'run',return_value=SimpleNamespace(stdout=active.encode())):
         if bad:
             with pytest.raises(RuntimeError):h.identify()
         else:assert h.identify()[2]=='192.168.64.2'
@@ -144,8 +183,10 @@ def test_mongo_and_monitor(tmp_path,monkeypatch,bad):
     monkeypatch.setenv('MONGO_URL','mongodb://mongo:27017/'+('other' if bad=='uri' else 'apollo_final'))
     monkeypatch.setenv('DB_NAME','apollo_prod' if bad=='database' else 'apollo_final')
     cl=MagicMock()
-    cl.admin.command.return_value=dict(isWritablePrimary=bad!='primary',setName=None if bad=='set' else 'rs',hosts=['m','o'] if bad=='peers' else ['m'])
-    cl.list_database_names.return_value=['apollo_final','admin']+(['other'] if bad=='other' else [])
+    cl.admin.command.side_effect=lambda command,**kwargs: (
+        dict(isWritablePrimary=bad!='primary',setName=None if bad=='set' else 'rs',
+             hosts=['m','o'] if bad=='peers' else ['m']) if command=='hello' else
+        {'databases':[{'name':n} for n in ['apollo_final','admin']+(['other'] if bad=='other' else [])]})
     cl.__getitem__.return_value.list_collection_names.return_value=[] if bad=='collections' else ['products','employees','environments','categories']
     address='172.25.0.9' if bad=='dns' else '172.25.0.3'
     with patch.object(e,'MongoClient',return_value=cl),patch.object(e.Path,'read_bytes',side_effect=[json.dumps(dict(commit='wrong' if bad=='build' else h.expected)).encode(),monitor.read_bytes()]),patch('socket.getaddrinfo',return_value=[(0,0,0,'',(address,27017))]),patch('builtins.print') as out:
