@@ -291,12 +291,14 @@ async def register_standalone_purchase(body, user, purchase_id, expected, verify
 
 def purchase_quantity_and_cost(body: PurchaseIn, stock_unit: str) -> tuple[float, float, float]:
     input_unit = body.input_unit or stock_unit
-    if input_unit in ("pacote", "caixa"):
+    if input_unit == "barril" and stock_unit not in ("L", "ml"):
+        raise HTTPException(400, "Barril exige insumo em litros ou mililitros")
+    if input_unit in ("pacote", "caixa", "barril"):
         if body.package_qty is None or not body.qty.is_integer():
             raise HTTPException(400, "Informe uma quantidade inteira de embalagens e o conteúdo por embalagem")
         factor = Decimal(str(body.package_qty))
     elif body.package_qty is not None:
-        raise HTTPException(400, "Conteúdo por embalagem exige pacote ou caixa")
+        raise HTTPException(400, "Conteúdo por embalagem exige pacote, caixa ou barril")
     elif input_unit == stock_unit:
         factor = Decimal(1)
     else:
