@@ -24,6 +24,9 @@ export default defineConfig({
   use: {
     baseURL: endpoint.origin,
     browserName: browser,
+    // Keep HTTP fault injection observable by Playwright across browser engines.
+    // PWA/service-worker behavior is validated separately, not in this network-mocking suite.
+    serviceWorkers: "block",
     channel: process.env.APOLLO_QA_CHANNEL || undefined,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
