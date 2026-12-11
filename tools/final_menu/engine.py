@@ -129,6 +129,31 @@ def migrate(db,zdata,seed,baseline=None,undo=False):
     if not undo:guard({k:signature(db[k].find()) for k in tables}==report['after'],'postcommit drift')
     return report
 
+def audit_batch(db,data):
+    guard(sha(data)==os.environ['MENU_HASH'],'hash')
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        w=json.loads(z.read('catalogo.json'))
+    guard(w['sha256']==sha(canon(w['plan'])),'manifest')
+    docs=w['plan']['documents']
+    products=docs['products']
+    guard((len(products),sum(bool(x['image']) for x in products),len(docs['categories']),len(docs['environments']))==(207,117,11,2),'counts')
+    ids=[p['id'] for p in products]
+    codes=[p['code'] for p in products]
+    guard(len(set(ids))==len(set(codes))==207,'duplicate source')
+    prior=db.apollo_catalog_checkpoints.find_one({'_id':sha(data)})
+    state=prior['state'] if prior else 'absent'
+    guard(state in ('absent','reverted','applied'),'journal unknown')
+    hits=db.products.count_documents({'$or':[{'id':{'$in':ids}},{'code':{'$in':codes}},{'barcode':{'$in':codes}}]})
+    cats=db.categories.count_documents({'id':{'$in':[c['id'] for c in docs['categories']]}})
+    if state=='applied':
+        guard(hits==207 and prior['after']=={k:signature(db[k].find()) for k in ('products','categories','environments')},'catalog drift')
+    elif hits or cats:
+        # A previous, different, committed lot can be updated only from its exact post-state.
+        last=db.apollo_catalog_checkpoints.find_one({'state':'applied','after.products':signature(db.products.find())})
+        guard(last and last['after']=={k:signature(db[k].find()) for k in ('products','categories','environments')},'partial import or untracked collision')
+        state='tracked predecessor'
+    return dict(state=state,products=hits,categories=cats)
+
 def invoke(mode,expected,seed,baseline,peer):
     import socket,time
     if mode=='test':
@@ -153,6 +178,8 @@ def invoke(mode,expected,seed,baseline,peer):
         db=client[name];info=client.admin.command('hello')
         guard(info.get('isWritablePrimary') and info.get('setName') and len(info.get('hosts',[]))==1,'replica')
         guard(set(client.list_database_names())<={'admin','config','local',name} and {'categories','products','environments','employees'}<=set(db.list_collection_names()),'database isolation')
+        if mode=='audit':
+            print(json.dumps(audit_batch(db,sys.stdin.buffer.read())));return
         if mode=='monitor':
             import datetime as dt
             path=os.environ.get('APOLLO_CLOUD_BACKUP_STATUS_FILE')

@@ -23,6 +23,94 @@ def ready():
     require(https('build-integrity.json')['commit']==expected,'SHA incorreto')
 def env(x):
     return dict(s.split('=',1) for s in x['Config']['Env'] if '=' in s)
+VHOST=Path('/etc/httpd/conf.d/zz-apollo-p64383-final-https.conf')
+def previous_checkpoint(path):
+    require(path.is_dir() and not path.is_symlink(),'checkpoint anterior ausente')
+    entries=list(path.iterdir())
+    require(len(entries)==1 and entries[0].name=='events' and not entries[0].is_symlink()
+            and entries[0].is_file() and entries[0].stat().st_size<1024,'checkpoint anterior inesperado')
+    require(re.fullmatch(r'[0-9]+ Checkpoint '+re.escape(str(path))+r'\n?',entries[0].read_text()),
+            'checkpoint anterior avancou')
+    return sha(entries[0].read_bytes())
+
+def proxy_port(text,dump):
+    lines=[s.strip() for s in text.splitlines() if s.strip() and not s.lstrip().startswith('#')]
+    text='\n'.join(lines)
+    blocks=re.findall(r'(?ims)^<VirtualHost\s+[^>]*:443\s*>(.*?)^</VirtualHost>',text)
+    require(len(blocks)==1 and len(re.findall(r'(?im)<VirtualHost\s',text))==1,'vhost ambiguo')
+    block=blocks[0]
+    require(re.findall(r'(?im)^ServerName[ \t]+(\S+)',block) in ([host],[host+':443'])
+            and not re.search(r'(?im)^(ServerAlias|Include|IncludeOptional)\s',block),'vhost divergente')
+    active=[s for s in dump.splitlines() if re.search(r'(?<![\w.-])'+re.escape(host)+r'\s',s) and re.search(r'\b443\b',s)]
+    require(active and all('('+str(VHOST)+':' in s for s in active),'vhost 443 nao confirmado')
+    routes=re.findall(r'(?im)^ProxyPass(?:Match)?[ \t]+(.+)$',block)
+    ports=[]
+    for route in routes:
+        if route.rstrip().endswith('!'):continue
+        destinations=re.findall(r'(?i)http://(?:localhost|127\.0\.0\.1):(\d+)(?=/|\s|["\']|$)',route)
+        require(len(destinations)==1,'proxy nao local ou indireto')
+        ports.extend(destinations)
+    require(len(set(ports))==1,'proxy ambiguo')
+    return ports[0]
+
+def topology(app,mongo,network,port,mounts):
+    import ipaddress
+    require(app['Name']=='/p64383-final-app' and app['State']['Running'] and mongo['State']['Running'],'container inesperado')
+    cfg=env(app)
+    if cfg.get('APP_URL'):
+        require(cfg['APP_URL'] in ('https://'+host,'https://'+host+'/'),'APP_URL divergente')
+    for key in ('APOLLO_HOMOLOGATION_SHA','APOLLO_SOURCE_COMMIT'):
+        require(not cfg.get(key) or cfg[key]==expected,'SHA declarado divergente')
+    require(cfg.get('SERVE_FRONTEND_DIR','/app/web')=='/app/web','diretorio web divergente')
+    name=cfg.get('DB_NAME','')
+    require(re.fullmatch(r'apollo_[a-z0-9_]+',name) and 'prod' not in name
+            and set(name.split('_')) & {'lab','final','homolog','homologacao'},'base sem marcador de isolamento')
+    bindings=[(k,p) for k,entries in app['NetworkSettings']['Ports'].items() for p in entries or []]
+    require(bindings==[(cfg.get('PORT','10000')+'/tcp',{'HostIp':'127.0.0.1','HostPort':port})],'vinculo de porta divergente')
+    require(network['Driver']=='bridge' and network['Name']!='bridge' and
+            set(network['Containers'])=={app['Id'],mongo['Id']} and app['Id']!=mongo['Id'],'rede nao exclusiva')
+    for x in (app,mongo):
+        nets=x['NetworkSettings']['Networks']
+        require(list(nets)==[network['Name']] and nets[network['Name']]['NetworkID']==network['Id'],'rede divergente')
+        address=nets[network['Name']]['IPAddress']
+        require(ipaddress.ip_address(address).is_private and not ipaddress.ip_address(address).is_loopback and
+                network['Containers'][x['Id']]['IPv4Address'].split('/')[0]==address,'IP divergente')
+    require(not any(mongo['NetworkSettings']['Ports'].values()),'mongo exposto')
+    require('mongo' in mongo['Config']['Image'].lower() or any(
+        os.path.basename(x)=='mongod' for x in mongo['Config'].get('Cmd') or []),'imagem Mongo desconhecida')
+    paths=[m['Source'] for m in mongo['Mounts'] if m['Destination']=='/data/db']
+    require(len(paths)==1 and paths[0].startswith('/') and paths[0]!='/','volume Mongo ausente')
+    for ident,attached in mounts:
+        if ident==mongo['Id']:continue
+        for m in attached or []:
+            src=m.get('Source','')
+            if src.startswith('/'):
+                require(os.path.commonpath([paths[0],src]) not in (paths[0],src),'volume compartilhado')
+    return address
+
+def identify():
+    dump=sp.run(['httpd','-S'],stdout=sp.PIPE,stderr=sp.STDOUT,timeout=20,check=True).stdout.decode()
+    port=proxy_port(VHOST.read_text(),dump)
+    app=json.loads(run('docker','inspect','--type','container','p64383-final-app'))[0]
+    nets=app['NetworkSettings']['Networks']
+    require(len(nets)==1,'multiplas redes no app')
+    network=json.loads(run('docker','network','inspect',next(iter(nets.values()))['NetworkID']))[0]
+    peers=set(network['Containers'])-{app['Id']}
+    require(len(peers)==1,'pares da rede divergentes')
+    mongo=json.loads(run('docker','inspect','--type','container',peers.pop()))[0]
+    ids=run('docker','ps','-aq','--no-trunc').decode().split()
+    require(app['Id'] in ids and mongo['Id'] in ids,'containers mudaram')
+    mounts=[json.loads(line) for line in run('docker','inspect','--type','container','--format',
+        '[{{json .Id}},{{json .Mounts}}]',*ids).splitlines()]
+    peer=topology(app,mongo,network,port,mounts)
+    direct=json.loads(run('curl','-q','-fsS','--max-time','10','--noproxy','*','-H','Host: '+host,
+                          'http://127.0.0.1:'+port+'/build-integrity.json'))
+    disk=json.loads(run('docker','exec',app['Id'],'cat','/app/web/build-integrity.json'))
+    require(direct==disk==https('build-integrity.json') and disk.get('commit')==expected and disk.get('files'),
+            'manifestos HTTPS proxy e disco divergentes')
+    identity=(app['Id'],app['Image'],mongo['Id'],mongo['Image'],network['Id'],peer,port,sha(VHOST.read_bytes()))
+    return app,mongo,peer,identity
+
 def main():
     global root
     lock=open('/run/apollo-catalogo-final.lock','a')
@@ -39,29 +127,12 @@ def main():
                 all(not i.flag_bits & 1 for i in z.infolist()) and z.testzip() is None,'ZIP de dados invalido')
     script=(files/'engine.py').read_text(encoding='utf-8')
     seed=json.loads((files/'demo.json').read_bytes())
-    v=Path('/etc/httpd/conf.d/zz-apollo-p64383-final-https.conf').read_text()
-    require(re.search(r'(?im)^\s*ServerName\s+final\.apollo-pdv\.com\s*$',v),'vhost')
-    ports=set(re.findall(r'(?im)^\s*ProxyPass(?:Match)?\s+[^\n]*?https?://(?:localhost|127\.0\.0\.1):(\d+)',v))
-    require(len(ports)==1,'proxy ambiguo')
-    ids=run('docker','ps','-q','--no-trunc').decode().split()
-    containers=json.loads(run('docker','inspect',*ids))
-    apps=[c for c in containers if any(p['HostPort'] in ports and p['HostIp']=='127.0.0.1' for mappings in c['NetworkSettings']['Ports'].values() for p in mappings or [])]
-    require(len(apps)==1,'app ambiguo')
-    app=apps[0]
-    require(env(app).get('APP_URL','').rstrip('/')=='https://'+host,'APP_URL divergente')
-    nets=app['NetworkSettings']['Networks']
-    require(len(nets)==1,'rede compartilhada')
-    net=next(iter(nets))
-    peers=[c for c in containers if net in c['NetworkSettings']['Networks'] and c!=app]
-    require(len(peers)==1 and 'mongo' in peers[0]['Config']['Image'].lower(),'mongo nao exclusivo')
-    mongo=peers[0]
-    require(len(mongo['NetworkSettings']['Networks'])==1 and not any(mongo['NetworkSettings']['Ports'].values()),'mongo exposto')
-    paths={m['Source'] for m in mongo['Mounts'] if m['Destination']=='/data/db'}
-    require(paths and not any(m['Source'] in paths for c in containers if c!=mongo for m in c['Mounts']),'volume nao exclusivo')
-    peer=mongo['NetworkSettings']['Networks'][net]['IPAddress']
-    log('Build '+expected+' DB '+env(app)['DB_NAME'] if re.fullmatch(r'apollo_[a-z0-9_]+',env(app)['DB_NAME']) else 'DB inesperada')
+    old=Path('/var/backups/apollo-menu-'+previous)
+    log('Checkpoint anterior somente inicializacao '+previous_checkpoint(old))
+    app,mongo,peer,identity=identify()
+    log('Final confirmado por vhost 443, porta local, rede, volume e manifestos '+expected)
+    log('APP_URL '+('confere' if env(app).get('APP_URL') else 'ausente')+' DB '+env(app)['DB_NAME'])
     log('Pacote '+sha(menu))
-    require(re.fullmatch(r'apollo_[a-z0-9_]*(lab|final|homolog)[a-z0-9_]*',env(app)['DB_NAME']) and 'prod' not in env(app)['DB_NAME'],'nome da base nao comprova isolamento')
     def job(mode,base=None,backup=None,container=None):
         call=script+'\ninvoke('+','.join(repr(x) for x in (mode,expected,seed,base,peer))+')'
         flag='MENU_HASH='+sha(menu)
@@ -73,6 +144,10 @@ def main():
         res=run(*cmd,'-c',call,input=inp)
         return res if mode=='backup' else json.loads(res)
     require(shutil.disk_usage(str(root)).free>2*1024**3,'espaco')
+    audit=job('audit')
+    log('Estado anterior '+json.dumps(audit))
+    if action=='apply' and audit['state']=='applied':
+        log('Lote ja aplicado e conferido. Sem nova escrita.');return
     if action=='apply':
         state=job('monitor')
         log('Monitor externo '+json.dumps(state))
@@ -94,12 +169,13 @@ def main():
         run('docker','stop',tmp)
     log('Restauracao isolada OK')
     ready()
+    require(identify()[3]==identity,'destino mudou durante o ensaio')
     if action=='undo':
         log(str(job('undo')));return
     log('Simulacao '+json.dumps(trial))
-    require(all(trial.get('auto_print',{}).values()),'impressao automatica desativada no destino')
-    if trial.get('replay'):
-        require(job('apply',trial['before']).get('replay'),'replay');log('Lote ja aplicado');return
+    require(trial.get('replay') or trial.get('auto_print')=={'cozinha':True,'bar':True},'impressao automatica desativada no destino')
+    require(not trial.get('replay'),'lote alterado durante o ensaio')
+    require(job('monitor')['monitor']=='verified','backup deixou de ser valido')
     try:
         started=time.time()
         result=job('apply',trial['before'])
@@ -108,7 +184,11 @@ def main():
         log('Aplicacao '+json.dumps(result))
     except Exception:
         log('Falha na aplicacao. Tentando retorno condicionado ao estado do lote.')
-        log(str(job('undo')))
+        require(identify()[3]==identity,'destino alterado. Verificar checkpoint antes do retorno')
+        if job('audit')['state']=='applied':
+            log(str(job('undo')))
+        else:
+            log('Sem lote confirmado para reverter')
         raise
     for _ in range(61):
         try:
@@ -122,7 +202,8 @@ def main():
 if __name__=='__main__':
     expected='96b41ee8acfc375abadafba946e6bb1e3b60b71a'
     host='final.apollo-pdv.com'
-    package_hash,action=sys.argv[1:]
+    package_hash,action,previous=sys.argv[1:]
+    require(re.fullmatch("[a-f0-9]{32}",previous),"checkpoint invalido")
     require(action in ('apply','undo') and re.fullmatch('[a-f0-9]{64}',package_hash),'modo')
     root=Path('/var/backups/apollo-menu-'+uuid.uuid4().hex)
     main()
