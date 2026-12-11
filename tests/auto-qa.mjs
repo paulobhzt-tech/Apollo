@@ -100,6 +100,21 @@ try {
           "kds_workflow"].map(name => "/app/qa-tests/test_" + name + ".py"),
       ], { stdio: "inherit", timeout: 180_000, label: "Backend" });
     });
+    await stage("Integração: transações, pagamentos parciais e concorrência", () => docker([
+      "exec", "-e", "DB_NAME=apollo_partial_ci_" + run, "-e", "APOLLO_CASH_MODE=shared", app,
+      "python", "-m", "pytest", "-q", "-n", "0",
+      "/app/qa-tests/test_partial_payment_integration.py", "/app/qa-tests/test_table_merge_integration.py",
+    ], { stdio: "inherit", timeout: 180_000, label: "Integração financeira" }));
+    await stage("Integração: MFA, Smart Sync e protocolo de impressão", () => docker([
+      "exec", "-e", "DB_NAME=apollo_restore_test_qa_" + run, app,
+      "python", "-m", "pytest", "-q", "-n", "0",
+      "/app/qa-tests/test_admin_mfa_integration.py", "/app/qa-tests/test_smart_sync_integration.py",
+      "/app/qa-tests/test_print_queue_integration.py",
+    ], { stdio: "inherit", timeout: 180_000, label: "Integração operacional" }));
+    await stage("Integração: restauração em um banco inicialmente vazio", () => docker([
+      "exec", "-e", "DB_NAME=apollo_restore_test_empty_" + run, "-e", "APOLLO_ALLOW_DISPOSABLE_RESTORE=1", app,
+      "python", "-m", "pytest", "-q", "-n", "0", "/app/qa-tests/test_restore_disposable_integration.py",
+    ], { stdio: "inherit", timeout: 180_000, label: "Restauração isolada" }));
     await stage("Desktop: fila, persistência e impressão virtual", () => invoke(process.execPath, [
       "--test", "desktop/thermal-print.test.js", "desktop/scripts/durable-store.test.js",
       "desktop/scripts/server-connection.test.js", "desktop/scripts/exit-queue.test.js",

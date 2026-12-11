@@ -99,12 +99,13 @@ export default function Mesas() {
   const { data: me } = useMe();
   const setupMode = useQuery({
     queryKey: ["table-setup-mode"],
-    queryFn: async ({ signal }) => {
-      const response = await fetch("/__gestao/operacao-bloqueada.json", { signal, cache: "no-store" });
+    queryFn: ({ signal }) => withRequestTimeout(async (requestSignal) => {
+      const response = await fetch("/__gestao/operacao-bloqueada.json", { signal: requestSignal, cache: "no-store" });
       if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return null;
       const value = await response.json() as { code?: unknown; detail?: unknown };
       return value?.code === "GESTAO_CONFIGURACAO" && typeof value.detail === "string" ? value.detail : null;
-    },
+    }, 2000, signal),
+    networkMode: "always",
     retry: false,
   });
   const workspaceLocked = setupMode.isPending || Boolean(setupMode.data);

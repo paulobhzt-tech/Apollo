@@ -49,6 +49,7 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
 });
 
 test("o 403 de configuração apresenta a orientação do proxy", async ({ page }) => {
+  await page.route("**/__gestao/operacao-bloqueada.json", route => route.abort());
   await page.goto("/login");
   await submitFictitiousPassword(page, "p40garcom");
   await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
