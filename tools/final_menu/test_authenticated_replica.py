@@ -42,7 +42,7 @@ def test_real_limited_account_with_separate_admin():
     with MongoClient(uri) as app:
         for cmd in ("listDatabases", "getCmdLineOpts"):
             options = {"authorizedDatabases": False} if cmd == "listDatabases" else {}
-            with pytest.raises(OperationFailure, match="not authorized") as exc:
+            with pytest.raises(OperationFailure) as exc:
                 app.admin.command(cmd, **options)
             assert exc.value.code == 13
     process={"version":root.admin.command("buildInfo")["version"],"git_version":None}
