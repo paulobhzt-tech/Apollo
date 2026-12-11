@@ -29,6 +29,7 @@ let createdDrillDb = false;
 let createdDrillNetwork = false;
 let restaurant;
 let browserStats;
+let controlStats;
 mkdirSync(output, { recursive: true });
 
 function invoke(bin, args, options = {}) {
@@ -121,6 +122,7 @@ try {
     env.APOLLO_E2E_BASE_URL = env.APOLLO_QA_ENDPOINT;
     env.APOLLO_QA_FIXTURE_CONTAINER = app;
     delete env.APOLLO_P647_SIDE;
+    delete env.APOLLO_P6422_BASELINE;
     await waitFor(async () => {
       try {
         const res = await fetch(env.APOLLO_QA_ENDPOINT + "/api/health/ready", { signal: AbortSignal.timeout(2000) });
@@ -224,8 +226,13 @@ try {
       catch (error) { stages.push({ name: label, status: "failed", detail: error.message }); }
     }
   }
+  try {
+    const inventory = JSON.parse(readFileSync(path.join(output, "controles.json"), "utf8"));
+    controlStats = { routesDeclared: inventory.routesDeclared.length,
+      routesCatalogued: inventory.catalog.length, instances: inventory.totalControls };
+  } catch { /* A browser failure can prevent inventory creation. */ }
   const passed = stages.every(item => item.status === "passed");
-  const report = { sha: code, run, browser: process.env.APOLLO_QA_BROWSER ?? "chromium", passed, stages, browserStats, backendStats, restaurant };
+  const report = { sha: code, run, browser: process.env.APOLLO_QA_BROWSER ?? "chromium", passed, stages, browserStats, backendStats, controlStats, restaurant };
   writeFileSync(path.join(output, "resultado.json"), JSON.stringify(report, null, 2) + "\n");
   writeFileSync(path.join(output, "resultado.md"), [
     "# APOLLO QA REPORT", "", `SHA: ${code}`, "",
@@ -256,7 +263,7 @@ try {
       `<p>${escape(restaurant.paid_orders)} pedidos pagos. Diferenças por caixa em reais: ${escape(restaurant.cash_difference_brl.join(", "))}.</p>`] : []),
     '<p><a href="resultado.json">Resultado JSON</a> · <a href="resultado.md">Resumo Markdown</a> · <a href="SHA256SUMS.txt">Manifesto SHA-256</a></p></html>',
   ].join("\n") + "\n");
-  const manifest = ["resultado.json", "resultado.md", "index.html"].map(file =>
+  const manifest = ["resultado.json", "resultado.md", "index.html", ...(controlStats ? ["controles.json"] : [])].map(file =>
     createHash("sha256").update(readFileSync(path.join(output, file))).digest("hex") + "  " + file);
   writeFileSync(path.join(output, "SHA256SUMS.txt"), manifest.join("\n") + "\n");
   console.log(JSON.stringify(report));

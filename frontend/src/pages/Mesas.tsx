@@ -468,10 +468,10 @@ function NewTableForm({ kind, existing, onClose }: { kind: Kind; existing: Table
     <>
       <DialogHeader><DialogTitle className="font-heading text-white">Nova {kind}</DialogTitle></DialogHeader>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label className="text-xs text-zinc-400">Número inicial</Label><Input value={num} inputMode="numeric" onChange={(e) => setNum(e.target.value.replace(/\D/g, ""))} className="mt-1 font-mono" data-testid="new-table-number" /></div>
-        <div><Label className="text-xs text-zinc-400">Quantidade</Label><Input value={qty} inputMode="numeric" onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} className="mt-1 font-mono" data-testid="new-table-qty" /></div>
-        <div className="col-span-2"><Label className="text-xs text-zinc-400">Nome (opcional)</Label><Input value={name} placeholder={kind === "mesa" ? "Ex: Varanda, Salão VIP" : "Ex: Balcão bar"} onChange={(e) => setName(e.target.value)} className="mt-1" data-testid="new-table-name" /></div>
-        {kind === "mesa" && <div><Label className="text-xs text-zinc-400">Lugares</Label><Input value={seats} inputMode="numeric" onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))} className="mt-1 font-mono" data-testid="new-table-seats" /></div>}
+        <div><Label htmlFor="new-table-number" className="text-xs text-zinc-400">Número inicial</Label><Input id="new-table-number" value={num} inputMode="numeric" onChange={(e) => setNum(e.target.value.replace(/\D/g, ""))} className="mt-1 font-mono" data-testid="new-table-number" /></div>
+        <div><Label htmlFor="new-table-qty" className="text-xs text-zinc-400">Quantidade</Label><Input id="new-table-qty" value={qty} inputMode="numeric" onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} className="mt-1 font-mono" data-testid="new-table-qty" /></div>
+        <div className="col-span-2"><Label htmlFor="new-table-name" className="text-xs text-zinc-400">Nome (opcional)</Label><Input id="new-table-name" value={name} placeholder={kind === "mesa" ? "Ex: Varanda, Salão VIP" : "Ex: Balcão bar"} onChange={(e) => setName(e.target.value)} className="mt-1" data-testid="new-table-name" /></div>
+        {kind === "mesa" && <div><Label htmlFor="new-table-seats" className="text-xs text-zinc-400">Lugares</Label><Input id="new-table-seats" value={seats} inputMode="numeric" onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))} className="mt-1 font-mono" data-testid="new-table-seats" /></div>}
       </div>
       <Button disabled={!Number(num) || create.isPending} onClick={() => create.mutate()} data-testid="new-table-save">
         {create.isPending ? "Criando…" : `Criar ${Number(qty) > 1 ? `${qty} ${kind}s` : kind}`}
@@ -497,7 +497,7 @@ function RenameRow({ table, canDelete, onDeleted }: { table: Table; canDelete: b
       <Input aria-label="Nome da mesa ou salão" className="min-w-0 grow basis-[12rem]" value={name} placeholder={`Nome da ${table.kind} (ex: Varanda, João)`} onChange={(e) => setName(e.target.value)} data-testid="table-rename-input" />
       <Button variant="outline" disabled={name === table.name || save.isPending} onClick={() => save.mutate()} data-testid="table-rename-save"><Pencil className="size-4" /> Salvar</Button>
       {canDelete && !table.order_id && (
-        <Button variant="ghost" onClick={() => window.confirm(`Excluir ${tableLabel(table)}?`) && del.mutate()} data-testid="table-delete-button"><Trash2 className="size-4" /></Button>
+        <Button variant="ghost" aria-label={`Excluir ${tableLabel(table)}`} onClick={() => window.confirm(`Excluir ${tableLabel(table)}?`) && del.mutate()} data-testid="table-delete-button"><Trash2 className="size-4" /></Button>
       )}
     </div>
   );

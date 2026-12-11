@@ -4,7 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
-import { confirmFictitiousEnrollment, resetFictitiousAdmin, submitFictitiousPassword } from "./fictitious-mfa";
+import { confirmFictitiousEnrollment, resetFictitiousAdmin, signInFixture, submitFictitiousPassword } from "./fictitious-mfa";
 
 const source = readFileSync(path.resolve(__dirname, "../../frontend/src/App.tsx"), "utf8");
 const routes = [...new Set([...source.matchAll(/<Route\s+path="(\/[^"]*)"/g)].map(m => m[1]))];
@@ -202,4 +202,33 @@ test("mesa, balcão e estoque reconciliam com o fechamento fictício", async ({ 
       orderTickets: 1, tableOpeningStatus: opened.status() }),
     contentType: "application/json",
   });
+});
+
+
+test("cadastra, edita, cancela e confirma a exclusão de uma mesa fictícia", async ({ page }) => {
+  await page.goto("/login");
+  await signInFixture(page);
+  await page.goto("/mesas");
+  await page.getByTestId("new-table-open-button").click();
+  const create = page.getByTestId("new-table-dialog");
+  await create.getByLabel("Número inicial").fill("88381");
+  await create.getByLabel("Quantidade").fill("1");
+  await create.getByLabel("Nome (opcional)").fill("Mesa fictícia QA");
+  await create.getByLabel("Lugares").fill("6");
+  await create.getByTestId("new-table-save").click();
+  await expect(create).toBeHidden();
+  const card = page.getByTestId("table-card-88381");
+  await expect(card).toContainText("Mesa fictícia QA");
+  await card.click();
+  const editor = page.getByTestId("table-sheet");
+  await editor.getByLabel("Nome da mesa ou salão").fill("Mesa fictícia revisada");
+  await editor.getByTestId("table-rename-save").click();
+  const remove = editor.getByRole("button", { name: /Excluir Mesa 88381.*revisada/ });
+  await expect(remove).toBeVisible();
+  page.once("dialog", dialog => dialog.dismiss());
+  await remove.click();
+  await expect(editor).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await remove.click();
+  await expect(card).toHaveCount(0);
 });
