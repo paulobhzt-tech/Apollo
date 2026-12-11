@@ -32,7 +32,7 @@ if ($externalIssues) {
     $mode = 'preflight'
 }
 $digests = [ordered]@{
-    'host.py' = 'afdb377c509f308b9e6a936389f9941163c02fa75c2cd7cbabda4f50544bacb2'
+    'host.py' = '5a54e9b94224eecf84d0ee38482e57f47d2eda668c86a3976a172f21684fa6ee'
     'engine.py' = '5fbbb8c5eab936e831ebec9c09b067917df98289d1feead4f04b8cef87fd1384'
     'demo.json' = '7567992e3d7b02add3823102ae7d680ab02e4d9e973c493eb94d88a52842718a'
     'dados.zip' = $Hash
@@ -61,7 +61,7 @@ foreach ($name in $digests.Keys) {
 $remote += "python3 -I host.py $Hash $mode"
 $cmd = "if test `$(id -u) = 0; then P=; else P='sudo -n'; fi; `$P sh -c '$remote'"
 $log = Join-Path $PSScriptRoot ("evidencia-{0:yyyyMMdd-HHmmss-fff}.txt" -f (Get-Date))
-$ssh = Join-Path $env:WINDIR 'System32\OpenSSH\ssh.exe'
+$ssh = (Get-Command ssh.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $payload | & $ssh -T -p 22022 -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no -o ClearAllForwardings=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 $SshTarget $cmd | Tee-Object -FilePath $log
 $rc = $LASTEXITCODE
 Write-Host "Evidencia local: $log"

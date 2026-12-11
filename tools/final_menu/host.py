@@ -141,18 +141,34 @@ def mount_description(node,mount):
     access='RW' if mount.get('RW') else 'RO'
     return f"{node['Name']} ({mount_role(node,mount)}, {access}): {mount.get('Source','?')} -> {mount.get('Destination','?')}"
 
-def mongo_image(mongo):
+def mongo_process(mongo):
+    processes=run('docker','top',mongo['Id'],'-eo','pid,comm').decode()
+    pids=re.findall(r'(?m)^\s*([1-9][0-9]*)[ \t]+mongod[ \t]*$',processes)
+    require(len(pids)==1,'Docker top nao comprovou um unico mongod')
+    pid=pids[0]
+    init=mongo['State']['Pid']
+    require(type(init) is int and init>0 and mongo['State']['Running'],'PID inicial do container invalido')
+    proc=Path('/proc')/pid
+    namespaces={}
+    for name in ('pid','mnt'):
+        namespaces[name]=os.readlink(proc/'ns'/name)
+        require(namespaces[name]==os.readlink(Path('/proc')/str(init)/'ns'/name),
+                'namespace do mongod diverge do PID inicial do container: '+name)
+    binary=os.readlink(proc/'exe')
+    require(re.fullmatch(r'(?:/[a-zA-Z0-9_.-]+)+/mongod',binary),'executavel efetivo do mongod invalido')
+    require(os.path.samefile(proc/'exe',proc/'root'/binary.lstrip('/')),
+            'executavel efetivo diverge do arquivo na raiz do container')
+    print('Processo Mongo '+json.dumps(dict(pid=int(pid),init=init,binary=binary,namespaces=namespaces)),flush=True)
+    return pid,binary,namespaces
+
+def mongo_image(mongo,process):
     ident=mongo['Image']
     require(ident==MONGO_ID,'ID imutavel do Mongo difere do comprovado')
     image=json.loads(run('docker','image','inspect',ident))[0]
     layers=image.get('RootFS',{}).get('Layers') or []
     require(image['Id']==ident and layers and all(re.fullmatch(r'sha256:[a-f0-9]{64}',x) for x in layers),
             'ID ou camadas da imagem Mongo nao comprovados')
-    scan="for f in /proc/[0-9]*/comm; do IFS= read -r n < \"$f\" || continue; if [ \"$n\" = mongod ]; then readlink \"${f%/comm}/exe\"; fi; done"
-    paths=run('docker','exec',mongo['Id'],'sh','-c',scan).decode().splitlines()
-    require(len(paths)==1 and re.fullmatch(r'(?:/[a-zA-Z0-9_.-]+)+/mongod',paths[0]),
-            'processo efetivo mongod ausente ou ambiguo')
-    binary=paths[0]
+    _,binary,_=process
     require(not any(binary==m['Destination'] or binary.startswith(m['Destination'].rstrip('/')+'/')
                     for m in mongo['Mounts']),'executavel Mongo sobreposto por montagem')
     version=run('docker','exec',mongo['Id'],binary,'--version').decode()
@@ -199,26 +215,33 @@ def history_record(inventory):
         require(name in ('','no'),'historico tem politica de reinicio automatico')
     return record
 
-def wiredtiger_lock(mongo):
+def has_wiredtiger_lock(lines,pid,major,minor,inode):
+    for line in lines:
+        fields=line.split()
+        if len(fields)!=8 or not re.fullmatch(r'\d+:',fields[0]):
+            continue
+        if fields[1:5]!=['POSIX','ADVISORY','WRITE',str(pid)] or fields[6:]!=['0','0']:
+            continue
+        device=re.fullmatch(r'([a-fA-F0-9]+):([a-fA-F0-9]+):(\d+)',fields[5])
+        if device and (int(device[1],16),int(device[2],16),int(device[3]))==(major,minor,inode):
+            return True
+    return False
+
+def wiredtiger_lock(mongo,process):
     data=next(m for m in mongo['Mounts'] if m['Destination']=='/data/db')
     volume=json.loads(run('docker','volume','inspect','p64383-final-data'))[0]
     require(volume['Name']==data['Name'] and Path(volume['Mountpoint']).resolve()==Path(data['Source']).resolve(),
             'ponto de montagem do volume Mongo divergente')
-    processes=run('docker','top',mongo['Id'],'-eo','pid,comm').decode()
-    pids=re.findall(r'(?m)^\s*([0-9]+)[ \t]+mongod[ \t]*$',processes)
-    require(len(pids)==1,'PID efetivo do Mongo nao comprovado')
-    pid=pids[0]
+    pid,_,namespaces=process
     file=Path(data['Source'])/'WiredTiger.lock'
     require(os.path.samefile(file,Path('/proc')/pid/'root/data/db/WiredTiger.lock'),
             'lock WiredTiger nao pertence ao volume do processo')
     stat=file.stat()
-    for line in Path('/proc/locks').read_text().splitlines():
-        match=re.fullmatch(r'\d+: POSIX ADVISORY WRITE (\d+) ([a-fA-F0-9]+):([a-fA-F0-9]+):(\d+) \d+ (?:\d+|EOF)',line)
-        if match and (match[1],int(match[2],16),int(match[3],16),int(match[4]))==(
-                pid,os.major(stat.st_dev),os.minor(stat.st_dev),stat.st_ino):
-            print('Bloqueio exclusivo WiredTiger confirmado no volume p64383-final-data',flush=True)
-            return pid,stat.st_dev,stat.st_ino
-    raise RuntimeError('kernel nao confirmou bloqueio exclusivo WiredTiger do Mongo ativo')
+    major,minor=os.major(stat.st_dev),os.minor(stat.st_dev)
+    require(has_wiredtiger_lock(Path('/proc/locks').read_text().splitlines(),pid,major,minor,stat.st_ino),
+            f'lock POSIX WRITE byte 0 nao confirmado: PID {pid}, dispositivo {major:x}:{minor:x}, inode {stat.st_ino}')
+    print(f'Bloqueio exclusivo WiredTiger confirmado: PID {pid}, dispositivo {major:x}:{minor:x}, inode {stat.st_ino}',flush=True)
+    return pid,stat.st_dev,stat.st_ino,namespaces
 
 def historical_mount(owner,mount,peer_name,peer_mount,history):
     return (history is not None and owner['Name']=='/p64383-final-mongo' and peer_name==MONGO_HISTORY
@@ -351,8 +374,9 @@ def identify():
         if rows is not None and not {app['Id'],mongo['Id']} <= {row[0] for row in rows}:
             errors.append('Inventario: IDs do Final ausentes')
         peer=collect(errors,'Topologia',lambda:topology(app,mongo,nets,port,rows or []))
-    provenance=collect(errors,'Imagem e processo Mongo',lambda:mongo_image(mongo)) if mongo else None
-    storage_lock=collect(errors,'Exclusao de acesso simultaneo ao volume',lambda:wiredtiger_lock(mongo)) if peer else None
+    process=collect(errors,'Processo Mongo',lambda:mongo_process(mongo)) if mongo else None
+    provenance=collect(errors,'Imagem Mongo',lambda:mongo_image(mongo,process)) if process else None
+    storage_lock=collect(errors,'Exclusao de acesso simultaneo ao volume',lambda:wiredtiger_lock(mongo,process)) if peer and process else None
     public=collect(errors,'Manifesto HTTPS',lambda:https('build-integrity.json'))
     if public is not None and (public.get('commit')!=expected or not public.get('files')):
         errors.append('Manifesto HTTPS: SHA ou arquivos divergentes')

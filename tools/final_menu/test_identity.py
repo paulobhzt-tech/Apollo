@@ -103,10 +103,33 @@ def test_mongo_digest_is_not_a_name_heuristic():
     _,mongo,*_=fixtures()
     mongo['Config']['Image']=h.MONGO_ID
     inspected={'Id':h.MONGO_ID,'RootFS':{'Layers':['sha256:'+'a'*64]}}
-    with patch.object(h,'run',side_effect=[json.dumps([inspected]).encode(),b'/usr/bin/mongod\n',b'db version v7.0.45\n']):
-        assert h.mongo_image(mongo)['version']==h.MONGO_VERSION
+    process=('53059','/usr/bin/mongod',{})
+    with patch.object(h,'run',side_effect=[json.dumps([inspected]).encode(),b'db version v7.0.45\n']):
+        assert h.mongo_image(mongo,process)['version']==h.MONGO_VERSION
     mongo['Image']='sha256:'+'a'*64
-    with pytest.raises(RuntimeError,match='ID imutavel'):h.mongo_image(mongo)
+    with pytest.raises(RuntimeError,match='ID imutavel'):h.mongo_image(mongo,process)
+
+def test_real_wiredtiger_kernel_rows():
+    posix='1: POSIX  ADVISORY  WRITE 53059 08:03:3282948 0 0'
+    flock='2: FLOCK  ADVISORY  WRITE 53059 08:03:3282946 0 EOF'
+    assert h.has_wiredtiger_lock([flock,posix],53059,8,3,3282948)
+    assert h.has_wiredtiger_lock([posix.replace('  ','\t')],53059,8,3,3282948)
+    for altered in (flock,flock.replace('3282946','3282948'),posix.replace('53059','53060'),
+                    posix.replace('08:03','08:04'),posix.replace('3282948','3282946'),
+                    posix.replace('WRITE','READ'),posix.replace('ADVISORY','MANDATORY'),
+                    posix.replace(' 0 0',' 1 1'),posix.replace(' 0 0',' 0 EOF'),
+                    posix.replace('1:','1: ->',1)):
+        assert not h.has_wiredtiger_lock([altered],53059,8,3,3282948)
+
+def test_real_docker_top_and_host_process():
+    _,mongo,*_=fixtures()
+    mongo['State']['Pid']=53059
+    def links(path):
+        return {'exe':'/usr/bin/mongod','pid':'pid:[100]','mnt':'mnt:[200]'}[path.name]
+    with patch.object(h,'run',return_value=b'PID     COMMAND\n53059   mongod\n'),patch.object(h.os,'readlink',side_effect=links),patch.object(h.os.path,'samefile',return_value=True):
+        assert h.mongo_process(mongo)==('53059','/usr/bin/mongod',{'pid':'pid:[100]','mnt':'mnt:[200]'})
+        mongo['State']['Pid']=0
+        with pytest.raises(RuntimeError,match='PID inicial'):h.mongo_process(mongo)
 
 @pytest.mark.parametrize('v,d',[(vhost,''),(vhost,dump.replace('443','80')),(vhost,dump.replace('zz-','other-')),
     (vhost.replace('final.',''),dump),(vhost.replace('127.0.0.1','other'),dump),
@@ -150,7 +173,7 @@ def test_chain(tmp_path,bad):
         else:value=[a if args[-1]=='p64383-final-app' else b]
         return json.dumps(value).encode()
     active=f'port 443 namevhost final.apollo-pdv.com ({cfg}:1)'
-    with patch.object(h,'VHOST',cfg),patch.object(h,'https',return_value=manifest('https')),patch.object(h,'run',run),patch.object(h,'wiredtiger_lock',return_value=('101',10,20)),patch.object(h.sp,'run',return_value=SimpleNamespace(stdout=active.encode())):
+    with patch.object(h,'VHOST',cfg),patch.object(h,'https',return_value=manifest('https')),patch.object(h,'run',run),patch.object(h,'mongo_process',return_value=('101','/usr/bin/mongod',{})),patch.object(h,'wiredtiger_lock',return_value=('101',10,20)),patch.object(h.sp,'run',return_value=SimpleNamespace(stdout=active.encode())):
         if bad:
             with pytest.raises(RuntimeError):h.identify()
         else:assert h.identify()[2]=='192.168.64.2'
