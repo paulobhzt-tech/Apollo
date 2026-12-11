@@ -48,6 +48,7 @@ export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>("GET
 const receiptedPosts = [
   /^\/cash\/(open|movement|close)$/,
   /^\/stock\/moves$/,
+  /^\/production\/batches$/,
   /^\/inventory\/(counts|lots\/count)$/,
   /^\/customers\/[^/]+\/(receive|debts(?:\/[^/]+\/reverse)?)$/,
   /^\/tables\/[^/]+\/(open|release|cancel|transfer|merge|selected-items|pay|partial-bill\/pay|items\/[^/]+\/cancel)$/,
