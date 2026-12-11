@@ -17,12 +17,31 @@ $checkpoint=Join-Path $env:LOCALAPPDATA ('ApolloQA\menu-'+[guid]::NewGuid().ToSt
 New-Item -Type Directory -Path $checkpoint | Out-Null
 $log=Join-Path $checkpoint 'resultado.txt'
 Write-Host "Checkpoint Windows $checkpoint"
-$bytes=[IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Pacote).Path)
-$payload=[Convert]::ToBase64String($bytes)
-$launch="import sys,io,zipfile,hashlib,base64,runpy;raw=sys.stdin.buffer.read();data=base64.b64decode(raw.strip(),validate=True);sys.exit(2) if hashlib.sha256(data).hexdigest()!='$Hash' else None;sys.stdin=io.TextIOWrapper(io.BytesIO(raw));exec(compile(zipfile.ZipFile(io.BytesIO(data)).read('host.py'),'host.py','exec'))"
-$code=[Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($launch))
-$cmd="if test `$(id -u) = 0; then P=; else P='sudo -n'; fi; `$P python3 -c 'import sys,base64;exec(base64.b64decode(sys.argv.pop()))' $Hash $mode $code"
-$payload | & ssh.exe -T -p 22022 -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no -o ClearAllForwardings=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 $ssh $cmd | Tee-Object -FilePath $log
-if($LASTEXITCODE -ne 0){throw 'Etapa remota interrompida. Confira o checkpoint antes de prosseguir.'}
+$base='https://raw.githubusercontent.com/paulobhzt-tech/Apollo/bdbb8267e8cee0e02fb7171e9273c5ce249381b3/tools/final_menu'
+$digests=[ordered]@{
+ 'host.py'='41d2b5b7ed7677e72ef767c7a26beb53bd5fc2c110c20f433e5d63033a35e617'
+ 'engine.py'='b898f4b965310b9d1d97cbd2ec6bc222749b2fa95a405255c9efd8bf3fb88e93'
+ 'demo.json'='7567992e3d7b02add3823102ae7d680ab02e4d9e973c493eb94d88a52842718a'
+ 'dados.zip'=$Hash
+}
+$remote='set -eu; umask 077; folder=$(mktemp -d /var/tmp/apollo-menu.XXXXXXXXXX); cd $folder; '
+$parts=@()
+foreach($file in $digests.Keys){
+ $src=$Pacote
+ if($file -ne 'dados.zip'){
+   $src=Join-Path $checkpoint $file
+   Invoke-WebRequest -UseBasicParsing -Uri "$base/$file" -OutFile $src -TimeoutSec 90
+ }
+ $expected=$digests[$file]
+ if((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne $expected){throw "SHA-256 divergente em $file"}
+ $parts+=[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $src).Path))
+ $remote+='IFS= read -r line; printf %s $line | tr -d \\015 | base64 -d > '+$file+'; test $(sha256sum '+$file+' | cut -c1-64) = '+$expected+'; echo OK '+$file+'; '
+}
+$remote+="python3 -I host.py $Hash $mode"
+$cmd="if test `$(id -u) = 0; then P=; else P='sudo -n'; fi; `$P sh -c '$remote'"
+$parts | & ssh.exe -T -p 22022 -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no -o ClearAllForwardings=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 $ssh $cmd | Tee-Object -FilePath $log
+$rc=$LASTEXITCODE
+if($rc -eq 3){throw 'Backup posterior nao confirmado. Confira o checkpoint, sem repetir a importacao.'}
+if($rc -ne 0){throw "Etapa remota interrompida ($rc). Confira o checkpoint antes de prosseguir."}
 CheckFinalMenu
 Write-Host 'HTTPS externo confirmado. Mantenha vendas suspensas ate a conferencia visual e backup externo.'
