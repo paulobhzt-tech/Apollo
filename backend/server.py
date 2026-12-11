@@ -54,6 +54,7 @@ async def demo_status():
     return {"demo": os.environ.get("APOLLO_DEMO_MODE") == "true", "delivery_simulation": delivery_simulation_enabled()}
 
 
+@app.get("/api", include_in_schema=False)
 @api_router.get("/")
 async def root():
     return {"message": "Apollo PDV API"}

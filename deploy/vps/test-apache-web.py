@@ -44,6 +44,7 @@ for path in ("/assets/missing.js", "/missing.json", "/missing.js"):
 assert response("/login", "POST")[0] in (404, 405)
 assert response("/api")[0] == 200
 if os.environ.get("APOLLO_TEST_BACKEND_ORIGIN"):
+    assert json.loads(response("/api")[3]) == json.loads(response("/api/")[3])
     assert response("/api/health/live")[:2] == (200, "application/json")
     ready = response("/api/health/ready")
     assert ready[:2] == (200, "application/json")

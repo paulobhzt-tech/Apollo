@@ -232,3 +232,24 @@ test("cadastra, edita, cancela e confirma a exclusão de uma mesa fictícia", as
   await remove.click();
   await expect(card).toHaveCount(0);
 });
+
+
+test.describe("toque e orientação", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("mantém a mesa pesquisada após girar a tela do garçom", async ({ page }) => {
+    await page.goto("/login");
+    await submitFictitiousPassword(page, "p40garcom");
+    await expect(page.getByTestId("apollo-ribbon")).toBeVisible();
+    await page.goto("/comanda-mobile");
+    const search = page.getByTestId("mobile-table-search");
+    await page.getByTestId("waiter-tab-mesa").tap();
+    await search.fill("401");
+    await expect(page.getByTestId("table-card-401")).toBeVisible();
+    await expect(page.getByTestId("table-card-402")).toHaveCount(0);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(search).toHaveValue("401");
+    await page.getByTestId("table-card-401").tap();
+    await expect(page.getByTestId("open-table-button")).toBeVisible();
+  });
+});
