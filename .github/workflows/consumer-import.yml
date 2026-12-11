@@ -6,6 +6,8 @@ on:
     paths:
       - 'tools/consumer_import.py'
       - 'tools/test_consumer_import.py'
+      - 'tools/consumer_master_import.py'
+      - 'tools/test_consumer_master_import.py'
       - '.github/workflows/consumer-import.yml'
 permissions:
   contents: read
@@ -35,7 +37,7 @@ jobs:
           done
           exit 1
       - name: Testes de importação, duplicidade e rollback
-        run: python -m unittest discover -s tools -p test_consumer_import.py -v
+        run: python -m unittest discover -s tools -p 'test_consumer*import.py' -v
       - name: Remover somente o Mongo descartável deste runner
         if: always()
         run: docker rm -f consumer-import-test || true
