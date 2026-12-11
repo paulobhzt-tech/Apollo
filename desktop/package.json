@@ -76,6 +76,7 @@
     "electron-updater": "^6.6.2"
   },
   "overrides": {
-    "tar": "8.0.2"
+    "tar": "8.0.2",
+    "minimatch@>=7.0.0 <11.0.8": "11.0.12"
   }
 }
