@@ -1,6 +1,6 @@
 """Private catalog transaction. Executed by the isolated host runner."""
-import sys, os, json, io, zipfile, hashlib, unicodedata, re, base64
-from bson import BSON
+import sys, os, json, io, zipfile, hashlib, unicodedata, re, base64, time
+from bson import BSON, ObjectId
 from pymongo import MongoClient
 from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
@@ -42,10 +42,10 @@ def restore(db,backup):
             if indexes:db.command('createIndexes',name,indexes=indexes)
             guard(signature(col.find())==m['signature'] and len(list(col.list_indexes()))==len(m['indexes']),'restore mismatch')
 
-def migrate(db,zdata,seed,baseline=None,undo=False):
+def catalog_plan(zdata):
     with zipfile.ZipFile(io.BytesIO(zdata)) as z:
         w=json.loads(z.read('catalogo.json'));extra=json.loads(z.read('detalhes.json'))
-    plan=w['plan']; docs=plan['documents']; token=sha(zdata)
+    plan=w['plan']; docs=plan['documents']
     guard(w['sha256']==sha(canon(plan)) and plan['scope']=='espeteria' and plan['format']=='apollo_consumer_lab_v1','plan mismatch')
     guard(set(docs)=={'products','categories','environments'} and len(extra)==len(docs['products']),'shape')
     fields=set('id name description category_id price cost_price code barcode image sale_unit stock_ingredient_id channels active recipe options station print_ticket'.split())
@@ -53,6 +53,24 @@ def migrate(db,zdata,seed,baseline=None,undo=False):
         e=extra[p['id']]
         guard(set(p)==fields and p['code']=='CONSUMER-'+str(e['id_consumer']) and not p['recipe'] and not p['options'] and not p['stock_ingredient_id'] and 'combo' not in norm(p['name']) and (not p['active'] or p['price']>0),'invalid product')
         guard(isinstance(e['description'],str) and len(e['description'])<=4000,'description')
+    for c in docs['categories']:
+        guard(set(c)=={'name','id','station','sort'} and not c['station'],'category')
+    guard(len(docs['environments'])==2,'station count')
+    verify_counts(docs['products'],docs['categories'])
+    return docs,extra
+
+def verify_counts(products,categories):
+    guard((len(products),sum(p.get('active') is True for p in products),
+           sum(p.get('active') is False for p in products),sum(bool(p.get('image')) for p in products),
+           len(categories))==(207,201,6,117,11),'catalog counts')
+    for rows,fields in ((products,('id','name','code')),(categories,('id','name'))):
+        for field in fields:
+            keys=[norm(row[field]) for row in rows]
+            guard(all(keys) and len(set(keys))==len(keys),'duplicate catalog field')
+
+def migrate(db,zdata,seed,baseline=None,undo=False,preview=False):
+    docs,extra=catalog_plan(zdata)
+    token=sha(zdata)
     tables=['categories','products','environments']
     def txn(session):
         def read():return {k:list(db[k].find({},session=session)) for k in tables}
@@ -84,14 +102,17 @@ def migrate(db,zdata,seed,baseline=None,undo=False):
         route={'consumer-espeteria-1':'cozinha','consumer-espeteria-2':'bar','':''}
         updates={'categories':[],'products':[]};added={'categories':[],'products':[]}
         def add(k,doc):
-            r=dict(doc);added[k].append(db[k].insert_one(r,session=session).inserted_id);rows[k].append(r)
+            r=dict(doc)
+            if preview:r['_id']=ObjectId()
+            else:db[k].insert_one(r,session=session)
+            added[k].append(r['_id']);rows[k].append(r)
         def update(k,r,patch):
             updates[k].append(dict(r))
-            guard(db[k].update_one({'_id':r['_id']},{'$set':patch},session=session).matched_count==1,'write conflict')
+            if not preview:
+                guard(db[k].update_one({'_id':r['_id']},{'$set':patch},session=session).matched_count==1,'write conflict')
             r.update(patch)
         cmap={}
         for cat in docs['categories']:
-            guard(set(cat)=={'name','id','station','sort'} and not cat['station'],'category')
             hits=[x for x in rows['categories'] if x['id']==cat['id'] or norm(x['name'])==norm(cat['name'])]
             guard(len(hits)<=1 and (not hits or norm(hits[0]['name'])==norm(cat['name'])),'category conflict')
             if not hits:add('categories',cat)
@@ -117,13 +138,19 @@ def migrate(db,zdata,seed,baseline=None,undo=False):
                 patch={k:v for k,v in p.items() if r.get(k)!=v}
                 if patch:update('products',r,patch)
             verified[p['id']]=p
-        result=read();after=sig(result)
+        result=rows if preview else read()
+        after=sig(result)
         guard(after==sig(rows) and len(verified)==len(docs['products']),'readback mismatch')
         for r in result['products']:
             if r['id'] in verified:guard(all(r[k]==v for k,v in verified[r['id']].items()),'product mismatch')
-        other={k:signature(db[k].find({},session=session)) for k in db.list_collection_names() if k not in tables+['apollo_catalog_checkpoints']}
-        journal.replace_one({'_id':token},dict(_id=token,state='applied',before=before,after=after,added=added,updates=updates,other=other),upsert=True,session=session)
+        verify_counts([r for r in result['products'] if r['id'] in verified],
+                      [r for r in result['categories'] if r['id'] in set(cmap.values())])
+        if not preview:
+            other={k:signature(db[k].find({},session=session)) for k in db.list_collection_names() if k not in tables+['apollo_catalog_checkpoints']}
+            journal.replace_one({'_id':token},dict(_id=token,state='applied',before=before,after=after,added=added,updates=updates,other=other,committed_at=time.time()),upsert=True,session=session)
         return dict(before=before,after=after,created=len(added['products']),categories=len(added['categories']),demo=demos,updated=len(updates['products'])-demos,auto_print={k:env[k].get('auto_print') for k in ['cozinha','bar']})
+    if preview:
+        with db.client.start_session(snapshot=True) as s:return txn(s)
     with db.client.start_session() as s:
         report=s.with_transaction(txn,read_concern=ReadConcern('snapshot'),write_concern=WriteConcern('majority'))
     if not undo:guard({k:signature(db[k].find()) for k in tables}==report['after'],'postcommit drift')
@@ -131,10 +158,7 @@ def migrate(db,zdata,seed,baseline=None,undo=False):
 
 def audit_batch(db,data):
     guard(sha(data)==os.environ['MENU_HASH'],'hash')
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        w=json.loads(z.read('catalogo.json'))
-    guard(w['sha256']==sha(canon(w['plan'])),'manifest')
-    docs=w['plan']['documents']
+    docs,_=catalog_plan(data)
     products=docs['products']
     guard((len(products),sum(bool(x['image']) for x in products),len(docs['categories']),len(docs['environments']))==(207,117,11,2),'counts')
     ids=[p['id'] for p in products]
@@ -147,12 +171,19 @@ def audit_batch(db,data):
     cats=db.categories.count_documents({'id':{'$in':[c['id'] for c in docs['categories']]}})
     if state=='applied':
         guard(hits==207 and prior['after']=={k:signature(db[k].find()) for k in ('products','categories','environments')},'catalog drift')
+        matched=list(db.products.find({'id':{'$in':ids}}))
+        guard({p['id'] for p in matched}==set(ids),'catalog identity')
+        verify_counts(matched,docs['categories'])
     elif hits or cats:
         # A previous, different, committed lot can be updated only from its exact post-state.
         last=db.apollo_catalog_checkpoints.find_one({'state':'applied','after.products':signature(db.products.find())})
         guard(last and last['after']=={k:signature(db[k].find()) for k in ('products','categories','environments')},'partial import or untracked collision')
         state='tracked predecessor'
-    return dict(state=state,products=hits,categories=cats)
+    report=dict(state=state,products=hits,categories=cats)
+    if state=='applied':
+        report.update(active=201,inactive=6,photos=117,batch_categories=11,stations=2,duplicates=0,
+                      combos='deferred',committed_at=prior.get('committed_at'))
+    return report
 
 def invoke(mode,expected,seed,baseline,peer):
     import socket,time
@@ -173,13 +204,21 @@ def invoke(mode,expected,seed,baseline,peer):
         parsed=parse_uri(uri)
         guard(len(parsed['nodelist'])==1 and parsed['database'] in (None,name,'admin'),'uri')
         h,port=parsed['nodelist'][0]
-        guard(socket.gethostbyname(h)==peer and port==27017,'mongo identity')
+        guard(port==27017 and {x[4][0] for x in socket.getaddrinfo(h,port,type=socket.SOCK_STREAM)}=={peer},'mongo identity')
         client=MongoClient(uri,directConnection=True,serverSelectionTimeoutMS=7000)
         db=client[name];info=client.admin.command('hello')
         guard(info.get('isWritablePrimary') and info.get('setName') and len(info.get('hosts',[]))==1,'replica')
         guard(set(client.list_database_names())<={'admin','config','local',name} and {'categories','products','environments','employees'}<=set(db.list_collection_names()),'database isolation')
         if mode=='audit':
             print(json.dumps(audit_batch(db,sys.stdin.buffer.read())));return
+        if mode=='preview':
+            for col in db.list_collections():
+                guard(col['type']=='collection' and not col['name'].startswith('system.')
+                      and not col['options'].get('capped'),'unsupported collection')
+                list(db[col['name']].list_indexes())
+            report=migrate(db,sys.stdin.buffer.read(),seed,preview=True)
+            guard(report.get('replay') or report.get('auto_print')=={'cozinha':True,'bar':True},'automatic printing inactive')
+            print(json.dumps(report));return
         if mode=='monitor':
             import datetime as dt
             path=os.environ.get('APOLLO_CLOUD_BACKUP_STATUS_FILE')
@@ -187,9 +226,23 @@ def invoke(mode,expected,seed,baseline,peer):
                 print(json.dumps({'monitor':'unavailable'}));return
             history=json.loads(Path(path).read_bytes())
             verified=[v for v in history if v.get('status')=='verified' and re.fullmatch('[a-fA-F0-9]{64}',v.get('sha256') or '')]
-            points=sorted(set(dt.datetime.fromisoformat(v['at'].replace('Z','+00:00')).timestamp() for v in verified),reverse=True)[:3]
+            def timestamp(value):
+                result=dt.datetime.fromisoformat(value.replace('Z','+00:00'))
+                guard(result.tzinfo is not None,'backup timestamp missing offset')
+                return result.timestamp()
+            by_time={timestamp(v['at']):v for v in verified}
+            points=sorted(by_time,reverse=True)[:3]
             guard(len(points)==3 and 0<=time.time()-points[0]<=900 and all(0<a-b<=900 for a,b in zip(points,points[1:])),'backup outside rpo')
-            print(json.dumps({'monitor':'verified','latest':points[0],'gap_seconds':[round(a-b,2) for a,b in zip(points,points[1:])]}));return
+            newest=by_time[points[0]]
+            if newest.get('started_at'):
+                started=timestamp(newest['started_at'])
+            else:
+                match=re.search(r'(?:^|[-_])([0-9]{8}T[0-9]{6}Z)(?:[-_.]|$)',newest.get('name',''))
+                guard(match,'backup capture timestamp unavailable')
+                started=dt.datetime.strptime(match[1],'%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc).timestamp()
+            guard(0<started<=points[0],'backup capture timestamp invalid')
+            print(json.dumps({'monitor':'verified','latest':points[0],'capture':started,'sha256':newest['sha256'],
+                              'gap_seconds':[round(a-b,2) for a,b in zip(points,points[1:])]}));return
         if mode=='backup':
             sys.stdout.buffer.write(snapshot(db));return
     data=sys.stdin.buffer.read()

@@ -10,23 +10,29 @@ h.expected='a'*40
 vhost='<VirtualHost *:443>\nServerName final.apollo-pdv.com\nProxyPass / http://127.0.0.1:18080/\n</VirtualHost>'
 dump='port 443 namevhost final.apollo-pdv.com ('+str(h.VHOST)+':1)'
 def fixtures():
+    internal,web=h.NETWORKS
     def node(n):
-        ip='172.25.0.'+str(n)
-        return dict(Id=str(n),Name='/p64383-final-app' if n==2 else '/mongo',State=dict(Running=True),
-            Config=dict(Env=['DB_NAME=apollo_p64383_final'],Image='mongo:7' if n==3 else 'app'),
-            NetworkSettings=dict(Networks={'lab':dict(NetworkID='n',IPAddress=ip)},Ports={}),
+        ip='192.168.64.'+str(n)
+        return dict(Id=str(n),Name='/p64383-final-app' if n==3 else '/p64383-final-mongo',State=dict(Running=True),
+            Config=dict(Env=['DB_NAME=apollo_p64383_final'],Image='mongo:7' if n==2 else 'app'),
+            NetworkSettings=dict(Networks={internal:dict(NetworkID='n',IPAddress=ip)},Ports={}),
             Mounts=[],Image='sha256:'+str(n)*64)
-    a,b=node(2),node(3)
+    a,b=node(3),node(2)
+    a['NetworkSettings']['Networks'][web]=dict(NetworkID='w',IPAddress='192.168.80.2')
     a['NetworkSettings']['Ports']={'10000/tcp':[dict(HostIp='127.0.0.1',HostPort='18080')]}
-    b['Mounts']=[dict(Source='/volumes/test',Destination='/data/db')]
-    net=dict(Id='n',Name='lab',Driver='bridge',Containers={str(i):dict(IPv4Address='172.25.0.%d/16'%i) for i in [2,3]})
-    return a,b,net,'18080',[]
+    b['Mounts']=[dict(Source='/volumes/test',Destination='/data/db',Type='volume',RW=True)]
+    def net(name,identity,containers):
+        subnet,private=h.NETWORKS[name]
+        return dict(Id=identity,Name=name,Driver='bridge',Internal=private,IPAM={'Config':[{'Subnet':subnet}]},Containers=containers)
+    networks={internal:net(internal,'n',{str(i):dict(IPv4Address='192.168.64.%d/20'%i) for i in [2,3]}),
+              web:net(web,'w',{'3':{'IPv4Address':'192.168.80.2/20'}})}
+    return a,b,networks,'18080',[]
 
 @pytest.mark.parametrize('url',[None,'','https://final.apollo-pdv.com','https://final.apollo-pdv.com/'])
 def test_ok(url):
     a,b,n,p,m=fixtures()
     if url is not None:a['Config']['Env'].append('APP_URL='+url)
-    assert h.topology(a,b,n,p,m)=='172.25.0.3'
+    assert h.topology(a,b,n,p,m)=='192.168.64.2'
     assert h.proxy_port(vhost,dump)==p
 
 @pytest.mark.parametrize('value',['https://apollo-pdv.com','http://final.apollo-pdv.com','https://final.apollo-pdv.com.evil','https://final.apollo-pdv.com/x',' '])
@@ -45,20 +51,32 @@ def test_wrong_origin(value):
     lambda a,b,n,m:a['NetworkSettings']['Ports']['10000/tcp'][0].update(HostIp='0.0.0.0'),
     lambda a,b,n,m:a['NetworkSettings']['Ports']['10000/tcp'][0].update(HostPort='1234'),
     lambda a,b,n,m:b['NetworkSettings']['Ports'].update({'27017/tcp':[{}]}),
-    lambda a,b,n,m:n['Containers'].update(other={}),
-    lambda a,b,n,m:n.update(Driver='host'),
-    lambda a,b,n,m:n.update(Name='bridge'),
+    lambda a,b,n,m:n['p64383-final-web']['Containers'].update(other={}),
+    lambda a,b,n,m:n['p64383-final-net'].update(Driver='host'),
+    lambda a,b,n,m:n['p64383-final-net'].update(Name='bridge'),
+    lambda a,b,n,m:n['p64383-final-net'].update(Internal=False),
+    lambda a,b,n,m:n['p64383-final-web'].update(Internal=True),
+    lambda a,b,n,m:n['p64383-final-web']['IPAM']['Config'][0].update(Subnet='172.23.0.0/16'),
     lambda a,b,n,m:b['NetworkSettings']['Networks'].update(other={}),
-    lambda a,b,n,m:b['NetworkSettings']['Networks']['lab'].update(IPAddress='172.25.0.9'),
-    lambda a,b,n,m:b['NetworkSettings']['Networks']['lab'].update(NetworkID='other'),
+    lambda a,b,n,m:b['NetworkSettings']['Networks']['p64383-final-net'].update(IPAddress='172.25.0.9'),
+    lambda a,b,n,m:b['NetworkSettings']['Networks']['p64383-final-net'].update(NetworkID='other'),
     lambda a,b,n,m:b['Config'].update(Image='unknown'),
     lambda a,b,n,m:b['Mounts'].clear(),
-    lambda a,b,n,m:m.append(('other',[{'Source':'/volumes/test'}])),
-    lambda a,b,n,m:m.append(('other',[{'Source':'/volumes'}]))])
+    lambda a,b,n,m:m.append(('other',[{'Source':'/volumes/test'}],{})),
+    lambda a,b,n,m:m.append(('other',[{'Source':'/volumes'}],{})),
+    lambda a,b,n,m:m.append(('other',[],{'80/tcp':[{'HostPort':'18080'}]}))])
 def test_isolation(change):
     a,b,n,p,m=fixtures()
     change(a,b,n,m)
     with pytest.raises(RuntimeError):h.topology(a,b,n,p,m)
+
+def test_topology_consolidates():
+    a,b,n,p,m=fixtures()
+    b['NetworkSettings']['Networks']['p64383-final-web']={}
+    n['p64383-final-web']['Containers']['foreign']={}
+    b['NetworkSettings']['Ports']['27017/tcp']=[{'HostIp':'0.0.0.0','HostPort':'27017'}]
+    with pytest.raises(RuntimeError,match='redes do Mongo.*membros inesperados.*mongo exposto'):
+        h.topology(a,b,n,p,m)
 
 @pytest.mark.parametrize('v,d',[(vhost,''),(vhost,dump.replace('443','80')),(vhost,dump.replace('zz-','other-')),
     (vhost.replace('final.',''),dump),(vhost.replace('127.0.0.1','other'),dump),
@@ -87,15 +105,16 @@ def test_chain(tmp_path,bad):
     def run(*args,**kw):
         if args[0]=='curl':value=manifest('direct')
         elif args[1]=='exec':value=manifest('disk')
-        elif args[1]=='network':value=[n]
+        elif args[1]=='network':value=[n[args[-1]]]
         elif args[1]=='ps':return b'2\n3'
-        elif '--format' in args:return b'["2",[]]\n["3",[]]'
+        elif '--format' in args:return b'["2",[],{}]\n["3",[],{}]'
         else:value=[a if args[-1]=='p64383-final-app' else b]
         return json.dumps(value).encode()
-    with patch.object(h,'VHOST',cfg),patch.object(h,'https',return_value=manifest('https')),patch.object(h,'run',run),patch.object(h.sp,'run',return_value=SimpleNamespace(stdout=dump.replace(str(h.VHOST),str(cfg)).replace('/etc/httpd/conf.d/zz-apollo-p64383-final-https.conf',str(cfg)).encode())):
+    active=f'port 443 namevhost final.apollo-pdv.com ({cfg}:1)'
+    with patch.object(h,'VHOST',cfg),patch.object(h,'https',return_value=manifest('https')),patch.object(h,'run',run),patch.object(h.sp,'run',return_value=SimpleNamespace(stdout=active.encode())):
         if bad:
             with pytest.raises(RuntimeError):h.identify()
-        else:assert h.identify()[2]=='172.25.0.3'
+        else:assert h.identify()[2]=='192.168.64.2'
 
 @pytest.mark.parametrize('component',['database','indexes','status','commit',None])
 def test_ready(component):
@@ -118,7 +137,8 @@ def test_mongo_and_monitor(tmp_path,monkeypatch,bad):
     points=[10,610,1210]
     if bad=='stale':points=[960,1560,2160]
     if bad=='gap':points=[10,1000,1600]
-    monitor.write_text(json.dumps([dict(at=datetime.datetime.fromtimestamp(time.time()-i,datetime.timezone.utc).isoformat(),status='verified',sha256='1'*64) for i in points]))
+    stamp=lambda i:datetime.datetime.fromtimestamp(time.time()-i,datetime.timezone.utc).isoformat()
+    monitor.write_text(json.dumps([dict(at=stamp(i),started_at=stamp(i+5),status='verified',sha256='1'*64) for i in points]))
     monkeypatch.setenv('APOLLO_CLOUD_BACKUP_STATUS_FILE',str(monitor))
     if bad=='missing':monkeypatch.delenv('APOLLO_CLOUD_BACKUP_STATUS_FILE')
     monkeypatch.setenv('MONGO_URL','mongodb://mongo:27017/'+('other' if bad=='uri' else 'apollo_final'))
@@ -127,9 +147,36 @@ def test_mongo_and_monitor(tmp_path,monkeypatch,bad):
     cl.admin.command.return_value=dict(isWritablePrimary=bad!='primary',setName=None if bad=='set' else 'rs',hosts=['m','o'] if bad=='peers' else ['m'])
     cl.list_database_names.return_value=['apollo_final','admin']+(['other'] if bad=='other' else [])
     cl.__getitem__.return_value.list_collection_names.return_value=[] if bad=='collections' else ['products','employees','environments','categories']
-    with patch.object(e,'MongoClient',return_value=cl),patch.object(e.Path,'read_bytes',side_effect=[json.dumps(dict(commit='wrong' if bad=='build' else h.expected)).encode(),monitor.read_bytes()]),patch('socket.gethostbyname',return_value='172.25.0.9' if bad=='dns' else '172.25.0.3'),patch('builtins.print') as out:
+    address='172.25.0.9' if bad=='dns' else '172.25.0.3'
+    with patch.object(e,'MongoClient',return_value=cl),patch.object(e.Path,'read_bytes',side_effect=[json.dumps(dict(commit='wrong' if bad=='build' else h.expected)).encode(),monitor.read_bytes()]),patch('socket.getaddrinfo',return_value=[(0,0,0,'',(address,27017))]),patch('builtins.print') as out:
         if bad in (None,'missing'):
             e.invoke('monitor',h.expected,[],None,'172.25.0.3')
             assert json.loads(out.call_args.args[0])['monitor']==('verified' if not bad else 'unavailable')
         else:
             with pytest.raises(ValueError):e.invoke('monitor',h.expected,[],None,'172.25.0.3')
+
+def test_preview_does_not_write():
+    import engine as e
+    import io,zipfile
+    from unittest.mock import MagicMock
+    categories=[{'id':f'c{i}','name':f'cat {i}','station':'','sort':i} for i in range(11)]
+    env=[{'key':k,'name':k,'auto_print':True} for k in ('cozinha','bar')]
+    products=[dict(id=f'p{i}',name=f'produto {i}',description='',category_id=f'c{i%11}',
+                   price=1,cost_price=0,code=f'CONSUMER-{i}',barcode='',image='photo' if i<117 else '',
+                   sale_unit='un',stock_ingredient_id=None,channels=[],active=i<201,recipe=[],options=[],
+                   station='consumer-espeteria-1',print_ticket=True) for i in range(207)]
+    plan=dict(scope='espeteria',format='apollo_consumer_lab_v1',documents=dict(products=products,categories=categories,environments=env))
+    data=io.BytesIO()
+    with zipfile.ZipFile(data,'w') as z:
+        z.writestr('catalogo.json',json.dumps(dict(plan=plan,sha256=e.sha(e.canon(plan)))))
+        z.writestr('detalhes.json',json.dumps({f'p{i}':dict(id_consumer=i,description='') for i in range(207)}))
+    db=MagicMock()
+    cols={name:MagicMock() for name in ('categories','products','environments','apollo_catalog_checkpoints')}
+    db.__getitem__.side_effect=cols.__getitem__
+    for col in cols.values():col.find.return_value=[]
+    cols['environments'].find.return_value=env
+    cols['apollo_catalog_checkpoints'].find_one.return_value=None
+    result=e.migrate(db,data.getvalue(),[],preview=True)
+    assert result['created']==207 and result['categories']==11
+    for col in cols.values():
+        assert not any(call[0] in ('insert_one','update_one','replace_one','delete_one') for call in col.mock_calls)
