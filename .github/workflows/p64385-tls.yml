@@ -1,0 +1,16 @@
+name: P64.38.5 - Validação TLS
+on:
+  push:
+    branches: [experimental/p64-38-5]
+    paths: ['ops/p64385/tls.sh', '.github/workflows/p64385-tls.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ops/p64385/tls.sh
