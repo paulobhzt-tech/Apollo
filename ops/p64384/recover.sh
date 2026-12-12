@@ -21,7 +21,7 @@ image() (
   tar -xOf apollo.oci.tar "blobs/sha256/${digest#sha256:}" | sha256sum | grep -F "${digest#sha256:}"
   docker load -i apollo.oci.tar
   cfg=$(jq -r .configDigest imagem.json)
-  docker tag "$cfg" "apollo-p64384:$3"
+  docker tag apollo-autoqa:ci "apollo-p64384:$3"
   test "$(docker inspect -f '{{.Id}}' "apollo-p64384:$3")" = "$cfg" || test "$(docker inspect -f '{{.Id}}' "apollo-p64384:$3")" = "$digest"
 )
 image 16545289353 5f3b8355039d99064ec85f21ff553950a2d5543299647ec0914035a9442904e8 96b41ee8acfc375abadafba946e6bb1e3b60b71a sha256:17ccda763a159d59aed25b3d8b92d3dcabed1258f940a2d194320c783f3eafed
