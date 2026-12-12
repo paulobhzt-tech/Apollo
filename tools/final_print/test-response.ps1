@@ -9,7 +9,7 @@ $tree=[Management.Automation.Language.Parser]::ParseInput($source,[ref]$tokens,[
 if ($errors) { throw 'Parser failure' }
 foreach ($fn in $tree.EndBlock.Statements) {
     if ($fn -is [Management.Automation.Language.FunctionDefinitionAst] -and
-        $fn.Name -in @('Request-Final','Check-Profile','Verify','Assert-Routes')) {
+        $fn.Name -in @('Request-Final','Check-Profile','Verify')) {
         . ([scriptblock]::Create($fn.Extent.Text))
     }
 }
@@ -31,7 +31,9 @@ $rows=foreach ($i in 1..207) {
       name=('Caf'+[char]233);options=@(@{items=@(@{name='test'})})}
 }
 $script:payload=ConvertTo-Json -InputObject $rows -Depth 10 -Compress
-Assert-Routes
+$script:reason='catalog'
+$products=@(Request-Final '/api/products')
+if ($products.Count -ne 207) {throw 'bad count'}
 if ($script:reason -match 'JSON') {throw 'stale JSON context'}
 $items=@(Request-Final '/api/products')
 if (@($items | Where-Object {$_.image}).Count -ne 117 -or $items[0].name -cne ('Caf'+[char]233) -or $items[0].options[0].items[0].name -ne 'test') {throw 'bad payload'}

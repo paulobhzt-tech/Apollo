@@ -30,6 +30,9 @@ function Confirm-Local([string]$question,[string]$word) {
 function Request-Final([string]$path,$body=$null,[string]$bearer='') {
     $previous=$script:reason
     $method=if ($null -eq $body) {'GET'} else {'POST'}
+    if ($method -eq 'POST') {
+        Verify ($path -cin @('/api/auth/login','/api/auth/mfa/challenge','/api/auth/logout','/api/printers','/api/print-agents')) 'Gravacao fora do escopo'
+    }
     $route=$path -replace '/kds/tickets/[^/]+/','/kds/tickets/.../'
     $script:reason="$method $route - falha HTTPS, TLS, DNS ou tempo limite"
     $req=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::new($method),$origin+$path)
@@ -84,6 +87,7 @@ function Check-Queue {
     Verify (@(Get-PrintJob -PrinterName $queue).Count -eq 0) 'Fila Epson com trabalho pendente. Nao limpe a fila.'
 }
 function Native([string]$action,[string]$name,[string]$extra='') {
+    Verify ($action -ceq 'status') 'Somente status permitido'
     $script:reason="Gerenciador nativo: $action $name"
     if ($extra) { & $manager $action $name $extra | Out-Null }
     else { & $manager $action $name | Out-Null }
@@ -172,116 +176,58 @@ function Install-Link([string]$key,$printer) {
     Verify ($status.configured -and $status.station -ceq $key -and $status.queue -ceq $queue -and $status.copies -eq 2 -and $status.paper -eq '80mm') "Status divergente em $key"
     Native status "final-$key"
 }
-function Read-FirstOrder {
-    $script:reason='Conciliacao de fila, pedidos e tentativas'
+function Read-Tickets {
+    $script:reason='Leitura de tickets sem reserva'
     $tickets=@{}
     foreach ($path in @('/api/print/queue?stations=cozinha%2Cbar','/api/print/recent','/api/print/unresolved','/api/kds/tickets')) {
         $rows=@(Request-Final $path)
-        if ($path -eq '/api/kds/tickets') { Verify ($rows.Count -lt 300) 'KDS possivelmente truncado' }
-        if ($path -like '/api/print/queue*') { Verify ($rows.Count -lt 200) 'Fila possivelmente truncada' }
-        if ($path -eq '/api/print/unresolved') { Verify ($rows.Count -lt 100) 'Tentativas possivelmente truncadas' }
+        Note "Leitura $path registros=$($rows.Count)"
         foreach ($t in $rows) {
-            Verify (!@($t.print_attempts | Where-Object { $_.station -in $keys -and $_.state -in @('processing','indeterminate','spooler_accepted') }).Count) 'Tentativa em aberto. Conferir na Central sem repetir.'
-            if ($path -like '/api/print/queue*') {
-                Verify ($t.order_number -eq 1 -and $t.label -match '^Mesa\s+0?1(?:\s+\u00b7\s+.*)?$') 'Outro pedido na fila. Reconciliar antes do pareamento.'
-            }
-            if ($t.order_number -eq 1 -and $t.label -match '^Mesa\s+0?1(?:\s+\u00b7\s+.*)?$') {
-                Verify ($t.id -match '^[A-Za-z0-9-]{1,80}$' -and $t.order_id) 'Ticket sem identificacao segura'
-                if ($tickets.ContainsKey($t.id)) {
-                    Verify ((ConvertTo-Json -InputObject $tickets[$t.id] -Depth 12 -Compress) -ceq (ConvertTo-Json -InputObject $t -Depth 12 -Compress)) 'Ticket mudou durante a leitura. Nenhum reenvio.'
-                }
-                $tickets[$t.id]=$t
-            }
+            Verify ($t.id -cmatch '^[a-zA-Z0-9-]{1,80}$' -and $t.order_id) 'Ticket sem identificacao segura'
+            if ($tickets.ContainsKey($t.id)) {
+                Verify ((ConvertTo-Json -InputObject $tickets[$t.id] -Depth 12 -Compress) -ceq (ConvertTo-Json -InputObject $t -Depth 12 -Compress)) 'Ticket divergente entre consultas. Sem envio.'
+            } else { $tickets[$t.id]=$t }
         }
     }
-    $orders=@($tickets.Values | Select-Object -ExpandProperty order_id -Unique)
-    Verify ($orders.Count -le 1) 'Mesa 1: pedidos homonimos. Conferir manualmente.'
+    $orders=@{}
     $seen=@{}
+    $repeat=0
+    $outside=0
+    $total=0
     foreach ($t in $tickets.Values) {
-        Verify (!$t.cancelled_at -and $t.status -in @('novo','preparo','pronto')) 'Mesa 1 cancelada ou encerrada. Nao imprimir.'
-        foreach ($key in @($t.items | Where-Object { $_.print_ticket -eq $true } | Select-Object -ExpandProperty station -Unique)) {
-            Verify ($key -cin $keys -and !$seen[$key]) 'Setor ambiguo ou fora do escopo na Mesa 1'
-            $seen[$key]=$true
-            $attempts=@($t.print_attempts | Where-Object { $_.station -eq $key })
-            if ($t.printed -contains $key -and $attempts.Count -eq 1 -and $attempts[0].state -eq 'operator_confirmed') {
-                Note "Mesa 1 #1 $key ja confirmado. Sem repeticao."
-                continue
-            }
-            Verify ($t.printed -notcontains $key -and !$attempts.Count) "Mesa 1 #1 $key tem historico de envio. Confira o papel e a tentativa na Central. Nenhuma liberacao automatica."
-            $items=@($t.items | Where-Object { $_.station -ceq $key -and $_.print_ticket -eq $true })
-            Verify ($items.Count -gt 0) 'Ticket sem itens elegiveis'
-            [pscustomobject]@{Key=$key;Ticket=$t;Items=$items}
+        if ($t.order_number -ne 1 -or $t.label -notmatch '^Mesa\s+0?1(?:\s+\u00b7\s+.*)?$') { continue }
+        $total++
+        $orders[$t.order_id]=$true
+        $groups=@{}
+        $silent=0
+        foreach ($item in $t.items) {
+            if ($item.print_ticket -ne $true) { $silent++; continue }
+            $key=[string]$item.station
+            if ($key -cnotin @('cozinha','bar','churrasqueira','forno')) { $key='desconhecido' }
+            $groups[$key]++
+        }
+        Note "Mesa 1 #1 ticket=$($t.id) sem_impressao=$silent tentativas=$(@($t.print_attempts).Count)"
+        foreach ($key in $groups.Keys) {
+            $state='pendente'
+            if ($t.cancelled_at -or $t.status -eq 'entregue') { $state='encerrado' }
+            elseif ($t.printed -contains $key) { $state='marcado' }
+            elseif (@($t.print_attempts | Where-Object { $_.station -eq $key }).Count) { $state='com_tentativa' }
+            $pair=@($t.order_id,$key) -join '|'
+            if ($key -cnotin $keys) { $outside++ }
+            elseif ($seen.ContainsKey($pair)) { $repeat++ }
+            $seen[$pair]=$true
+            Note "  setor=$key itens=$($groups[$key]) estado=$state"
         }
     }
-    if (!$tickets.Count) {
-        Confirm-Local 'Mesa 1 #1 fora da consulta. Nao sera impressa. Somente se ja conciliada presencialmente:' 'CONCILIADA'
-    } elseif (!$seen.Count) {
-        Note 'Mesa 1 #1 sem itens elegiveis. Nenhum envio.'
-    }
-}
-function Send-Paper([string[]]$lines,[string]$title) {
-    [ApolloAgentReceipt]::SubmitEpsonTmT20X($queue,$lines,$title)
-}
-function Send-FirstOrder($part) {
-    $key=$part.Key
-    $t=$part.Ticket
-    $id=$t.id
-    $lines=@($key.ToUpperInvariant(),'Mesa 1','Pedido #1')
-    foreach ($item in $part.Items) {
-        $lines+="$($item.qty)x $($item.name)"
-        foreach ($opt in $item.options) { $lines+=[string]$opt }
-        if ($item.notes) { $lines+="OBS: $($item.notes)" }
-    }
-    Write-Host "Mesa 1 #1 - $key - $($part.Items.Count) itens elegiveis. Confira a previa termica na Central."
-    Confirm-Local 'Somente se nada saiu e o pedido ainda e devido, autorize duas vias deste setor.' 'IMPRIMIR'
-    Check-Queue
-    $again=@(Read-FirstOrder | Where-Object { $_.Key -eq $key })
-    Verify ($again.Count -eq 1 -and $again[0].Ticket.id -ceq $id -and
-        (ConvertTo-Json -InputObject $again[0].Items -Depth 6 -Compress) -ceq (ConvertTo-Json -InputObject $part.Items -Depth 6 -Compress)) 'Pedido mudou, nao imprimir'
-    $attempt=Request-Final "/api/kds/tickets/$id/print-attempt" @{station=$key;automatic=$false}
-    Verify ($attempt.id -and $attempt.station -ceq $key -and $attempt.state -eq 'processing') 'Reserva invalida. Conferir a Central.'
-    $outcome='indeterminate'
-    try {
-        foreach ($i in 1,2) {
-            $script:reason='Envio incerto. Nao repetir. Verifique o papel e a fila.'
-            Send-Paper (@("VIA $i/2")+$lines) "Apollo Final Mesa 1 $key $i"
-        }
-        Confirm-Local "Verifique duas vias completas e cortadas de $key. Se houver duvida, nao confirme." 'CONFERIDO'
-        Check-Queue
-        $outcome='operator_confirmed'
-    } finally {
-        $result=Request-Final "/api/kds/tickets/$id/print-result" @{station=$key;attempt_id=$attempt.id;outcome=$outcome}
-        $script:reason='Resultado incerto. Consulte a Central e a fila. Nao repita o pedido.'
-    }
-    Verify ($result.printed -contains $key) 'Saida ainda nao confirmada pelo servidor'
-    Note "Mesa 1 #1 $key - duas vias confirmadas presencialmente"
-}
-function Assert-Routes {
-    $script:reason="Validacao de rotas do catalogo"
-    $counts=@{cozinha=0;bar=0;off=0}
-    $products=@(Request-Final '/api/products' | Where-Object { $_.code -like 'CONSUMER-*' })
-    Verify ($products.Count -eq 207 -and @($products.id | Sort-Object -Unique).Count -eq 207) 'Lote de produtos divergente'
-    foreach ($p in $products) {
-        if ($p.station -cin $keys -and $p.print_ticket -is [bool] -and $p.print_ticket) { $counts[$p.station]++ }
-        elseif ($p.station -ceq '' -and $p.print_ticket -is [bool] -and !$p.print_ticket) { $counts.off++ }
-        else { Verify $false 'Setor ou print_ticket divergente' }
-    }
-    Verify ($counts.cozinha -eq 37 -and $counts.bar -eq 16 -and $counts.off -eq 154) 'Roteamento do catalogo divergente'
-    Note 'Catalogo somente leitura: cozinha 37, bar 16, sem impressao 154'
+    Note "Mesa 1 #1 pedidos=$($orders.Count) tickets=$total mesmo_setor_em_tickets_distintos=$repeat fora_do_escopo=$outside"
+    if (!$repeat -and !$outside) { Note 'Condicao antiga nao observada nas janelas consultadas.' }
+    Note 'Todos os pedidos preservados. Nenhuma liberacao ou tentativa.'
 }
 function Is-Running([string]$key) {
     $lock=Join-Path (Folder $key) 'worker.lock'
     if (!(Test-Path $lock)) { return $false }
     try { [IO.File]::Open($lock,'Open','ReadWrite','None').Dispose(); return $false }
     catch [IO.IOException] { return $true }
-}
-function Wait-Heartbeat([string]$key,$prior) {
-    for ($n=0;$n -lt 10;$n++) {
-        Start-Sleep -Seconds 2
-        $seen=Request-Final '/api/print/agent-stations'
-        if ($seen.$key -and $seen.$key -ne $prior -and (Is-Running $key)) { return $seen.$key }
-    }
-    Verify $false "Sem novo contato do agente $key. Confira agent.log e a Central."
 }
 function Activate {
     $script:reason='Confira a instalacao nativa no usuario Windows homologado'
@@ -304,20 +250,16 @@ function Activate {
     $build=Request-Final '/build-integrity.json'
     Verify ($build.commit -ceq '96b41ee8acfc375abadafba946e6bb1e3b60b71a') 'Candidata divergente'
     Verify ((Request-Final '/api/health/ready').status -eq 'ready') 'Final indisponivel'
-    $script:reason='Componente Epson nativo ausente'
-    Add-Type -AssemblyName System.Drawing
-    $assembly=[Reflection.Assembly]::LoadFrom($manager)
-    Verify ($assembly.GetType('ApolloAgentReceipt').GetMethod('SubmitEpsonTmT20X')) 'Perfil Epson indisponivel'
     Connect-Final
     $envs=@(Request-Final '/api/environments')
     Verify ($envs.Count -eq 4) 'Ambientes divergentes'
     foreach ($k in $ids.Keys) {
         Verify (@($envs | Where-Object { $_.key -ceq $k -and $_.id -ceq $ids[$k] -and $_.auto_print }).Count -eq 1) "Ambiente divergente: $k"
     }
-    Assert-Routes
+    Read-Tickets
     $script:reason="Planejamento dos vinculos locais"
     $plans=@{}
-    Confirm-Local 'Pause vendas, impressao automatica dos navegadores e cliques em Imprimir. Confirme fila vazia, bobina 80 mm, driver com uma copia e corte por documento.' 'PRONTO'
+    Confirm-Local 'Pause vendas e impressao nos navegadores. Parear sem iniciar agentes. A fila automatica do navegador destes setores ficara desativada.' 'PAREAR'
     $printers=@(Request-Final '/api/printers')
     $agents=@(Request-Final '/api/print-agents')
     $null=Request-Final '/api/print/agent-stations'
@@ -325,13 +267,7 @@ function Activate {
     Verify ($printers.Count -lt 100 -and $agents.Count -lt 200) 'Listagem de vinculos possivelmente truncada'
     Check-Queue
     foreach ($k in $keys) { $plans[$k]=Get-Plan $k }
-    $parts=@(Read-FirstOrder)
-    if ($parts.Count -gt 0) {
-        foreach ($k in $keys) { Verify (!(Is-Running $k)) 'Agente Final ja em execucao. Reconciliar sem concorrencia.' }
-    }
-    foreach ($part in $parts) { Send-FirstOrder $part }
-    Verify (@(Read-FirstOrder).Count -eq 0) 'Mesa 1 ainda pendente'
-    Check-Queue
+    foreach ($k in $keys) { Verify (!(Is-Running $k)) "Agente final-$k em execucao. Preservado." }
     foreach ($k in $keys) {
         $printers=@(Request-Final '/api/printers')
         $agents=@(Request-Final '/api/print-agents')
@@ -347,21 +283,7 @@ function Activate {
         $null=Get-Plan $k
         Verify ((Test-Path (Join-Path (Folder $k) 'terminal.json')) -and @($agents | Where-Object { $_.active -and $_.station -ceq $k }).Count -eq 1) "Vinculo nao confirmado: $k"
     }
-    foreach ($k in $keys) {
-        $before=Request-Final '/api/print/agent-stations'
-        if (!(Is-Running $k)) { Native start "final-$k" }
-        $first=Wait-Heartbeat $k $before.$k
-        $null=Wait-Heartbeat $k $first
-        Check-Profile $k
-        Note "$k - dois contatos HTTPS autenticados"
-    }
-    foreach ($k in $keys) {
-        $profileName="final-$k"
-        Native autostart $profileName on
-        $entry=Read-Startup $k
-        Verify ($entry -ceq ('"'+$worker+'" --profile '+$profileName)) "Autoinicio divergente para $k"
-    }
-    Note 'Vinculos e autoinicio registrados. Confira os proximos tickets por setor e o retorno apos reconexao e login.'
+    Note 'Pareamento validado via HTTPS. Agentes nao iniciados. Autoinicio inalterado. Impressao pendente de liberacao separada.'
 }
 Add-Type -AssemblyName System.Net.Http
 Add-Type -AssemblyName System.Security
@@ -373,6 +295,10 @@ $http.Timeout=[TimeSpan]::FromSeconds(25)
 $http.DefaultRequestHeaders.Add('Origin',$origin)
 $exitCode=1
 try {
+    $script:reason='Outra instancia de pareamento neste Windows'
+    $mutex=[Threading.Mutex]::new($false,'Local\ApolloFinalPair')
+    $owned=$mutex.WaitOne(0)
+    Verify $owned $script:reason
     Activate
     $exitCode=0
 } catch {
@@ -383,6 +309,8 @@ try {
     if ($handler.CookieContainer.Count -gt 0) {
         try { $null=Request-Final '/api/auth/logout' @{} } catch { Write-Warning 'Encerramento da sessao temporaria nao confirmado.' }
     }
+    if ($owned) { $mutex.ReleaseMutex() }
+    if ($mutex) { $mutex.Dispose() }
     $http.Dispose()
     Write-Host "Evidencia local: $log"
 }
