@@ -1,0 +1,19 @@
+name: P64.38.5 - Pacote e TLS local
+on:
+  push:
+    branches: [experimental/p64-38-5]
+    paths: ['ops/p64385/lab.sh', 'ops/p64385/vhost.conf', '.github/workflows/p64385-kit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ops/p64385/lab.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
