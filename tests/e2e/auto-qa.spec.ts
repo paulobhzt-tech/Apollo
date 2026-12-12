@@ -39,6 +39,11 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
   page.on("pageerror", error => errors.push(error.name + ": " + error.message.slice(0, 120)));
   try {
     await page.goto("/login");
+    await expect(page.locator('input[type="password"]').first()).toBeVisible();
+    for (const [width,height] of dimensions) {
+      await page.setViewportSize({width,height});
+      await expect.soft.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), {message: `login ${width}x${height}`}).toBeLessThanOrEqual(2);
+    }
     catalog.push({ route: "/login", controls: await inventory() });
     resetFictitiousAdmin();
     await submitFictitiousPassword(page, "p40admin");
@@ -78,6 +83,8 @@ test("inventário de rotas, sessão com MFA e geometria do navegador", async ({ 
         controls: await page.locator("button, a[href], input, select, textarea, [role=tab]").count(), overflow });
       expect.soft(overflow, route).toEqual([]);
     }
+    expect.soft(apiFailures.filter(item => item.status >= 500)).toEqual([]);
+    expect.soft(catalog.map(item => item.route).sort()).toEqual([...routes].sort());
     expect.soft(errors).toEqual([]);
   } finally {
     const report = { routesDeclared: routes, catalog,

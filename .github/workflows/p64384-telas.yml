@@ -1,0 +1,52 @@
+name: P64.38.4 - todas as rotas
+on:
+  push:
+    branches: [experimental/p64-38-4]
+    paths: ['.github/workflows/p64384-telas.yml', 'tests/**', 'frontend/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: frontend
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npx vitest run
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      APOLLO_QA_BROWSER: ${{ matrix.browser }}
+      APOLLO_QA_SHA: 96b41ee8acfc375abadafba946e6bb1e3b60b71a
+      APOLLO_QA_IMAGE: apollo-p64384:96b41ee8acfc375abadafba946e6bb1e3b60b71a
+      APOLLO_QA_APACHE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git diff --exit-code "$APOLLO_QA_SHA" HEAD -- frontend backend Dockerfile
+      - run: npm --prefix tests ci --no-audit --no-fund
+      - working-directory: tests
+        run: npx playwright install --with-deps "$APOLLO_QA_BROWSER"
+      - run: |
+          docker pull mongo:7.0.16
+          bash ops/p64384/recover.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm --prefix tests run qa:full
+      - if: always()
+        run: jq '{routes:(.routesDeclared|length),visited:(.catalog|length),totalControls}' tests/test-results/apollo-autoqa-*/controles.json
