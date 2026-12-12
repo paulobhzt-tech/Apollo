@@ -16,6 +16,32 @@ import host as h
 pytestmark = pytest.mark.skipif(os.getenv("APOLLO_RUN_MONGO_INTEGRATION") != "1", reason="requires isolated authenticated replica")
 
 
+def check_fixture_storage():
+    # Only for the disposable replica. Probe from the same UID and namespace.
+    def read(*args):
+        return h.run('docker','exec','-u','mongodb','apollo-menu-ci',*args)
+    assert read('readlink','/proc/1/exe').strip()==b'/usr/bin/mongod'
+    for ns in ('mnt','pid'):
+        assert read('readlink','/proc/1/ns/'+ns)==read('readlink','/proc/self/ns/'+ns)
+    argv=read('cat','/proc/1/cmdline').decode().rstrip('\0').split('\0')
+    assert '--keyFile' in argv and '--auth' in argv
+    h.effective_path(argv,lambda path:read('cat','--',path))
+    mounts=[line.split() for line in read('cat','/proc/1/mountinfo').decode().splitlines()
+            if line.split()[4]=='/data/db']
+    assert len(mounts)==1 and 'rw' in mounts[0][5].split(',')
+    path='/data/db/WiredTiger.lock'
+    fd=read('sh','-ec','for f in /proc/1/fd/*; do if [ "$(readlink "$f")" = /data/db/WiredTiger.lock ]; then echo "${f##*/}"; fi; done').decode().strip()
+    assert fd.isdigit()
+    info=read('cat','/proc/1/fdinfo/'+fd).decode().splitlines()
+    assert [l.split()[1] for l in info if l.startswith('mnt_id:')]==[mounts[0][0]]
+    stat=read('stat','-Lc','%d %i',path)
+    assert stat==read('stat','-Lc','%d %i','/proc/1/fd/'+fd)
+    device,inode=map(int,stat.split())
+    locks=read('cat','/proc/locks').decode().splitlines()
+    assert h.has_wiredtiger_lock(locks,1,os.major(device),os.minor(device),inode)
+    return True
+
+
 def test_real_limited_account_with_separate_admin(monkeypatch):
     root_uri = "mongodb://fixtureRoot:fixtureRootPassword@127.0.0.1:27017/admin?directConnection=true"
     root = MongoClient(root_uri, serverSelectionTimeoutMS=1500)
@@ -49,7 +75,7 @@ def test_real_limited_account_with_separate_admin(monkeypatch):
             with pytest.raises(OperationFailure) as exc:
                 app.admin.command(cmd, **options)
             assert exc.value.code == 13
-    process={"storage_verified":True,"version":root.admin.command("buildInfo")["version"],"git_version":None}
+    process={"storage_verified":check_fixture_storage(),"version":root.admin.command("buildInfo")["version"],"git_version":None}
     root.admin.command("createRole","fixtureList",privileges=[{"resource":{"cluster":True},"actions":["listDatabases"]}],roles=[])
     root.admin.command("createUser","fixtureBackup",pwd="fixtureBackupPassword",roles=["fixtureList"])
     with MongoClient("mongodb://fixtureBackup:fixtureBackupPassword@127.0.0.1:27017/admin?directConnection=true") as backup:

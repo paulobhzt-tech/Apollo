@@ -30,6 +30,7 @@ NETWORKS={'p64383-final-net': ('192.168.64.0/20', True),
           'p64383-final-web': ('192.168.80.0/20', False)}
 CHECKPOINTS=('c48151eaa03849919eec28e4f3ba01f5','69ab791fe2924fdf910e6c6391ef8f7b')
 MONGO_ID='sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4'
+MONGO_CONFIG_ID='sha256:bf46c3fd4f186a3569a6c8d180ee6f55e46cc81e98c0cadaee2f56718c84979f'
 MONGO_VERSION='7.0.45'
 MONGO_HISTORY='/p64383-final-mongo-pre-auth-20261211165052'
 ADMIN_PROBE=r"""
@@ -220,8 +221,10 @@ def mongo_process(mongo):
 
 def mongo_image(mongo,process):
     ident=mongo['Image']
-    require(ident==MONGO_ID,'ID imutavel do Mongo difere do comprovado')
+    require(ident in (MONGO_ID,MONGO_CONFIG_ID),'ID imutavel do Mongo difere do comprovado')
     image=json.loads(run('docker','image','inspect',ident))[0]
+    if ident==MONGO_CONFIG_ID:
+        require('mongo@'+MONGO_ID in (image.get('RepoDigests') or []),'digest do registro divergente')
     layers=image.get('RootFS',{}).get('Layers') or []
     require(image['Id']==ident and layers and all(re.fullmatch(r'sha256:[a-f0-9]{64}',x) for x in layers),
             'ID ou camadas da imagem Mongo nao comprovados')

@@ -1,6 +1,6 @@
 param(
-    [string]$Hash,
-    [string]$SshTarget,
+    [string]$Hash = '63cad7a62d48ca7490bb550eb120a648784d654df14705eeda5facd30753c97e',
+    [string]$SshTarget = 'root@143.95.184.142',
     [switch]$SomenteValidar,
     [switch]$Reverter
 )
@@ -32,7 +32,7 @@ if ($externalIssues) {
     $mode = 'preflight'
 }
 $digests = [ordered]@{
-    'host.py' = 'c1356c8b83f8a3aac5742f47c06e4a20312f05092a4825b53231d1b6ec22af5e'
+    'host.py' = '63a662761aaac01d68f8858c75308b245deefc971bde8f3b9bd6226a74a2b5e1'
     'engine.py' = '42296d341531dbcc39d610505c46c777a1e2926c1fb2701351059ec967c4a7ff'
     'demo.json' = '7567992e3d7b02add3823102ae7d680ab02e4d9e973c493eb94d88a52842718a'
     'dados.zip' = $Hash
@@ -51,15 +51,17 @@ foreach ($name in 'dados.zip','demo.json') {
     $remote += 'test -f "$src/'+$name+'" && test ! -L "$src/'+$name+'" && test "$(sha256sum "$src/'+$name+'" | cut -c1-64)" = '+$digests[$name]+' || continue; '
 }
 $remote += 'cache="$src"; break; done; test -n "$cache" || exit 42; '
-$remote += 'folder=$(mktemp -d /var/tmp/apollo-menu.XXXXXXXXXX); cd "$folder"; cp -- "$cache/dados.zip" "$cache/demo.json" .; echo CACHE_OK; '
+$remote += 'folder=$(mktemp -d /var/tmp/apollo-menu.XXXXXXXXXX); cd "$folder"; trap ''rm -f -- ./host.py ./engine.py ./dados.zip ./demo.json; cd /; rmdir -- "$folder"'' EXIT; cp -- "$cache/dados.zip" "$cache/demo.json" .; echo CACHE_OK; '
 foreach ($name in 'host.py','engine.py') {
     $remote += 'IFS= read -r line; printf %s "$line" | tr -d \\015 | base64 -d > '+$name+'; '
 }
 foreach ($name in $digests.Keys) {
     $remote += 'test "$(sha256sum '+$name+' | cut -c1-64)" = '+$digests[$name]+'; '
 }
-$remote += "python3 -I host.py $Hash $mode"
-$cmd = "if test `$(id -u) = 0; then P=; else P='sudo -n'; fi; `$P sh -c '$remote'"
+$remote += '/usr/bin/python3 -I "$folder/host.py" '+$Hash+' '+$mode
+# Keep native Windows argument parsing away from nested shell quoting.
+$encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($remote))
+$cmd = 'test $(id -u) = 0 || exit 41; /usr/bin/python3 -I -c ''import base64,os,sys; os.execl(*sys.argv[1:4],base64.b64decode(sys.argv[4]))'' /bin/sh sh -c '+$encoded
 $log = Join-Path $PSScriptRoot ("evidencia-{0:yyyyMMdd-HHmmss-fff}.txt" -f (Get-Date))
 $ssh = (Get-Command ssh.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $payload | & $ssh -T -p 22022 -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no -o ClearAllForwardings=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 $SshTarget $cmd | Tee-Object -FilePath $log

@@ -294,3 +294,15 @@ def test_storage_evidence(tmp_path):
             f.write('\n192 191 0:61 / /data/db/sub rw - tmpfs tmpfs rw')
         with pytest.raises(RuntimeError,match='montagem'):
             h.storage_evidence(proc,source,'fixture')
+
+def test_registry_digest_and_image_config_must_match():
+    _,mongo,*_=fixtures()
+    mongo['Image']=h.MONGO_CONFIG_ID
+    image={'Id':mongo['Image'],'RootFS':{'Layers':['sha256:'+'a'*64]}}
+    process=('1','/usr/bin/mongod',{})
+    with patch.object(h,'run',return_value=json.dumps([image]).encode()):
+        with pytest.raises(RuntimeError,match='digest do registro'):
+            h.mongo_image(mongo,process)
+    image['RepoDigests']=['mongo@'+h.MONGO_ID]
+    with patch.object(h,'run',side_effect=[json.dumps([image]).encode(),b'db version v7.0.45\n']):
+        assert h.mongo_image(mongo,process)['id']==h.MONGO_CONFIG_ID
