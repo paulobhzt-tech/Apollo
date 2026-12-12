@@ -30,6 +30,8 @@ docker cp "$id:/app/web/." "$site/web"
 docker rm "$id" >/dev/null
 EXPECTED_COMMIT=96b41ee8acfc375abadafba946e6bb1e3b60b71a node frontend/scripts/verify-build.mjs "$site/web"
 chmod 755 "$site"
+find "$site/web" -type d -exec chmod 755 {} +
+find "$site/web" -type f -exec chmod 644 {} +
 cp ops/p64385/vhost.conf deploy/vps/apache-web.conf "$site/"
 cat > "$site/settings.conf" <<'END'
 ServerName localhost
