@@ -4,6 +4,7 @@ set -euo pipefail
 umask 077
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 3
 base=$PWD
+git cat-file -e HEAD:docs/p64-38-5/inventario.tsv
 root=$(mktemp -d)
 export TMPDIR="$root"
 bash ops/p64384/recover.sh
@@ -19,6 +20,7 @@ gh api repos/paulobhzt-tech/Apollo/actions/artifacts/16325968992/zip > "$kit/163
   git -C "$base" archive HEAD ops/p64385 ops/p64384 docs/p64-38-5 deploy/vps frontend/scripts > procedimentos.tar
   sha256sum *.zip procedimentos.tar > SHA256SUMS
   sha256sum -c SHA256SUMS
+  tar -tf procedimentos.tar | grep -Fx docs/p64-38-5/inventario.tsv
 )
 unset GH_TOKEN
 site="$root/site"
