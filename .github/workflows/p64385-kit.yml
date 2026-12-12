@@ -2,7 +2,7 @@ name: P64.38.5 - Pacote e TLS local
 on:
   push:
     branches: [experimental/p64-38-5]
-    paths: ['ops/p64385/lab.sh', 'ops/p64385/vhost.conf', '.github/workflows/p64385-kit.yml']
+    paths: ['ops/p64385/lab.sh', 'ops/p64385/switch-web.sh', 'ops/p64385/vhost.conf', '.github/workflows/p64385-kit.yml']
 permissions:
   contents: read
   actions: read
@@ -14,6 +14,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: frontend
+        run: |
+          patch=c6b19830e9861bbefa36029003d02ec7779c8620
+          git diff --exit-code "$patch" HEAD -- . ../backend ../Dockerfile
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          APOLLO_SOURCE_COMMIT="$patch" npm run build
+      - run: |
+          python3 -B -m unittest discover -s ops/p64385
+          bash ops/p64385/test-cert.sh
       - run: bash ops/p64385/lab.sh
         env:
           GH_TOKEN: ${{ github.token }}
