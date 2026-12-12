@@ -730,9 +730,11 @@ def main():
         require(identify()[3]==identity and verify_admin()==attestation,'identidade apos aplicacao')
         replay=job('preview')
         require(replay.get('replay') and replay['after']==audit['baseline'],'idempotencia divergente')
+        require(audit.get('preserved_environments')==4 and audit.get('routing')==replay.get('routing')==
+                {'cozinha':37,'bar':16,'no_print':154},'auditoria dos setores divergente')
         log('Persistencia e idempotencia '+json.dumps(audit))
         restored=verified_copy('depois.zip')
-        require(restored.get('replay') and restored['after']==audit['baseline'],'restauracao posterior divergente')
+        require(restored.get('replay') and restored['after']==audit['baseline'] and restored['routing']==audit['routing'],'restauracao posterior divergente')
         log('Restauracao posterior e lote confirmados')
         for _ in range(121):
             try:
@@ -761,9 +763,10 @@ def main():
     if action=='undo':
         log(str(job('undo')));return
     log('Simulacao '+json.dumps(trial))
+    require(trial.get('routing')=={'cozinha':37,'bar':16,'no_print':154},'roteamento divergente')
     require(trial.get('replay') or trial.get('auto_print')=={'cozinha':True,'bar':True},'impressao automatica desativada no destino')
     require(not trial.get('replay'),'lote alterado durante o ensaio')
-    require(all(trial.get(k)==preview.get(k) for k in ('before','created','categories','updated','demo')),
+    require(all(trial.get(k)==preview.get(k) for k in ('before','created','categories','updated','demo','routing')),
             'simulacao divergiu da pre-validacao somente leitura')
     require(job('monitor')['monitor']=='verified','backup deixou de ser valido')
     try:
@@ -772,7 +775,7 @@ def main():
         result=job('apply',trial['before'])
         confirmed=time.time()
         require(not result.get('replay'),'lote concorrente')
-        require(all(result[k]==trial[k] for k in ('created','categories','updated','demo')),'simulacao divergiu')
+        require(all(result[k]==trial[k] for k in ('created','categories','updated','demo','routing')),'simulacao divergiu')
         require(identify()[3]==identity,'historico ou destino mudou durante a transacao')
         ready()
         log('Aplicacao '+json.dumps(result))

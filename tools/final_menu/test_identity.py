@@ -1,3 +1,4 @@
+from route_fixture import destinations, origins, station
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -221,12 +222,12 @@ def test_preview_does_not_write():
     import io,zipfile
     from unittest.mock import MagicMock
     categories=[{'id':f'c{i}','name':f'cat {i}','station':'','sort':i} for i in range(11)]
-    env=[{'key':k,'name':k,'auto_print':True} for k in ('cozinha','bar')]
+    env=destinations()
     products=[dict(id=f'p{i}',name=f'produto {i}',description='',category_id=f'c{i%11}',
                    price=1,cost_price=0,code=f'CONSUMER-{i}',barcode='',image='photo' if i<117 else '',
                    sale_unit='un',stock_ingredient_id=None,channels=[],active=i<201,recipe=[],options=[],
-                   station='consumer-espeteria-1',print_ticket=True) for i in range(207)]
-    plan=dict(scope='espeteria',format='apollo_consumer_lab_v1',documents=dict(products=products,categories=categories,environments=env))
+                   station=station(i),print_ticket=i<53) for i in range(207)]
+    plan=dict(scope='espeteria',format='apollo_consumer_lab_v1',documents=dict(products=products,categories=categories,environments=origins()))
     data=io.BytesIO()
     with zipfile.ZipFile(data,'w') as z:
         z.writestr('catalogo.json',json.dumps(dict(plan=plan,sha256=e.sha(e.canon(plan)))))

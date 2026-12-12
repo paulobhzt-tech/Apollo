@@ -71,6 +71,53 @@ def verify_counts(products,categories):
             keys=[norm(row[field]) for row in rows]
             guard(all(keys) and len(set(keys))==len(keys),'duplicate catalog field')
 
+# Authorized Final destinations. The other two environments are preserved, never routed.
+ENVIRONMENT_IDS={
+    'cozinha':'3bbbc0e3-6be8-4546-a943-b822d6c1c867',
+    'bar':'c55169ad-6ff4-4859-bc45-e52c4a34e3d2',
+    'churrasqueira':'f70f0226-16cc-46b5-9155-35d86d99c693',
+    'forno':'78d77ca0-aa75-45a1-9d87-3a28e9fc42c0',
+}
+ROUTE={'consumer-espeteria-1':'cozinha','consumer-espeteria-2':'bar','':''}
+COUNTS={'cozinha':37,'bar':16,'no_print':154}
+
+
+def environments(rows):
+    env={r['key']:r for r in rows}
+    guard(len(rows)==len(env) and {k:r.get('id') for k,r in env.items()}==ENVIRONMENT_IDS,
+          'station identity or duplicate')
+    guard(all(r.get('auto_print') is True for r in rows),'station auto print drift')
+    for key,name in [('cozinha','Cozinha quente'),('bar','Bar / Bebidas')]:
+        guard(norm(env[key]['name'])==norm(name),'station name drift')
+    return env
+
+
+def routing(source,actual,categories):
+    expected={}
+    for p in source:
+        key=p['station']
+        guard(key in ROUTE and p['print_ticket'] is bool(key),'source print route mismatch')
+        expected[p['id']]=ROUTE[key]
+    guard(len(expected)==len(source)==len(actual)==207 and {p['id'] for p in actual}==set(expected),
+          'route identity mismatch')
+    cats={c['id']:c for c in categories}
+    guard(len(cats)==len(categories),'duplicate category identity')
+    counts=dict.fromkeys(COUNTS,0)
+    for p in actual:
+        key=expected[p['id']]
+        guard(p.get('station')==key and p.get('print_ticket') is bool(key),'product print route mismatch')
+        guard(p['category_id'] in cats,'missing route category')
+        # 96b41ee build_items -> create_ticket. KDS fallback is independent of print eligibility.
+        ticket=key or cats[p['category_id']].get('station','cozinha') or 'cozinha'
+        if key:
+            guard(ticket==key,'ticket route drift')
+        else:
+            guard(ticket=='cozinha' and p['print_ticket'] is False,'unexpected fallback')
+        counts[key or 'no_print']+=1
+    guard(counts==COUNTS,'production routing totals')
+    return counts
+
+
 def migrate(db,zdata,seed,baseline=None,undo=False,preview=False):
     docs,extra=catalog_plan(zdata)
     token=sha(zdata)
@@ -97,12 +144,13 @@ def migrate(db,zdata,seed,baseline=None,undo=False,preview=False):
             guard(sig(read())==prior['before'],'undo verification')
             journal.update_one({'_id':token},{'$set':{'state':'reverted'}},session=session)
             return {'rollback':True}
+        env=environments(rows['environments'])
         if prior and prior['state']=='applied':
             guard(prior['after']==before,'catalog drift')
-            return {'created':0,'replay':True,'before':before,'after':before}
-        env={r['key']:r for r in rows['environments']}
-        guard(len(env)==2==len(rows['environments']) and all(k in env and k in norm(env[k]['name']) for k in ('cozinha','bar')),'station keys require review')
-        route={'consumer-espeteria-1':'cozinha','consumer-espeteria-2':'bar','':''}
+            ids={p['id'] for p in docs['products']}
+            counts=routing(docs['products'],[p for p in rows['products'] if p['id'] in ids],rows['categories'])
+            guard(before['environments']==prior['before']['environments'],'environment drift')
+            return {'routing':counts,'created':0,'replay':True,'before':before,'after':before}
         updates={'categories':[],'products':[]};added={'categories':[],'products':[]}
         def add(k,doc):
             r=dict(doc)
@@ -128,7 +176,8 @@ def migrate(db,zdata,seed,baseline=None,undo=False,preview=False):
         def keys(p):return {norm(v) for v in (p.get('code'),p.get('barcode')) if v}
         verified={}
         for src in docs['products']:
-            p=dict(src);p['category_id']=cmap[p['category_id']];p['station']=route[p['station']]
+            p=dict(src);p['category_id']=cmap[p['category_id']];guard(p['station'] in ROUTE,'unknown source station')
+            p['station']=ROUTE[p['station']]
             p['description']=extra[p['id']]['description']
             guard(bool(p['station'])==p['print_ticket'],'route mismatch')
             hits=[r for r in rows['products'] if r['id']==p['id'] or norm(r['name'])==norm(p['name']) or keys(r)&keys(p)]
@@ -146,12 +195,14 @@ def migrate(db,zdata,seed,baseline=None,undo=False,preview=False):
         guard(after==sig(rows) and len(verified)==len(docs['products']),'readback mismatch')
         for r in result['products']:
             if r['id'] in verified:guard(all(r[k]==v for k,v in verified[r['id']].items()),'product mismatch')
+        guard(before['environments']==after['environments'],'environment mutation')
+        counts=routing(docs['products'],[r for r in result['products'] if r['id'] in verified],result['categories'])
         verify_counts([r for r in result['products'] if r['id'] in verified],
                       [r for r in result['categories'] if r['id'] in set(cmap.values())])
         if not preview:
             other={k:signature(db[k].find({},session=session)) for k in db.list_collection_names() if k not in tables+['apollo_catalog_checkpoints']}
             journal.replace_one({'_id':token},dict(_id=token,state='applied',before=before,after=after,added=added,updates=updates,other=other,committed_at=time.time()),upsert=True,session=session)
-        return dict(before=before,after=after,created=len(added['products']),categories=len(added['categories']),demo=demos,updated=len(updates['products'])-demos,auto_print={k:env[k].get('auto_print') for k in ['cozinha','bar']})
+        return dict(routing=counts,before=before,after=after,created=len(added['products']),categories=len(added['categories']),demo=demos,updated=len(updates['products'])-demos,auto_print={k:env[k].get('auto_print') for k in ['cozinha','bar']})
     if preview:
         with db.client.start_session(snapshot=True) as s:return txn(s)
     with db.client.start_session() as s:
@@ -169,6 +220,7 @@ def audit_batch(db,data):
     guard(len(set(ids))==len(set(codes))==207,'duplicate source')
     with db.client.start_session(snapshot=True) as session:
         rows={k:list(db[k].find({},session=session)) for k in ('products','categories','environments')}
+        environments(rows['environments'])
         baseline={k:signature(v) for k,v in rows.items()}
         prior=db.apollo_catalog_checkpoints.find_one({'_id':sha(data)},session=session)
         state=prior['state'] if prior else 'absent'
@@ -186,15 +238,15 @@ def audit_batch(db,data):
             verify_counts(matched,actual)
             cats=len(actual)
             guard(all(p['category_id'] in {c['id'] for c in actual} for p in matched),'category drift')
-            stations=rows['environments']
-            guard(len(stations)==2 and {s['key'] for s in stations}=={'cozinha','bar'},'station drift')
+            guard(prior['before']['environments']==baseline['environments'],'environment drift')
+            counts=routing(products,matched,rows['categories'])
         elif hits or cats:
             last=db.apollo_catalog_checkpoints.find_one({'state':'applied','after.products':baseline['products']},session=session)
             guard(last and last['after']==baseline,'partial import or untracked collision')
             state='tracked predecessor'
     report=dict(state=state,products=hits,categories=cats,baseline=baseline)
     if state=='applied':
-        report.update(active=201,inactive=6,photos=117,batch_categories=11,stations=2,duplicates=0,
+        report.update(routing=counts,preserved_environments=len(rows['environments']),active=201,inactive=6,photos=117,batch_categories=11,stations=2,duplicates=0,
                       combos='deferred',committed_at=prior.get('committed_at'))
     return report
 

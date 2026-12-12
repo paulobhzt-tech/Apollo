@@ -1,3 +1,4 @@
+from route_fixture import destinations, origins, station
 import contextlib
 import io
 import json
@@ -65,8 +66,17 @@ def test_real_limited_account_with_separate_admin(monkeypatch):
     db = root.apollo_final
     for collection in ("products", "categories", "employees", "environments"):
         db.create_collection(collection)
-    db.products.create_index("id", unique=True)
-    db.environments.insert_many([{"key": k, "name": k, "auto_print": True} for k in ("cozinha", "bar")])
+    if os.getenv("APOLLO_TEST_PYTHON_IMAGE"):
+        monkeypatch.syspath_prepend(str(h.Path(__file__).resolve().parents[2]/'backend'))
+        monkeypatch.setenv("MONGO_URL","mongodb://127.0.0.1:1/")
+        monkeypatch.setenv("DB_NAME","fixture")
+        from lib.db import INDEXES
+        for collection,indexes in INDEXES.items():
+            db[collection].create_indexes(indexes)
+    else:
+        db.products.create_index("id", unique=True)
+    db.environments.insert_many(destinations())
+    original_env=e.signature(db.environments.find())
     db.command("createUser", "fixtureApp", pwd="fixtureAppPassword", roles=[{"role": "readWrite", "db": db.name}])
     uri = "mongodb://fixtureApp:fixtureAppPassword@127.0.0.1:27017/apollo_final?directConnection=true"
     with MongoClient(uri) as app:
@@ -98,8 +108,8 @@ def test_real_limited_account_with_separate_admin(monkeypatch):
     products=[dict(id=f"p{i}",name=f"produto {i}",description="",category_id=f"c{i%11}",
                    price=1,cost_price=0,code=f"CONSUMER-{i}",barcode="",image="photo" if i<117 else "",
                    sale_unit="un",stock_ingredient_id=None,channels=[],active=i<201,recipe=[],options=[],
-                   station="consumer-espeteria-1",print_ticket=True) for i in range(207)]
-    plan=dict(scope="espeteria",format="apollo_consumer_lab_v1",documents=dict(products=products,categories=categories,environments=[{},{}]))
+                   station=station(i),print_ticket=i<53) for i in range(207)]
+    plan=dict(scope="espeteria",format="apollo_consumer_lab_v1",documents=dict(products=products,categories=categories,environments=origins()))
     package=io.BytesIO()
     with zipfile.ZipFile(package,"w") as z:
         z.writestr("catalogo.json",json.dumps(dict(plan=plan,sha256=e.sha(e.canon(plan)))))
@@ -147,6 +157,12 @@ def test_real_limited_account_with_separate_admin(monkeypatch):
     assert job("apply",preview["before"])["created"]==207
     evidence=job("audit")
     assert (evidence["active"],evidence["inactive"],evidence["photos"],evidence["duplicates"])==(201,6,117,0)
+    assert evidence["routing"]=={"cozinha":37,"bar":16,"no_print":154}
+    assert evidence["preserved_environments"]==4
+    for key,n in [("cozinha",37),("bar",16),("",154)]:
+        assert db.products.count_documents({"station":key,"print_ticket":bool(key)})==n
+    assert db.printers.count_documents({})==db.print_agents.count_documents({})==0
+    assert e.signature(db.environments.find())==original_env
     assert job("apply")["replay"] is True
     assert job("audit")==evidence
     assert job("preview")["replay"] is True

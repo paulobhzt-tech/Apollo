@@ -12,7 +12,7 @@ if ($Hash -notmatch '^[0-9a-f]{64}$') { throw 'SHA-256 invalido.' }
 if (!$SshTarget) { $SshTarget = Read-Host 'Alias SSH validado ou usuario@host da VPS' }
 if ($SshTarget -notmatch '^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$') { throw 'Destino SSH invalido.' }
 $mode = if ($Reverter) { 'undo' } elseif ($SomenteValidar) { 'preflight' } else { 'apply' }
-Write-Host 'Janela exclusiva: mantenha vendas suspensas e nao inicie o MongoDB historico durante esta execucao.'
+Write-Host 'KDS: 154 itens sem impressao podem aparecer na cozinha. Janela exclusiva: mantenha vendas suspensas e nao inicie o MongoDB historico durante esta execucao.'
 $site = 'https://final.apollo-pdv.com'
 function Test-FinalHttps {
     try {
@@ -32,8 +32,8 @@ if ($externalIssues) {
     $mode = 'preflight'
 }
 $digests = [ordered]@{
-    'host.py' = 'cf5cac6ba9fd4d0a0a65da5496ea6cfa1652bb1ed9cd53a85b9275e51a25e833'
-    'engine.py' = '42296d341531dbcc39d610505c46c777a1e2926c1fb2701351059ec967c4a7ff'
+    'host.py' = 'df72c707b6d887656e92cbee96ad2731b2118c6a9992fb585f208f139b97a082'
+    'engine.py' = 'dc8d261d1b0f69be26d188f2b3d903e44cc5af7d540004a342018055a03c80f0'
     'demo.json' = '7567992e3d7b02add3823102ae7d680ab02e4d9e973c493eb94d88a52842718a'
     'dados.zip' = $Hash
 }
