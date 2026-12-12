@@ -12,7 +12,7 @@ class Monitor(unittest.TestCase):
         self.assertIsNone(check([row(75),row(975)],now))
     def test_alarm(self):
         for events in [[],[row(1)],[row(1),row(1)],[row(901),row(1200)],
-                       [row(10),row(911)],[row(-1),row(3)],
+                       [row(10),row(911)], [dict(row(60),at=now.isoformat()),row(920)],[row(-1),row(3)],
                        [dict(row(10),sha256=""),row(300)],
                        [dict(row(10),status="failed"),row(300),row(600)]]:
             with self.subTest(events=events):

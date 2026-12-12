@@ -2,7 +2,7 @@ name: P64.38.5 - controles
 on:
   push:
     branches: [experimental/p64-38-5]
-    paths: ['.github/workflows/p64385-controles.yml','ops/p64385/controls.sh','tests/*p64385*','tests/e2e/p64385*']
+    paths: ['.github/workflows/p64385-controles.yml','ops/p64385/controls.sh','tests/*p64385*','tests/e2e/p64385*','frontend/src/pages/Produtos.tsx']
 permissions:
   contents: read
   actions: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium]
+        browser: ${{ fromJSON(contains(github.event.head_commit.message, '[complemento]') && '["firefox","webkit"]' || '["chromium","firefox","webkit"]') }}
     env:
       APOLLO_QA_BROWSER: ${{ matrix.browser }}
       APOLLO_QA_SHA: 96b41ee8acfc375abadafba946e6bb1e3b60b71a

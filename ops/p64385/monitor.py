@@ -25,12 +25,13 @@ def check(events, now):
         verified = dt.datetime.fromisoformat(row["at"])
         if not start <= verified <= now:
             return "relógio inconsistente"
-        times.append(start)
+        times.append((start,verified))
     if len(times) < 2:
         return "histórico insuficiente"
-    if (now-times[0]).total_seconds() > 900:
+    if (now-times[0][0]).total_seconds() > 900:
         return "última captura confirmada vencida"
-    if any(not 0 < (a-b).total_seconds() <= 900 for a,b in zip(times,times[1:])):
+    if any(start <= previous or (verified-previous).total_seconds() > 900
+           for (start,verified),(previous,_) in zip(times,times[1:])):
         return "intervalo irregular entre capturas"
     return None
 
