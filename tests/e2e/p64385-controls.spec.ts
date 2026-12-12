@@ -62,3 +62,26 @@ test("abas de estoque e formulário de produção",async({page})=>{
     if(tab==="producao") await expect(page.getByTestId("production-batch-form")).toBeVisible();
   }
 });
+
+test("seleção em lote nunca envia produtos ocultos",async({page})=>{
+  await page.goto("/produtos");
+  const all=page.getByTestId("product-select-all");
+  const search=page.getByTestId("products-search");
+  const rows=page.locator('[data-testid^="product-row-"]');
+  await expect(rows).toHaveCount(3);
+  await all.click();
+  await search.fill("Espetinho P40");
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId("product-bulk-bar")).toBeHidden();
+  await all.click();
+  await expect(page.getByTestId("product-bulk-bar")).toContainText("1 produto(s)");
+  await search.clear();
+  await expect(page.getByTestId("product-bulk-bar")).toBeHidden();
+  await search.fill("Bebida P41");
+  await all.click();
+  await page.route("**/api/products/bulk-delete",route=>route.fulfill({json:{message:"Teste interceptado"}}));
+  page.once("dialog",d=>d.accept());
+  const request=page.waitForRequest("**/api/products/bulk-delete",{timeout:8000});
+  await page.getByTestId("product-bulk-delete-button").click();
+  expect((await request).postDataJSON()).toEqual({ids:["p41drink"]});
+});

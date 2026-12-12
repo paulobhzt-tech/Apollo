@@ -1751,87 +1751,87 @@ pages/Produtos.tsx	28	api	apiGet	/products
 pages/Produtos.tsx	29	api	apiGet	/categories
 pages/Produtos.tsx	30	api	apiGet	/ingredients
 pages/Produtos.tsx	41	api	apiDelete	dinâmica
-pages/Produtos.tsx	58	api	apiPost	/products/bulk-delete
-pages/Produtos.tsx	67	controle	Button	onClick
-pages/Produtos.tsx	76	controle	Input	onChange
-pages/Produtos.tsx	77	controle	select	onChange
-pages/Produtos.tsx	81	controle	select	onChange
-pages/Produtos.tsx	84	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	85	controle	Button	onClick
-pages/Produtos.tsx	86	controle	Button	onClick
-pages/Produtos.tsx	93	controle	Button	onClick
-pages/Produtos.tsx	94	controle	Button	onClick
-pages/Produtos.tsx	103	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	108	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	129	controle	Button	onClick
-pages/Produtos.tsx	130	controle	Button	onClick
-pages/Produtos.tsx	131	controle	Button	onClick
-pages/Produtos.tsx	147	controle	ProductDialog	onClose
-pages/Produtos.tsx	152	componente	Categorias	
-pages/Produtos.tsx	160	api	apiPost	/categories
-pages/Produtos.tsx	164	api	apiDelete	dinâmica
-pages/Produtos.tsx	171	controle	Button	onClick
-pages/Produtos.tsx	175	controle	form	onSubmit
-pages/Produtos.tsx	181	controle	Input	onChange
-pages/Produtos.tsx	182	controle	Select	onValueChange
-pages/Produtos.tsx	186	controle	p	
-pages/Produtos.tsx	186	controle	Button	onClick
-pages/Produtos.tsx	187	controle	p	
-pages/Produtos.tsx	188	controle	Button	
-pages/Produtos.tsx	196	componente	ProductDialog	
-pages/Produtos.tsx	198	controle	Dialog	onOpenChange
-pages/Produtos.tsx	200	controle	ProductForm	onClose
-pages/Produtos.tsx	213	componente	ProductForm	
-pages/Produtos.tsx	251	api	apiPost	/products
-pages/Produtos.tsx	251	api	apiPut	dinâmica
-pages/Produtos.tsx	281	controle	input	onChange
-pages/Produtos.tsx	297	controle	Input	onChange
-pages/Produtos.tsx	298	controle	Button	onClick
+pages/Produtos.tsx	60	api	apiPost	/products/bulk-delete
+pages/Produtos.tsx	69	controle	Button	onClick
+pages/Produtos.tsx	78	controle	Input	onChange
+pages/Produtos.tsx	79	controle	select	onChange
+pages/Produtos.tsx	83	controle	select	onChange
+pages/Produtos.tsx	86	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	87	controle	Button	onClick
+pages/Produtos.tsx	88	controle	Button	onClick
+pages/Produtos.tsx	95	controle	Button	onClick
+pages/Produtos.tsx	96	controle	Button	onClick
+pages/Produtos.tsx	105	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	114	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	135	controle	Button	onClick
+pages/Produtos.tsx	136	controle	Button	onClick
+pages/Produtos.tsx	137	controle	Button	onClick
+pages/Produtos.tsx	153	controle	ProductDialog	onClose
+pages/Produtos.tsx	158	componente	Categorias	
+pages/Produtos.tsx	166	api	apiPost	/categories
+pages/Produtos.tsx	170	api	apiDelete	dinâmica
+pages/Produtos.tsx	177	controle	Button	onClick
+pages/Produtos.tsx	181	controle	form	onSubmit
+pages/Produtos.tsx	187	controle	Input	onChange
+pages/Produtos.tsx	188	controle	Select	onValueChange
+pages/Produtos.tsx	192	controle	p	
+pages/Produtos.tsx	192	controle	Button	onClick
+pages/Produtos.tsx	193	controle	p	
+pages/Produtos.tsx	194	controle	Button	
+pages/Produtos.tsx	202	componente	ProductDialog	
+pages/Produtos.tsx	204	controle	Dialog	onOpenChange
+pages/Produtos.tsx	206	controle	ProductForm	onClose
+pages/Produtos.tsx	219	componente	ProductForm	
+pages/Produtos.tsx	257	api	apiPost	/products
+pages/Produtos.tsx	257	api	apiPut	dinâmica
+pages/Produtos.tsx	287	controle	input	onChange
 pages/Produtos.tsx	303	controle	Input	onChange
-pages/Produtos.tsx	304	controle	Textarea	onChange
-pages/Produtos.tsx	307	controle	Select	onValueChange
-pages/Produtos.tsx	312	controle	Input	onChange
-pages/Produtos.tsx	315	controle	Input	onChange
-pages/Produtos.tsx	322	controle	Input	onChange
-pages/Produtos.tsx	323	controle	Input	onChange
-pages/Produtos.tsx	326	controle	Select	onValueChange
-pages/Produtos.tsx	335	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	338	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	342	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	354	controle	select	onChange
-pages/Produtos.tsx	359	controle	select	onChange
-pages/Produtos.tsx	369	controle	OptionsEditor	onChange
-pages/Produtos.tsx	372	controle	OptionsEditor	onChange
-pages/Produtos.tsx	378	controle	Select	onValueChange
-pages/Produtos.tsx	382	controle	Input	onChange
-pages/Produtos.tsx	383	controle	Button	onClick
-pages/Produtos.tsx	385	controle	p	
-pages/Produtos.tsx	395	controle	button	onClick
-pages/Produtos.tsx	406	controle	Input	onChange
-pages/Produtos.tsx	406	controle	Button	onClick
-pages/Produtos.tsx	407	controle	p	
-pages/Produtos.tsx	416	controle	p	
-pages/Produtos.tsx	418	controle	p	
-pages/Produtos.tsx	419	controle	Button	onClick
-pages/Produtos.tsx	425	componente	OptionsEditor	
-pages/Produtos.tsx	435	controle	Button	onClick
-pages/Produtos.tsx	441	controle	Input	onChange
-pages/Produtos.tsx	442	controle	Button	onClick
-pages/Produtos.tsx	446	controle	Input	onChange
+pages/Produtos.tsx	304	controle	Button	onClick
+pages/Produtos.tsx	309	controle	Input	onChange
+pages/Produtos.tsx	310	controle	Textarea	onChange
+pages/Produtos.tsx	313	controle	Select	onValueChange
+pages/Produtos.tsx	318	controle	Input	onChange
+pages/Produtos.tsx	321	controle	Input	onChange
+pages/Produtos.tsx	328	controle	Input	onChange
+pages/Produtos.tsx	329	controle	Input	onChange
+pages/Produtos.tsx	332	controle	Select	onValueChange
+pages/Produtos.tsx	341	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	344	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	348	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	360	controle	select	onChange
+pages/Produtos.tsx	365	controle	select	onChange
+pages/Produtos.tsx	375	controle	OptionsEditor	onChange
+pages/Produtos.tsx	378	controle	OptionsEditor	onChange
+pages/Produtos.tsx	384	controle	Select	onValueChange
+pages/Produtos.tsx	388	controle	Input	onChange
+pages/Produtos.tsx	389	controle	Button	onClick
+pages/Produtos.tsx	391	controle	p	
+pages/Produtos.tsx	401	controle	button	onClick
+pages/Produtos.tsx	412	controle	Input	onChange
+pages/Produtos.tsx	412	controle	Button	onClick
+pages/Produtos.tsx	413	controle	p	
+pages/Produtos.tsx	422	controle	p	
+pages/Produtos.tsx	424	controle	p	
+pages/Produtos.tsx	425	controle	Button	onClick
+pages/Produtos.tsx	431	componente	OptionsEditor	
+pages/Produtos.tsx	441	controle	Button	onClick
 pages/Produtos.tsx	447	controle	Input	onChange
 pages/Produtos.tsx	448	controle	Button	onClick
-pages/Produtos.tsx	451	controle	Button	onClick
-pages/Produtos.tsx	453	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	454	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	462	componente	Ambientes	
-pages/Produtos.tsx	467	api	apiPost	/environments
-pages/Produtos.tsx	471	api	apiPut	dinâmica
-pages/Produtos.tsx	472	api	apiDelete	dinâmica
-pages/Produtos.tsx	480	controle	Button	onClick
-pages/Produtos.tsx	483	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	491	controle	Input	onChange
-pages/Produtos.tsx	492	controle	Checkbox	onCheckedChange
-pages/Produtos.tsx	493	controle	Button	onClick
+pages/Produtos.tsx	452	controle	Input	onChange
+pages/Produtos.tsx	453	controle	Input	onChange
+pages/Produtos.tsx	454	controle	Button	onClick
+pages/Produtos.tsx	457	controle	Button	onClick
+pages/Produtos.tsx	459	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	460	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	468	componente	Ambientes	
+pages/Produtos.tsx	473	api	apiPost	/environments
+pages/Produtos.tsx	477	api	apiPut	dinâmica
+pages/Produtos.tsx	478	api	apiDelete	dinâmica
+pages/Produtos.tsx	486	controle	Button	onClick
+pages/Produtos.tsx	489	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	497	controle	Input	onChange
+pages/Produtos.tsx	498	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	499	controle	Button	onClick
 pages/QrCodes.tsx	15	componente	QrCodes	
 pages/QrCodes.tsx	17	api	apiGet	/tables
 pages/QrCodes.tsx	20	api	apiPost	/tables

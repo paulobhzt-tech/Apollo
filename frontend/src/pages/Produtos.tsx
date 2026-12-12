@@ -45,6 +45,8 @@ export default function Produtos() {
   const [sel, setSel] = useState<string[]>([]);
   const all = products.data ?? [];
   const visible = all.filter(p => (!activeOnly || p.active) && (!categoryFilter || p.category_id === categoryFilter) && [p.name, p.code, p.barcode ?? "", p.description, catName(p.category_id)].some(v => v.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))).sort((a, b) => sortBy === "name" ? a.name.localeCompare(b.name, "pt-BR") : sortBy === "code" ? a.code.localeCompare(b.code, "pt-BR", { numeric: true }) : a[sortBy] - b[sortBy]);
+  const selected = new Set(sel);
+  const visibleSelection = visible.filter(product => selected.has(product.id)).map(product => product.id);
   const exportProducts = () => {
     const quote = (v: string | number) => '"' + String(v).replaceAll('"', '""') + '"';
     const rows = [["Código", "Categoria", "Produto", "Custo", "Venda", "Ativo"], ...visible.map(p => [p.code, catName(p.category_id), p.name, p.cost.toFixed(2), p.price.toFixed(2), p.active ? "Sim" : "Não"])];
@@ -73,25 +75,25 @@ export default function Produtos() {
         </TabsList>
         <TabsContent value="produtos" className="mt-2">
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-border bg-panel p-2" data-testid="products-toolbar">
-            <div className="relative min-w-0 grow basis-48"><Search className="absolute left-3 top-2.5 size-4 text-zinc-400" /><Input className="pl-9" placeholder="Pesquisar nome, código ou categoria..." value={search} onChange={e => setSearch(e.target.value)} data-testid="products-search" /></div>
-            <select aria-label="Filtrar por categoria" className="h-9 max-w-full rounded-md border border-border bg-background px-2 text-sm" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}>
+            <div className="relative min-w-0 grow basis-48"><Search className="absolute left-3 top-2.5 size-4 text-zinc-400" /><Input className="pl-9" placeholder="Pesquisar nome, código ou categoria..." value={search} aria-label="Pesquisar produtos" onChange={e => { setSel([]); setSearch(e.target.value); }} data-testid="products-search" /></div>
+            <select aria-label="Filtrar por categoria" className="h-9 max-w-full rounded-md border border-border bg-background px-2 text-sm" value={categoryFilter} onChange={event => { setSel([]); setCategoryFilter(event.target.value); }}>
               <option value="">Todas as categorias</option>
               {cats.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select>
             <select aria-label="Ordenar produtos" className="h-9 rounded-md border border-white/15 bg-background px-3 text-sm" value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)}>
               <option value="name">Nome</option><option value="code">Código</option><option value="price">Preço de venda</option><option value="cost">Preço de custo</option>
             </select>
-            <label className="flex items-center gap-2 text-sm"><Checkbox checked={activeOnly} onCheckedChange={v => setActiveOnly(!!v)} /> Somente ativos</label>
+            <label className="flex items-center gap-2 text-sm"><Checkbox checked={activeOnly} onCheckedChange={v => { setSel([]); setActiveOnly(!!v); }} /> Somente ativos</label>
             <Button variant="outline" onClick={() => window.print()}><PrinterIcon className="size-4" /> Imprimir</Button>
             <Button variant="outline" onClick={exportProducts} data-testid="products-export-csv"><Download className="size-4" /> Exportar Excel (CSV)</Button>
           </div>
           <div className="mb-2 text-sm text-foreground">Produtos ({visible.length}) · Ativos ({visible.filter(p => p.active).length})</div>
-          {sel.length > 0 && (
+          {visibleSelection.length > 0 && (
             <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-2 animate-rise" data-testid="product-bulk-bar">
-              <span className="text-sm text-red-700 dark:text-red-200">{sel.length} produto(s) selecionado(s) · {visible.filter(product => sel.includes(product.id)).length} visível(is)</span>
+              <span className="text-sm text-red-700 dark:text-red-200">{visibleSelection.length} produto(s) selecionado(s)</span>
               <div className="flex gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setSel([])}>Limpar seleção</Button>
-                <Button size="sm" variant="destructive" disabled={bulk.isPending} onClick={() => window.confirm(`Apagar ${sel.length} produto(s)? As vendas antigas continuam no histórico.`) && bulk.mutate(sel)} data-testid="product-bulk-delete-button">
+                <Button size="sm" variant="destructive" disabled={bulk.isPending} onClick={() => window.confirm(`Apagar ${visibleSelection.length} produto(s) visíveis? As vendas antigas continuam no histórico.`) && bulk.mutate(visibleSelection)} data-testid="product-bulk-delete-button">
                   <Trash2 className="size-4" /> Apagar selecionados
                 </Button>
               </div>
@@ -100,12 +102,16 @@ export default function Produtos() {
           <div className="rounded border border-border bg-panel">
             <Table stacked aria-label="Cadastro de produtos">
               <TableHeader>
-                <TableRow><TableHead className="w-8"><Checkbox checked={all.length > 0 && sel.length === all.length} onCheckedChange={(v) => setSel(v ? all.map((p) => p.id) : [])} data-testid="product-select-all" /></TableHead><TableHead>Cód. PDV</TableHead><TableHead>Produto</TableHead><TableHead>Categoria</TableHead><TableHead>Ambiente</TableHead><TableHead className="text-right">Preço</TableHead><TableHead className="text-right">Custo</TableHead><TableHead className="text-right">Margem</TableHead><TableHead>Status venda</TableHead><TableHead /></TableRow>
+                <TableRow><TableHead className="w-8"><Checkbox aria-label="Selecionar todos os produtos visíveis"
+                  disabled={!visible.length || bulk.isPending}
+                  checked={visible.length > 0 && visibleSelection.length === visible.length}
+                  indeterminate={visibleSelection.length > 0 && visibleSelection.length < visible.length}
+                  onCheckedChange={(v) => setSel(v ? visible.map((p) => p.id) : [])} data-testid="product-select-all" /></TableHead><TableHead>Cód. PDV</TableHead><TableHead>Produto</TableHead><TableHead>Categoria</TableHead><TableHead>Ambiente</TableHead><TableHead className="text-right">Preço</TableHead><TableHead className="text-right">Custo</TableHead><TableHead className="text-right">Margem</TableHead><TableHead>Status venda</TableHead><TableHead /></TableRow>
               </TableHeader>
               <TableBody>
                 {visible.map((p) => (
-                  <TableRow key={p.id} data-state={sel.includes(p.id) ? "selected" : undefined} data-testid={`product-row-${p.code || p.id}`}>
-                    <TableCell label="Selecionar"><Checkbox aria-label={`Selecionar ${p.name}`} checked={sel.includes(p.id)} onCheckedChange={() => toggle(p.id)} data-testid={`product-select-${p.code || p.id}`} /></TableCell>
+                  <TableRow key={p.id} data-state={selected.has(p.id) ? "selected" : undefined} data-testid={`product-row-${p.code || p.id}`}>
+                    <TableCell label="Selecionar"><Checkbox aria-label={`Selecionar ${p.name}`} checked={selected.has(p.id)} onCheckedChange={() => toggle(p.id)} data-testid={`product-select-${p.code || p.id}`} /></TableCell>
                     <TableCell label="Cód. PDV" className="font-mono text-xs text-zinc-400">{p.code || "—"}</TableCell>
                     <TableCell label="Produto" className="whitespace-normal wrap-anywhere">
                       <div className="flex items-center gap-3">

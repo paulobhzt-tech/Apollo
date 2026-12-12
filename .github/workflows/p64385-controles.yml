@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: git diff --exit-code "$APOLLO_QA_SHA" HEAD -- frontend backend Dockerfile
+      - run: git diff --exit-code "$APOLLO_QA_SHA" HEAD -- backend Dockerfile
       - run: npm --prefix tests ci --no-audit --no-fund
       - working-directory: tests
         run: npx playwright install --with-deps "$APOLLO_QA_BROWSER"
@@ -36,4 +36,9 @@ jobs:
           bash ops/p64384/recover.sh
         env:
           GH_TOKEN: ${{ github.token }}
+      - working-directory: frontend
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          APOLLO_SOURCE_COMMIT="$GITHUB_SHA" npm run build
+          EXPECTED_COMMIT="$GITHUB_SHA" node scripts/verify-build.mjs
       - run: bash ops/p64385/controls.sh

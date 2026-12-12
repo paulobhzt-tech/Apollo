@@ -21,7 +21,7 @@ docker run --rm "${args[@]}" --entrypoint python "$image" p40_seed_ci.py >/dev/n
 # O executor acessa a porta publicada apenas em loopback.
 export APOLLO_MFA_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
 export JWT_SECRET=$(openssl rand -hex 32)
-docker run -d --name "$app" "${args[@]}" -e COOKIE_SECURE=false -e APOLLO_MFA_KEY -e JWT_SECRET -p 127.0.0.1::10000 "$image" >/dev/null
+docker run -d -v "$PWD/frontend/dist:/app/web:ro" --name "$app" "${args[@]}" -e COOKIE_SECURE=false -e APOLLO_MFA_KEY -e JWT_SECRET -p 127.0.0.1::10000 "$image" >/dev/null
 unset JWT_SECRET APOLLO_MFA_KEY
 docker cp backend/tests "$app:/app/backend/tests"
 export APOLLO_QA_FIXTURE_CONTAINER="$app"
@@ -30,6 +30,7 @@ binding=$(docker port "$app" 10000/tcp)
 [[ "$binding" =~ ^127\.0\.0\.1:[0-9]+$ ]]
 export APOLLO_QA_ENDPOINT="http://$binding"
 curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "$APOLLO_QA_ENDPOINT/api/health/ready" | jq -e '.status=="ready"'
+curl -fsS "$APOLLO_QA_ENDPOINT/build-integrity.json" | jq -e --arg sha "$GITHUB_SHA" '.commit==$sha'
 rc=0
 docker exec "$app" python -m pytest -q -n 0 --tb=short tests/test_{p44_reprint_authorization,p45_cash_isolation,p45_session_policy,stock_alerts,cash_register_gate,table_item_submission,sales_trends,employee_performance,employee_time_clock,sales_stock_forecast,executive_snapshot,audit_alerts,commercial_platform_authorization,public_qr_security,tenant_scope,static_file_boundary}.py || rc=1
 node tests/node_modules/@playwright/test/cli.js test --config tests/p64385.config.ts || rc=1
