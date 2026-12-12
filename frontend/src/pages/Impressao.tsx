@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { envName, useEnvironments } from "@/lib/environments";
-import { errMsg, fmtTime } from "@/lib/format";
+import { printError, PrintSetupError } from "@/lib/printError";
+import { fmtTime } from "@/lib/format";
 import { needsPrintReview, printHtml, printStatusLabel, ticketHtml } from "@/lib/printTicket";
 import { isDesktop } from "@/lib/desktop";
 import { queryClient } from "@/lib/queryClient";
@@ -72,9 +73,10 @@ export default function Impressao() {
   const printerFor = (station: string) => printers.data?.find((p) => p.active && p.purpose === station);
 
   const printOne = async (t: KitchenTicket, station: string, automatic = false) => {
+    if (!printers.isSuccess) throw new PrintSetupError("A lista de impressoras está indisponível. Atualize a Central.");
     const pr = printerFor(station);
-    if (!pr) throw new Error(`Cadastre uma impressora ativa para ${envName(envs.data, station)}`);
-    if (isDesktop() && !pr.device_name) throw new Error(`Selecione a impressora Windows para ${envName(envs.data, station)}`);
+    if (!pr) throw new PrintSetupError(`Cadastre uma impressora ativa para ${envName(envs.data, station)}`);
+    if (isDesktop() && !pr.device_name) throw new PrintSetupError(`Selecione a impressora Windows para ${envName(envs.data, station)}`);
     const reprint = t.printed.includes(station);
     const authorization = reprint ? await apiPost<{ copies: number }>(
       `/kds/tickets/${t.id}/reprint-authorization`, { station, printer_id: pr.id },
@@ -129,7 +131,7 @@ export default function Impressao() {
         // A print may have reached the printer even if confirming it to the server failed.
         latest.current.auto = false;
         setCfg((current) => ({ ...current, auto: false }));
-        toast.error(err instanceof Error ? err.message : "Falha ao imprimir um ticket");
+        toast.error(printError(err));
         toast.message("Impressão automática pausada. Confira o ticket antes de retomar.");
       } finally {
         busy.current = false;
@@ -148,7 +150,7 @@ export default function Impressao() {
       void queryClient.invalidateQueries({ queryKey: ["print-recent"] });
       void queryClient.invalidateQueries({ queryKey: ["print-unresolved"] });
     } catch (error) {
-      toast.error(errMsg(error));
+      toast.error(printError(error));
     }
   };
 
@@ -174,7 +176,7 @@ export default function Impressao() {
               {agentStations.isError
                 ? "Falha ao consultar os agentes na API. Confira a conexão com o servidor e atualize a página."
                 : agentStations.isSuccess
-                  ? "API de impressão acessível."
+                  ? "Consulta de agentes disponível."
                   : "Consultando agentes na API de impressão…"}
             </p>
             <div className="space-y-2">
@@ -189,7 +191,7 @@ export default function Impressao() {
                     <Checkbox checked={usesAgent(e.key) || cfg.stations.includes(e.key)} disabled={usesAgent(e.key)} onCheckedChange={() => toggleStation(e.key)} data-testid={`print-env-checkbox-${e.key}`} />
                     <span className="min-w-0 flex-1 basis-32">
                       <span className="block text-sm text-white">{e.name}</span>
-                      <span className="block text-[11px] text-zinc-500">{pr ? `${pr.name} · ${pr.paper} · ${pr.copies} via(s)` : "Sem impressora cadastrada · impressão automática bloqueada"}</span>
+                      <span className="block text-[11px] text-zinc-500">{printers.isError ? "Falha ao consultar impressoras (/printers)" : !printers.isSuccess ? "Consultando impressoras…" : pr ? `${pr.name} · ${pr.paper} · ${pr.copies} via(s)` : "Sem impressora cadastrada · impressão automática bloqueada"}</span>
                     </span>
                     {usesAgent(e.key) && <span className="space-y-1">
                       <Badge variant="outline">
@@ -209,8 +211,9 @@ export default function Impressao() {
             </div>
             <div className={cn("mt-4 flex items-center gap-2 rounded-xl px-3 py-2 text-sm", cfg.auto ? "bg-emerald-400/10 text-emerald-300" : "bg-white/5 text-zinc-400")} data-testid="print-status">
               <span className={cn("size-2 rounded-full", cfg.auto ? "animate-pulse bg-emerald-400" : "bg-zinc-500")} />
-              {!cfg.auto ? "Impressão automática neste dispositivo desligada"
-                : agentStations.isError || queue.isError ? "Fila local indisponível. Confira a conexão com a API."
+              {!cfg.auto && Object.keys(agentStations.data ?? {}).length > 0 ? "Automação local desligada. Os setores pareados são gerenciados pelo agente Windows."
+                : !cfg.auto ? "Impressão automática neste dispositivo desligada"
+                : agentStations.isError || queue.isError ? "Não foi possível consultar a fila local ou os agentes."
                   : !autoKeys.length ? "Nenhum setor disponível para impressão automática neste dispositivo."
                     : queue.isSuccess ? `Impressão automática neste dispositivo · ${queue.data.length} na fila`
                       : "Consultando fila de impressão deste dispositivo…"}
@@ -250,7 +253,7 @@ export default function Impressao() {
                     <option key={status}>{status}</option>)}
                 </select>
               </div>
-              {(recent.isError || unresolved.isError) && <p role="status" className="text-sm text-amber-300">Falha ao atualizar os pedidos. Confira a conexão com a API.</p>}
+              {(recent.isError || unresolved.isError) && <p role="status" className="text-sm text-amber-300">Falha ao atualizar {recent.isError ? "pedidos recentes (/print/recent)" : "pendências (/print/unresolved)"}.</p>}
               {recent.isSuccess && unresolved.isSuccess && visibleTickets.length === 0 && <p role="status" className="text-sm text-muted-foreground">{reviewOnly ? "Nenhum ticket pendente de conferência." : "Nenhum ticket recente."}</p>}
               {visibleTickets.map((t) => {
                 const stations = matchingStations(t);
@@ -279,6 +282,8 @@ export default function Impressao() {
                           )}
                           {!t.cancelled_at && !awaitingPaper && (t.printed.includes(s) || (!attempt && t.status !== "entregue")) && (
                             <Button size="xs" variant={t.printed.includes(s) ? "outline" : "default"}
+                              disabled={!printers.isSuccess || !printerFor(s) || (isDesktop() && !printerFor(s)?.device_name)}
+                              title={!printerFor(s) ? "Confira o cadastro em Configurações → Impressoras" : undefined}
                               onClick={() => {
                                 const key = `${t.id}:${s}`;
                                 if (sending.current.has(key)) return;
@@ -287,7 +292,7 @@ export default function Impressao() {
                                   `Reimprimir ${copies} via(s)? Se houver diálogo, deixe a quantidade de cópias do driver em 1.`,
                                 )) return;
                                 sending.current.add(key);
-                                void printOne(t, s).catch((error: unknown) => toast.error(errMsg(error))).finally(() => {
+                                void printOne(t, s).catch((error: unknown) => toast.error(printError(error))).finally(() => {
                                   sending.current.delete(key);
                                   void queryClient.invalidateQueries({ queryKey: ["print-recent"] });
                                 });
