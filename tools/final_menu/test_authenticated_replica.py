@@ -83,11 +83,11 @@ def test_real_limited_account_with_separate_admin(monkeypatch):
         with pytest.raises(OperationFailure) as denied:
             backup.admin.command("getCmdLineOpts")
         assert denied.value.code==13
-    # Only in the disposable fixture. Use the restricted account for the actual probe.
-    monkeypatch.setattr(h,"ADMIN_PROBE", """
-process.env.MONGO_INITDB_ROOT_USERNAME='fixtureBackup';
-process.env.MONGO_INITDB_ROOT_PASSWORD='fixtureBackupPassword';
-""" + h.ADMIN_PROBE)
+    def fixture_source(container, name):
+        assert container=="apollo-menu-ci" and name==db.name
+        yaml,_,_=h.yaml_module()
+        return h.backup_uri(h.parse_config(yaml,b"uri: mongodb://fixtureBackup@127.0.0.1:27017/admin\npassword: fixtureBackupPassword"))
+    monkeypatch.setattr(h,"backup_source",fixture_source)
     attestation=h.admin_proof({"Id":"apollo-menu-ci"},db.name,process)
     root.other_db.probe.insert_one({"test": True})
     with pytest.raises(RuntimeError, match="isolamento global"):
@@ -123,6 +123,22 @@ process.env.MONGO_INITDB_ROOT_PASSWORD='fixtureBackupPassword';
     preview=job("preview")
     assert preview["created"]==207 and db.products.count_documents({})==0
     archive=job("backup")
+    def isolated(archive):
+        image=os.environ['APOLLO_TEST_PYTHON_IMAGE']
+        container=h.run('docker','run','--network','none','--rm','-d','--memory=1g',
+                        '--tmpfs','/data/db:rw,size=1g','--tmpfs','/data/configdb:rw,size=64m',
+                        '--entrypoint','/usr/bin/mongod','mongo@'+h.MONGO_ID,'--dbpath','/data/db',
+                        '--bind_ip','127.0.0.1','--wiredTigerCacheSizeGB','0.25','--replSet','private').decode().strip()
+        try:
+            call=h.engine_call(h.Path(e.__file__).read_text(),'test','fixture',[],None,'127.0.0.1',process,attestation)
+            return json.loads(h.run('docker','run','--rm','-i','--network','container:'+container,'--read-only',
+                '--cap-drop=ALL','--security-opt=no-new-privileges','-e','MENU_HASH='+e.sha(data),
+                '--entrypoint','python',image,'-c',call,input=str(len(archive)).encode()+b'\n'+archive+data))
+        finally:
+            h.run('docker','stop',container)
+    if os.getenv('APOLLO_TEST_PYTHON_IMAGE'):
+        trial=isolated(archive)
+        assert trial['before']==preview['before'] and trial['created']==207
     e.restore(root.apollo_private_restore,archive)
     assert root.apollo_private_restore.products.index_information()==db.products.index_information()
     e.migrate(root.apollo_private_restore,data,[],preview["before"])
@@ -133,7 +149,11 @@ process.env.MONGO_INITDB_ROOT_PASSWORD='fixtureBackupPassword';
     assert (evidence["active"],evidence["inactive"],evidence["photos"],evidence["duplicates"])==(201,6,117,0)
     assert job("apply")["replay"] is True
     assert job("audit")==evidence
+    assert job("preview")["replay"] is True
     post=job("backup")
+    if os.getenv('APOLLO_TEST_PYTHON_IMAGE'):
+        restored=isolated(post)
+        assert restored['replay'] and restored['after']==evidence['baseline']
     e.restore(root.apollo_private_restore,post)
     with patch.dict(os.environ,{"MENU_HASH":e.sha(data)}):
         assert e.audit_batch(root.apollo_private_restore,data)==evidence

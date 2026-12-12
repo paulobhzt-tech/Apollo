@@ -306,3 +306,27 @@ def test_registry_digest_and_image_config_must_match():
     image['RepoDigests']=['mongo@'+h.MONGO_ID]
     with patch.object(h,'run',side_effect=[json.dumps([image]).encode(),b'db version v7.0.45\n']):
         assert h.mongo_image(mongo,process)['id']==h.MONGO_CONFIG_ID
+
+@pytest.mark.parametrize('raw',[
+    b'uri: one\nuri: two',b'password: missingURI',b'uri: [bad]',b'uri: !custom bad',
+    b'uri: one\nunknown: bad',b'uri: [incomplete'
+])
+def test_reject_backup_yaml(raw):
+    yaml,_,_=h.yaml_module()
+    with pytest.raises(RuntimeError):
+        h.parse_config(yaml,raw)
+
+def test_backup_uri_password_and_direct_connection():
+    uri='mongodb://sample@127.0.0.1:27017/admin'
+    assert h.backup_uri(dict(uri=uri,password='a@b: c'))=='mongodb://sample:a%40b%3A%20c@127.0.0.1:27017/admin?directConnection=true'
+    for value in (uri,uri.replace('sample','sample:pw')+'?directConnection=false',
+                  uri.replace('sample','sample:pw').replace('127.0.0.1','other')):
+        with pytest.raises(RuntimeError):
+            h.backup_uri(dict(uri=value))
+    with pytest.raises(RuntimeError):
+        h.backup_uri(dict(uri=uri.replace('sample','sample:pw'),password='duplicate'))
+
+def test_reject_unverified_storage_before_auth():
+    with patch.object(h,'backup_source') as source,pytest.raises(RuntimeError,match='dbPath'):
+        h.admin_proof({},'apollo_final',{})
+    source.assert_not_called()
