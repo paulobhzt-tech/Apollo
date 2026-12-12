@@ -29,7 +29,7 @@ export APOLLO_QA_OUTPUT=$(mktemp -d)
 binding=$(docker port "$app" 10000/tcp)
 [[ "$binding" =~ ^127\.0\.0\.1:[0-9]+$ ]]
 export APOLLO_QA_ENDPOINT="http://$binding"
-curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$APOLLO_QA_ENDPOINT/api/health/ready" | jq -e '.status=="ready"'
+curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "$APOLLO_QA_ENDPOINT/api/health/ready" | jq -e '.status=="ready"'
 rc=0
 docker exec "$app" python -m pytest -q -n 0 --tb=short tests/test_{p44_reprint_authorization,p45_cash_isolation,p45_session_policy,stock_alerts,cash_register_gate,table_item_submission,sales_trends,employee_performance,employee_time_clock,sales_stock_forecast,executive_snapshot,audit_alerts,commercial_platform_authorization,public_qr_security,tenant_scope,static_file_boundary}.py || rc=1
 node tests/node_modules/@playwright/test/cli.js test --config tests/p64385.config.ts || rc=1

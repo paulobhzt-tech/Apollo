@@ -1,0 +1,1875 @@
+fonte	linha	classe	elemento	acao_ou_contexto
+App.tsx	41	componente	AuthenticatedRoutes	
+App.tsx	43	controle	Navigate	to
+App.tsx	46	componente	SessionRoutes	
+App.tsx	49	controle	div	
+App.tsx	50	controle	Navigate	to
+App.tsx	57	componente	Home	
+App.tsx	60	controle	Navigate	to
+App.tsx	61	controle	Navigate	to
+App.tsx	64	componente	DemoNotice	
+App.tsx	67	api	apiGet	/demo-status
+App.tsx	73	controle	div	
+App.tsx	89	controle	section	
+App.tsx	92	controle	button	onClick
+App.tsx	100	componente	App	
+App.tsx	108	controle	div	
+App.tsx	110	rota	/login	
+App.tsx	111	rota	/mesas-offline	
+App.tsx	112	rota	/cardapio/:tableId	
+App.tsx	113	rota	/pedir	
+App.tsx	114	rota	grupo	
+App.tsx	115	rota	/	
+App.tsx	116	rota	/pdv	
+App.tsx	117	rota	/auditoria	
+App.tsx	118	rota	/homologacao-fisica	
+App.tsx	119	rota	/apollo-ia	
+App.tsx	120	rota	/mesas	
+App.tsx	121	rota	/admin-mobile	
+App.tsx	122	rota	/comanda-mobile	
+App.tsx	123	rota	/cozinha	
+App.tsx	124	rota	/delivery	
+App.tsx	125	rota	/caixa	
+App.tsx	126	rota	/vendas	
+App.tsx	127	rota	/fiado	
+App.tsx	128	rota	/config	
+App.tsx	129	rota	/impressao	
+App.tsx	130	rota	/clientes	
+App.tsx	131	rota	/contas-pagar	
+App.tsx	132	rota	/contas-receber	
+App.tsx	133	rota	/categorias-contas	
+App.tsx	134	rota	/formas-pagamento	
+App.tsx	135	rota	/fornecedores	
+App.tsx	136	rota	/notas	
+App.tsx	137	rota	/produtos	
+App.tsx	138	rota	/estoque	
+App.tsx	139	rota	/financeiro	
+App.tsx	140	rota	/musica-ao-vivo	
+App.tsx	141	rota	/funcionarios	
+App.tsx	142	rota	/qrcodes	
+App.tsx	144	rota	*	
+App.tsx	144	controle	Navigate	to
+components/AccessRecovery.tsx	11	componente	AccessRecoveryLogin	
+components/AccessRecovery.tsx	28	api	apiPost	/auth/access-recovery/replace
+components/AccessRecovery.tsx	33	api	apiPost	/auth/access-recovery/exchange
+components/AccessRecovery.tsx	36	api	apiPost	/auth/access-recovery/requests
+components/AccessRecovery.tsx	49	controle	form	onSubmit
+components/AccessRecovery.tsx	52	controle	Input	onChange
+components/AccessRecovery.tsx	57	controle	Input	onChange
+components/AccessRecovery.tsx	59	controle	Input	onChange
+components/AccessRecovery.tsx	64	controle	Input	onChange
+components/AccessRecovery.tsx	66	controle	textarea	onChange
+components/AccessRecovery.tsx	69	controle	p	
+components/AccessRecovery.tsx	70	controle	p	
+components/AccessRecovery.tsx	72	controle	Button	
+components/AccessRecovery.tsx	73	controle	Button	onClick
+components/AccessRecovery.tsx	87	componente	AccessRecoveryCenter	
+components/AccessRecovery.tsx	95	api	apiGet	/access-recovery/requests
+components/AccessRecovery.tsx	110	api	apiPut	dinâmica
+components/AccessRecovery.tsx	117	api	apiPost	dinâmica
+components/AccessRecovery.tsx	123	controle	details	onToggle
+components/AccessRecovery.tsx	127	controle	summary	
+components/AccessRecovery.tsx	130	controle	p	
+components/AccessRecovery.tsx	135	controle	Button	onClick
+components/AccessRecovery.tsx	141	controle	details	
+components/AccessRecovery.tsx	142	controle	summary	
+components/AccessRecovery.tsx	147	controle	Button	onClick
+components/AccessRecovery.tsx	148	controle	Button	onClick
+components/AccessRecovery.tsx	149	controle	Button	onClick
+components/AccessRecovery.tsx	151	controle	Button	onClick
+components/AccessRecovery.tsx	153	controle	Button	onClick
+components/AccessRecovery.tsx	154	controle	Button	onClick
+components/AccessRecovery.tsx	156	controle	Button	onClick
+components/AccessRecovery.tsx	158	api	apiGet	dinâmica
+components/AdminMfa.tsx	15	componente	AdminMfaLogin	
+components/AdminMfa.tsx	31	api	apiPost	/auth/mfa/enrollment
+components/AdminMfa.tsx	42	api	apiPost	/auth/mfa/confirm
+components/AdminMfa.tsx	43	api	apiPost	/auth/mfa/challenge
+components/AdminMfa.tsx	68	controle	Button	onClick
+components/AdminMfa.tsx	72	controle	form	onSubmit
+components/AdminMfa.tsx	76	controle	QRCodeSVG	
+components/AdminMfa.tsx	81	controle	Input	onChange
+components/AdminMfa.tsx	83	controle	Button	
+components/AdminMfa.tsx	85	controle	p	
+components/AdminMfa.tsx	87	controle	Button	onClick
+components/AdminMfa.tsx	92	controle	Button	onClick
+components/AdminMfa.tsx	98	componente	AdminSecurity	
+components/AdminMfa.tsx	109	api	apiGet	/auth/mfa/status
+components/AdminMfa.tsx	120	api	apiPost	/auth/mfa/reset
+components/AdminMfa.tsx	124	api	apiPost	/auth/mfa/step-up
+components/AdminMfa.tsx	139	controle	p	
+components/AdminMfa.tsx	140	controle	form	onSubmit
+components/AdminMfa.tsx	142	controle	Input	onChange
+components/AdminMfa.tsx	144	controle	Input	onChange
+components/AdminMfa.tsx	145	controle	Button	
+components/AdminMfa.tsx	147	controle	Button	onClick
+components/AdminMfa.tsx	150	controle	Button	onClick
+components/AdminMfa.tsx	152	controle	p	
+components/AppShell.tsx	120	componente	MenuPreferences	
+components/AppShell.tsx	147	controle	Button	onClick
+components/AppShell.tsx	151	controle	Dialog	onOpenChange
+components/AppShell.tsx	157	controle	select	onChange
+components/AppShell.tsx	163	controle	select	onChange
+components/AppShell.tsx	169	controle	select	onChange
+components/AppShell.tsx	175	controle	select	onChange
+components/AppShell.tsx	185	controle	input	onChange
+components/AppShell.tsx	189	controle	Button	onClick
+components/AppShell.tsx	190	controle	Button	onClick
+components/AppShell.tsx	195	controle	Button	onClick
+components/AppShell.tsx	204	componente	NavList	
+components/AppShell.tsx	214	controle	NavLink	to,onClick
+components/AppShell.tsx	236	componente	Brand	
+components/AppShell.tsx	239	api	apiGet	/settings/general
+components/AppShell.tsx	244	controle	Link	to
+components/AppShell.tsx	256	componente	OfflineBadge	
+components/AppShell.tsx	272	controle	button	onClick
+components/AppShell.tsx	295	componente	AppShell	
+components/AppShell.tsx	314	atalho	keydown	
+components/AppShell.tsx	315	atalho	keydown	
+components/AppShell.tsx	343	api	apiGet	/settings/backup-destination
+components/AppShell.tsx	360	controle	Navigate	to
+components/AppShell.tsx	367	controle	button	onClick
+components/AppShell.tsx	373	controle	Button	onClick
+components/AppShell.tsx	379	controle	OperatorDialog	onOpenChange
+components/AppShell.tsx	398	controle	Sheet	onOpenChange
+components/AppShell.tsx	403	controle	input	onChange
+components/AppShell.tsx	405	controle	NavList	onNavigate
+components/AppShell.tsx	407	controle	UserCard	onManage
+components/AppShell.tsx	414	controle	Button	onClick
+components/AppShell.tsx	418	controle	Button	onClick
+components/AppShell.tsx	422	controle	Button	onClick
+components/AppShell.tsx	427	controle	MenuPreferences	onChange,onReset
+components/AppShell.tsx	437	controle	button	onClick
+components/AppShell.tsx	444	controle	Button	onClick
+components/AppShell.tsx	454	controle	select	onChange
+components/AppShell.tsx	461	controle	button	onClick
+components/AppShell.tsx	472	controle	button	onClick
+components/AppShell.tsx	481	controle	NavList	
+components/AppShell.tsx	485	controle	Link	to
+components/AppShell.tsx	494	controle	Link	to
+components/AppShell.tsx	499	controle	OperatorDialog	onOpenChange
+components/AppShell.tsx	518	componente	RibbonShortcuts	
+components/AppShell.tsx	554	controle	Button	onClick
+components/AppShell.tsx	557	controle	Dialog	onOpenChange
+components/AppShell.tsx	561	controle	RibbonShortcut	onNavigate
+components/AppShell.tsx	568	componente	RibbonShortcut	
+components/AppShell.tsx	570	controle	NavLink	to,onClick
+components/AppShell.tsx	579	componente	OperatorDialog	
+components/AppShell.tsx	582	api	apiGet	/auth/operator-terminal
+components/AppShell.tsx	587	api	apiPut	/auth/operator-terminal
+components/AppShell.tsx	591	controle	Dialog	onOpenChange
+components/AppShell.tsx	596	controle	Button	onClick
+components/AppShell.tsx	597	controle	Button	onClick
+components/AppShell.tsx	601	controle	Button	onClick
+components/AppShell.tsx	610	componente	UserCard	
+components/AppShell.tsx	622	controle	Button	onClick
+components/AppShell.tsx	638	controle	Button	onClick
+components/AppShell.tsx	648	componente	PageHeader	
+components/AppShell.tsx	660	componente	Stat	
+components/BillAlerts.tsx	23	componente	BillAlertsPanel	
+components/BillAlerts.tsx	24	api	apiGet	/bills/alerts
+components/BillAlerts.tsx	37	controle	a	href
+components/BillAlerts.tsx	54	controle	Link	to
+components/BillAllocationPreview.tsx	23	componente	BillAllocationPreview	
+components/BillAllocationPreview.tsx	28	api	apiPost	dinâmica
+components/BillAllocationPreview.tsx	33	api	apiPost	dinâmica
+components/BillAllocationPreview.tsx	47	controle	form	onSubmit
+components/BillAllocationPreview.tsx	52	controle	select	onChange
+components/BillAllocationPreview.tsx	60	controle	select	onChange
+components/BillAllocationPreview.tsx	73	controle	Input	onChange
+components/BillAllocationPreview.tsx	81	controle	Button	onClick
+components/BillAllocationPreview.tsx	83	controle	Button	onClick
+components/BillAllocationPreview.tsx	85	controle	Button	
+components/BillAllocationPreview.tsx	88	controle	p	
+components/BillAllocationPreview.tsx	89	controle	p	
+components/BillAllocationPreview.tsx	90	controle	p	
+components/BillAllocationPreview.tsx	93	controle	Button	onClick
+components/BillSettlementDialog.tsx	33	componente	BillSettlementDialog	
+components/BillSettlementDialog.tsx	37	api	apiGet	dinâmica
+components/BillSettlementDialog.tsx	38	api	apiGet	/cash/current
+components/BillSettlementDialog.tsx	54	api	apiPost	dinâmica
+components/BillSettlementDialog.tsx	65	controle	Dialog	onOpenChange
+components/BillSettlementDialog.tsx	69	controle	p	
+components/BillSettlementDialog.tsx	70	controle	p	
+components/BillSettlementDialog.tsx	71	controle	p	
+components/BillSettlementDialog.tsx	72	controle	p	
+components/BillSettlementDialog.tsx	73	controle	p	
+components/BillSettlementDialog.tsx	87	controle	form	onSubmit
+components/BillSettlementDialog.tsx	95	controle	Input	onChange
+components/BillSettlementDialog.tsx	100	controle	Button	
+components/BillSettlementDialog.tsx	106	controle	Button	onClick
+components/BillSettlementDialog.tsx	118	controle	Button	onClick
+components/BillSettlementDialog.tsx	120	controle	Button	onClick
+components/BillSettlementDialog.tsx	126	controle	PaymentDialog	onOpenChange,onConfirm
+components/BillSettlementDialog.tsx	130	controle	Dialog	onOpenChange
+components/BillSettlementDialog.tsx	133	controle	form	onSubmit
+components/BillSettlementDialog.tsx	142	controle	select	onChange
+components/BillSettlementDialog.tsx	147	controle	Input	onChange
+components/BillSettlementDialog.tsx	148	controle	Input	onChange
+components/BillSettlementDialog.tsx	149	controle	Input	onChange
+components/BillSettlementDialog.tsx	150	controle	p	
+components/BillSettlementDialog.tsx	151	controle	Button	
+components/ConsumerImport.tsx	43	componente	ConsumerImport	
+components/ConsumerImport.tsx	57	controle	p	
+components/ConsumerImport.tsx	77	api	apiGet	/environments
+components/ConsumerImport.tsx	77	api	apiGet	/categories
+components/ConsumerImport.tsx	77	api	apiGet	/products
+components/ConsumerImport.tsx	93	controle	input	onChange
+components/ConsumerImport.tsx	95	controle	p	
+components/ConsumerImport.tsx	97	controle	p	
+components/ConsumerImport.tsx	101	controle	Input	onChange
+components/ConsumerImport.tsx	102	controle	select	onChange
+components/ConsumerImport.tsx	103	controle	select	onChange
+components/ConsumerImport.tsx	110	controle	Button	onClick
+components/ConsumerImport.tsx	111	controle	div	
+components/ConsumerImport.tsx	112	controle	input	onChange
+components/ConsumerImport.tsx	114	controle	Button	onClick
+components/ConsumerImport.tsx	115	controle	Button	onClick
+components/ConsumerImport.tsx	116	controle	Button	onClick
+components/ConsumerImport.tsx	117	controle	Button	onClick
+components/ConsumerImport.tsx	119	controle	p	
+components/DevicePrinterField.tsx	10	componente	DevicePrinterField	
+components/DevicePrinterField.tsx	32	controle	Input	onChange
+components/DevicePrinterField.tsx	35	controle	Button	onClick
+components/DevicePrinterField.tsx	43	controle	Input	onChange
+components/DevicePrinterField.tsx	51	controle	select	onChange
+components/DevicePrinterField.tsx	58	controle	p	
+components/DisplayPreferences.tsx	54	componente	DisplayPreferences	
+components/DisplayPreferences.tsx	149	controle	span	
+components/DisplayPreferences.tsx	153	componente	DisplayMenu	
+components/DisplayPreferences.tsx	155	controle	Button	
+components/DisplayPreferences.tsx	164	componente	DisplayControls	
+components/DisplayPreferences.tsx	169	controle	div	
+components/DisplayPreferences.tsx	170	controle	Button	onClick
+components/DisplayPreferences.tsx	171	controle	select	onChange
+components/DisplayPreferences.tsx	177	controle	Button	onClick
+components/DisplayPreferences.tsx	178	controle	Button	onClick
+components/DisplayPreferences.tsx	179	controle	Button	onClick
+components/DisplayPreferences.tsx	180	controle	Button	onClick
+components/DisplayPreferences.tsx	181	controle	select	onChange
+components/DisplayPreferences.tsx	186	controle	Button	onClick
+components/DisplayPreferences.tsx	188	controle	select	onChange
+components/DisplayPreferences.tsx	195	controle	Button	onClick
+components/DriveBackup.tsx	16	componente	DriveBackup	
+components/DriveBackup.tsx	17	api	apiGet	/drive/status
+components/DriveBackup.tsx	23	api	apiGet	/drive/connect
+components/DriveBackup.tsx	24	api	apiPost	/drive/backup-now
+components/DriveBackup.tsx	25	api	apiPut	/drive/settings
+components/DriveBackup.tsx	26	api	apiDelete	/drive
+components/DriveBackup.tsx	43	controle	Checkbox	onCheckedChange
+components/DriveBackup.tsx	45	controle	Button	onClick
+components/DriveBackup.tsx	48	controle	Button	onClick
+components/DriveBackup.tsx	51	controle	Button	onClick
+components/HomologationPrintTests.tsx	30	componente	HomologationPrintTests	
+components/HomologationPrintTests.tsx	35	api	apiGet	/printers
+components/HomologationPrintTests.tsx	70	controle	p	
+components/HomologationPrintTests.tsx	72	controle	select	onChange
+components/HomologationPrintTests.tsx	80	controle	Button	onClick
+components/HomologationPrintTests.tsx	83	controle	p	
+components/HomologationPrintTests.tsx	84	controle	p	
+components/HomologationPrintTests.tsx	85	controle	p	
+components/InvoiceDialog.tsx	12	componente	InvoiceDialog	
+components/InvoiceDialog.tsx	13	api	apiGet	/settings/general
+components/InvoiceDialog.tsx	16	controle	Dialog	onOpenChange
+components/InvoiceDialog.tsx	58	controle	Button	onClick
+components/ManagementAlerts.tsx	18	componente	ManagementAlerts	
+components/ManagementAlerts.tsx	28	api	apiGet	/reports/sales-stock-forecast
+components/ManagementAlerts.tsx	33	api	apiGet	dinâmica
+components/ManagementAlerts.tsx	41	controle	details	onToggle
+components/ManagementAlerts.tsx	42	controle	summary	
+components/ManagementAlerts.tsx	47	controle	p	
+components/ManagementAlerts.tsx	48	controle	p	
+components/ManagementAlerts.tsx	55	controle	input	onChange
+components/ManagementAlerts.tsx	57	controle	p	
+components/ManagementAlerts.tsx	58	controle	p	
+components/ManagementAlerts.tsx	59	controle	p	
+components/OpeningInsights.tsx	13	componente	OpeningInsights	
+components/OpeningInsights.tsx	20	api	apiGet	/reports/opening-weekdays
+components/OpeningInsights.tsx	25	api	apiGet	/reports/dre
+components/OpeningInsights.tsx	33	controle	details	onToggle
+components/OpeningInsights.tsx	34	controle	summary	
+components/OpeningInsights.tsx	38	controle	Input	onChange
+components/OpeningInsights.tsx	41	controle	p	
+components/OpeningInsights.tsx	42	controle	p	
+components/OpeningInsights.tsx	43	controle	p	
+components/OperatingCosts.tsx	20	componente	OperatingCosts	
+components/OperatingCosts.tsx	24	api	apiGet	/reports/operating-costs
+components/OperatingCosts.tsx	25	api	apiGet	/reports/dre
+components/OperatingCosts.tsx	37	controle	p	
+components/OperatingCosts.tsx	38	controle	p	
+components/OperatingCosts.tsx	46	controle	Input	onChange
+components/OptionsDialog.tsx	10	componente	OptionsDialog	
+components/OptionsDialog.tsx	12	controle	Dialog	onOpenChange
+components/OptionsDialog.tsx	14	controle	Body	onConfirm
+components/OptionsDialog.tsx	20	componente	Body	
+components/OptionsDialog.tsx	38	controle	button	onClick
+components/OptionsDialog.tsx	47	controle	Button	onClick
+components/PasswordInput.tsx	5	componente	PasswordInput	
+components/PasswordInput.tsx	9	controle	input	...
+components/PasswordInput.tsx	11	controle	button	onClick
+components/PaymentDialog.tsx	40	componente	PaymentDialog	
+components/PaymentDialog.tsx	42	controle	Dialog	onOpenChange
+components/PaymentDialog.tsx	44	controle	PaymentBody	...
+components/PaymentDialog.tsx	50	componente	PaymentBody	
+components/PaymentDialog.tsx	56	api	apiGet	/settings/general
+components/PaymentDialog.tsx	78	api	apiGet	/customers
+components/PaymentDialog.tsx	176	controle	button	onClick
+components/PaymentDialog.tsx	194	controle	div	
+components/PaymentDialog.tsx	195	controle	Button	onClick
+components/PaymentDialog.tsx	196	controle	Button	onClick
+components/PaymentDialog.tsx	205	controle	button	onClick
+components/PaymentDialog.tsx	219	controle	Input	onChange
+components/PaymentDialog.tsx	225	controle	select	onChange
+components/PaymentDialog.tsx	234	controle	p	
+components/PaymentDialog.tsx	241	controle	Select	onValueChange
+components/PaymentDialog.tsx	254	controle	p	
+components/PaymentDialog.tsx	255	controle	p	
+components/PaymentDialog.tsx	261	controle	Input	onChange,onKeyDown
+components/PaymentDialog.tsx	265	controle	Button	onClick
+components/PaymentDialog.tsx	269	controle	div	
+components/PaymentDialog.tsx	276	controle	Button	onClick
+components/PaymentDialog.tsx	285	controle	Button	onClick
+components/PaymentDialog.tsx	291	controle	Input	onChange
+components/PaymentDialog.tsx	294	controle	Button	onClick
+components/PaymentDialog.tsx	297	controle	p	
+components/PaymentDialog.tsx	303	controle	select	onChange
+components/PaymentDialog.tsx	309	controle	Input	onChange
+components/PaymentDialog.tsx	312	controle	p	
+components/PaymentDialog.tsx	314	controle	Checkbox	onCheckedChange
+components/PaymentDialog.tsx	320	controle	details	
+components/PaymentDialog.tsx	321	controle	summary	
+components/PaymentDialog.tsx	323	controle	Input	onChange
+components/PaymentDialog.tsx	326	controle	Input	onChange
+components/PaymentDialog.tsx	329	controle	Button	onClick
+components/PaymentDialog.tsx	347	controle	button	onClick
+components/PaymentDialog.tsx	357	controle	details	
+components/PaymentDialog.tsx	358	controle	summary	
+components/PaymentDialog.tsx	368	controle	Button	onClick
+components/PaymentDialog.tsx	370	controle	Button	onClick
+components/PaymentDialog.tsx	376	controle	Input	onChange
+components/PaymentDialog.tsx	380	controle	Input	onChange
+components/PaymentDialog.tsx	386	controle	Input	onChange
+components/PaymentDialog.tsx	389	controle	Button	onClick
+components/PaymentDialog.tsx	393	controle	p	
+components/PaymentDialog.tsx	395	controle	Input	onChange
+components/PaymentDialog.tsx	401	controle	Button	onClick
+components/PaymentDialog.tsx	408	controle	Checkbox	onCheckedChange
+components/PaymentDialog.tsx	415	controle	Checkbox	onCheckedChange
+components/PaymentDialog.tsx	421	controle	Button	onClick
+components/PaymentDialog.tsx	425	controle	Input	onChange
+components/PaymentDialog.tsx	446	controle	p	
+components/PaymentDialog.tsx	452	controle	Button	onClick
+components/PaymentDialog.tsx	453	controle	Button	onClick
+components/PaymentDialog.tsx	454	controle	Button	onClick
+components/PaymentDialog.tsx	455	controle	p	
+components/PaymentDialog.tsx	456	controle	Button	onClick
+components/PaymentDialog.tsx	466	componente	Row	
+components/PreBillDialog.tsx	20	componente	PreBillDialog	
+components/PreBillDialog.tsx	21	api	apiGet	/settings/general
+components/PreBillDialog.tsx	22	api	apiGet	/printers
+components/PreBillDialog.tsx	102	controle	Dialog	onOpenChange
+components/PreBillDialog.tsx	125	controle	Checkbox	onCheckedChange
+components/PreBillDialog.tsx	126	controle	Checkbox	onCheckedChange
+components/PreBillDialog.tsx	127	controle	Checkbox	onCheckedChange
+components/PreBillDialog.tsx	130	controle	select	onChange
+components/PreBillDialog.tsx	137	controle	Input	onChange
+components/PreBillDialog.tsx	138	controle	Input	onChange
+components/PreBillDialog.tsx	140	controle	p	
+components/PreBillDialog.tsx	145	controle	a	href
+components/PreBillDialog.tsx	149	controle	Button	onClick
+components/PrintAgentSettings.tsx	18	componente	PrintAgentSettings	
+components/PrintAgentSettings.tsx	23	api	apiPost	/print-agents
+components/PrintAgentSettings.tsx	29	api	apiGet	/print-agents
+components/PrintAgentSettings.tsx	34	api	apiPost	dinâmica
+components/PrintAgentSettings.tsx	39	controle	details	onToggle
+components/PrintAgentSettings.tsx	43	controle	summary	
+components/PrintAgentSettings.tsx	44	controle	form	onSubmit
+components/PrintAgentSettings.tsx	46	controle	Input	onChange
+components/PrintAgentSettings.tsx	49	controle	select	onChange
+components/PrintAgentSettings.tsx	56	controle	Button	
+components/PrintAgentSettings.tsx	61	controle	Button	onClick
+components/PrintAgentSettings.tsx	63	controle	p	
+components/PrintAgentSettings.tsx	75	controle	Button	onClick
+components/ProductGrid.tsx	11	componente	ProductGrid	
+components/ProductGrid.tsx	41	controle	Input	onChange,onKeyDown
+components/ProductGrid.tsx	59	controle	button	onClick
+components/ProductGrid.tsx	64	controle	div	
+components/ProductGrid.tsx	65	controle	button	onClick
+components/ProductGrid.tsx	70	controle	button	onClick
+components/ProductGrid.tsx	88	controle	button	onClick
+components/ProductGrid.tsx	108	controle	button	onClick
+components/PublicMenu.tsx	17	componente	PublicMenu	
+components/PublicMenu.tsx	24	api	apiGet	dinâmica
+components/PublicMenu.tsx	65	controle	button	onClick
+components/PublicMenu.tsx	73	controle	Input	onChange
+components/PublicMenu.tsx	74	controle	Button	onClick
+components/PublicMenu.tsx	84	controle	button	onClick
+components/PublicMenu.tsx	90	controle	button	onClick
+components/PublicMenu.tsx	101	controle	button	onClick
+components/PublicMenu.tsx	108	controle	Sheet	onOpenChange
+components/PublicMenu.tsx	115	controle	Button	onClick
+components/PublicMenu.tsx	116	controle	SaleQuantityInput	onChange
+components/PublicMenu.tsx	118	controle	Button	onClick
+components/PublicMenu.tsx	122	controle	Input	onChange
+components/PublicMenu.tsx	130	controle	OptionsDialog	onClose,onConfirm
+components/PwaUpdateNotice.tsx	3	componente	PwaUpdateNotice	
+components/PwaUpdateNotice.tsx	48	controle	p	
+components/ReleaseDiagnostics.tsx	19	componente	ReleaseDiagnostics	
+components/ReleaseDiagnostics.tsx	24	api	apiGet	/auth/operator-terminal
+components/ReleaseDiagnostics.tsx	30	api	apiGet	/
+components/ReleaseDiagnostics.tsx	33	api	apiGet	/backups/server/health
+components/ReleaseDiagnostics.tsx	38	api	apiGet	/print-agents
+components/ReleaseDiagnostics.tsx	76	controle	Button	onClick
+components/ReleaseDiagnostics.tsx	77	controle	Button	onClick
+components/RemoveItemDialog.tsx	15	componente	RemoveItemDialog	
+components/RemoveItemDialog.tsx	19	controle	Dialog	onOpenChange
+components/RemoveItemDialog.tsx	21	controle	Body	onConfirm
+components/RemoveItemDialog.tsx	27	componente	Body	
+components/RemoveItemDialog.tsx	50	controle	Button	onClick
+components/RemoveItemDialog.tsx	52	controle	Button	onClick
+components/RemoveItemDialog.tsx	60	controle	button	onClick
+components/RemoveItemDialog.tsx	64	controle	Input	onChange
+components/RemoveItemDialog.tsx	69	controle	Input	onChange
+components/RemoveItemDialog.tsx	72	controle	Button	onClick
+components/SaleQuantityInput.tsx	6	componente	SaleQuantityInput	
+components/SaleQuantityInput.tsx	13	controle	Input	onKeyDown,onBlur
+components/SelfTest.tsx	20	componente	SelfTest	
+components/SelfTest.tsx	22	api	apiGet	/selftest/last
+components/SelfTest.tsx	24	api	apiPost	/selftest
+components/SelfTest.tsx	41	controle	Button	onClick
+components/SmartSync.tsx	43	api	apiGet	/smart-sync/device
+components/SmartSync.tsx	50	api	apiPost	/smart-sync/heartbeat
+components/SmartSync.tsx	58	api	apiGet	/health/ready
+components/SmartSync.tsx	64	componente	RegisterSmartDevice	
+components/SmartSync.tsx	75	api	apiPost	/smart-sync/device
+components/SmartSync.tsx	80	controle	form	onSubmit
+components/SmartSync.tsx	81	controle	p	
+components/SmartSync.tsx	83	controle	Input	onChange
+components/SmartSync.tsx	85	controle	select	onChange
+components/SmartSync.tsx	90	controle	Button	
+components/SmartSync.tsx	91	controle	p	
+components/SmartSync.tsx	95	componente	SmartSyncDashboard	
+components/SmartSync.tsx	99	api	apiGet	/smart-sync/dashboard
+components/SmartSync.tsx	104	api	apiPut	dinâmica
+components/SmartSync.tsx	111	controle	details	onToggle
+components/SmartSync.tsx	112	controle	summary	
+components/SmartSync.tsx	115	controle	p	
+components/SmartSync.tsx	123	controle	input	onChange
+components/SmartSync.tsx	126	controle	p	
+components/SmartSync.tsx	135	controle	Button	onClick
+components/SmartSync.tsx	137	controle	Button	onClick
+components/SmartSync.tsx	141	controle	Button	onClick
+components/SmartSync.tsx	148	controle	p	
+components/SmartSync.tsx	183	controle	Button	onClick
+components/SmartSync.tsx	185	controle	Button	onClick
+components/SmartSync.tsx	187	controle	Button	onClick
+components/SmartSync.tsx	200	componente	History	
+components/SmartSync.tsx	201	controle	details	
+components/SmartSync.tsx	201	controle	summary	
+components/SmartSync.tsx	206	componente	PolicyForm	
+components/SmartSync.tsx	213	controle	form	onSubmit
+components/SmartSync.tsx	224	controle	input	
+components/SmartSync.tsx	231	controle	Button	
+components/SyncControl.tsx	16	componente	SyncControl	
+components/SyncControl.tsx	21	componente	SyncStatus	
+components/SyncControl.tsx	69	api	apiGet	/auth/sync-context
+components/SyncControl.tsx	93	controle	Button	onClick
+components/SyncControl.tsx	106	controle	Dialog	onOpenChange
+components/SyncControl.tsx	109	controle	p	
+components/SyncControl.tsx	126	controle	Button	onClick
+components/SyncControl.tsx	126	api	apiPost	/smart-sync/reviews
+components/SyncControl.tsx	132	controle	p	
+components/SyncControl.tsx	138	controle	Button	onClick
+components/SyncControl.tsx	140	controle	Link	to,onClick
+components/SyncPanel.tsx	13	componente	SyncPanel	
+components/SyncPanel.tsx	45	controle	p	
+components/SyncPanel.tsx	47	controle	p	
+components/SyncPanel.tsx	52	controle	p	
+components/SyncPanel.tsx	57	controle	p	
+components/SyncPanel.tsx	66	controle	Button	onClick
+components/SyncPanel.tsx	85	controle	Button	onClick
+components/SyncPanel.tsx	86	controle	Button	onClick
+components/SyncPanel.tsx	90	controle	Button	onClick
+components/SyncPanel.tsx	90	api	apiPost	/smart-sync/reviews
+components/SystemPanels.tsx	16	componente	ServerBackups	
+components/SystemPanels.tsx	17	api	apiGet	/backups/server
+components/SystemPanels.tsx	18	api	apiGet	/backups/server/health
+components/SystemPanels.tsx	19	api	apiGet	dinâmica
+components/SystemPanels.tsx	21	api	apiGet	/backups/server/settings
+components/SystemPanels.tsx	23	api	apiPost	/backups/server
+components/SystemPanels.tsx	24	api	apiPut	/backups/server/settings
+components/SystemPanels.tsx	25	api	apiPost	dinâmica
+components/SystemPanels.tsx	26	api	apiDelete	dinâmica
+components/SystemPanels.tsx	30	controle	div	
+components/SystemPanels.tsx	37	controle	Checkbox	onCheckedChange
+components/SystemPanels.tsx	41	controle	Input	onBlur
+components/SystemPanels.tsx	42	controle	Button	onClick
+components/SystemPanels.tsx	51	controle	Button	onClick
+components/SystemPanels.tsx	52	controle	a	href
+components/SystemPanels.tsx	52	controle	Button	
+components/SystemPanels.tsx	53	controle	Button	onClick
+components/SystemPanels.tsx	54	controle	Button	onClick
+components/SystemPanels.tsx	64	componente	SystemPanel	
+components/SystemPanels.tsx	92	controle	Button	onClick
+components/SystemPanels.tsx	93	controle	Button	onClick
+components/SystemPanels.tsx	100	controle	Input	onChange
+components/SystemPanels.tsx	101	controle	Input	onChange
+components/SystemPanels.tsx	102	controle	Button	onClick
+components/WorkAccessFields.tsx	12	componente	WorkAccessFields	
+components/WorkAccessFields.tsx	23	controle	select	onChange
+components/WorkAccessFields.tsx	36	controle	Input	onChange
+components/WorkAccessFields.tsx	38	controle	Input	onChange
+components/WorkAccessFields.tsx	42	controle	select	onChange
+components/WorkAccessFields.tsx	44	controle	Input	onChange
+components/WorkAccessFields.tsx	45	controle	Input	onChange
+components/WorkAccessFields.tsx	46	controle	Button	onClick
+components/WorkAccessFields.tsx	48	controle	Button	onClick
+components/ui/badge.tsx	30	componente	Badge	
+components/ui/button.tsx	44	componente	Button	
+components/ui/button.tsx	53	controle	ButtonPrimitive	...
+components/ui/calendar.tsx	17	componente	CalendarRoot	
+components/ui/calendar.tsx	25	controle	div	...
+components/ui/calendar.tsx	34	componente	CalendarChevron	
+components/ui/calendar.tsx	42	controle	ChevronLeftIcon	...
+components/ui/calendar.tsx	46	controle	ChevronRightIcon	...
+components/ui/calendar.tsx	49	controle	ChevronDownIcon	...
+components/ui/calendar.tsx	52	componente	CalendarWeekNumber	
+components/ui/calendar.tsx	54	controle	td	...
+components/ui/calendar.tsx	62	componente	CalendarDayButtonSlot	
+components/ui/calendar.tsx	64	controle	CalendarDayButton	...
+components/ui/calendar.tsx	67	componente	Calendar	
+components/ui/calendar.tsx	84	controle	DayPicker	...
+components/ui/calendar.tsx	202	componente	CalendarDayButton	
+components/ui/calendar.tsx	217	controle	Button	...
+components/ui/card.tsx	5	componente	Card	
+components/ui/card.tsx	11	controle	div	...
+components/ui/card.tsx	23	componente	CardHeader	
+components/ui/card.tsx	25	controle	div	...
+components/ui/card.tsx	36	componente	CardTitle	
+components/ui/card.tsx	38	controle	div	...
+components/ui/card.tsx	49	componente	CardDescription	
+components/ui/card.tsx	51	controle	div	...
+components/ui/card.tsx	59	componente	CardAction	
+components/ui/card.tsx	61	controle	div	...
+components/ui/card.tsx	72	componente	CardContent	
+components/ui/card.tsx	74	controle	div	...
+components/ui/card.tsx	82	componente	CardFooter	
+components/ui/card.tsx	84	controle	div	...
+components/ui/checkbox.tsx	8	componente	Checkbox	
+components/ui/checkbox.tsx	10	controle	composto	...
+components/ui/dialog.tsx	10	componente	Dialog	
+components/ui/dialog.tsx	11	controle	composto	...
+components/ui/dialog.tsx	14	componente	DialogTrigger	
+components/ui/dialog.tsx	15	controle	composto	...
+components/ui/dialog.tsx	18	componente	DialogPortal	
+components/ui/dialog.tsx	19	controle	composto	...
+components/ui/dialog.tsx	22	componente	DialogClose	
+components/ui/dialog.tsx	23	controle	composto	...
+components/ui/dialog.tsx	26	componente	DialogOverlay	
+components/ui/dialog.tsx	31	controle	composto	...
+components/ui/dialog.tsx	42	componente	DialogContent	
+components/ui/dialog.tsx	55	controle	composto	...
+components/ui/dialog.tsx	68	controle	Button	
+components/ui/dialog.tsx	85	componente	DialogHeader	
+components/ui/dialog.tsx	87	controle	div	...
+components/ui/dialog.tsx	95	componente	DialogFooter	
+components/ui/dialog.tsx	104	controle	div	...
+components/ui/dialog.tsx	114	controle	Button	
+components/ui/dialog.tsx	122	componente	DialogTitle	
+components/ui/dialog.tsx	124	controle	composto	...
+components/ui/dialog.tsx	135	componente	DialogDescription	
+components/ui/dialog.tsx	140	controle	composto	...
+components/ui/dropdown-menu.tsx	7	componente	DropdownMenu	
+components/ui/dropdown-menu.tsx	8	controle	composto	...
+components/ui/dropdown-menu.tsx	11	componente	DropdownMenuPortal	
+components/ui/dropdown-menu.tsx	12	controle	composto	...
+components/ui/dropdown-menu.tsx	15	componente	DropdownMenuTrigger	
+components/ui/dropdown-menu.tsx	16	controle	composto	...
+components/ui/dropdown-menu.tsx	19	componente	DropdownMenuContent	
+components/ui/dropdown-menu.tsx	40	controle	composto	...
+components/ui/dropdown-menu.tsx	50	componente	DropdownMenuGroup	
+components/ui/dropdown-menu.tsx	51	controle	composto	...
+components/ui/dropdown-menu.tsx	54	componente	DropdownMenuLabel	
+components/ui/dropdown-menu.tsx	62	controle	composto	...
+components/ui/dropdown-menu.tsx	74	componente	DropdownMenuItem	
+components/ui/dropdown-menu.tsx	84	controle	composto	...
+components/ui/dropdown-menu.tsx	97	componente	DropdownMenuSub	
+components/ui/dropdown-menu.tsx	98	controle	composto	...
+components/ui/dropdown-menu.tsx	101	componente	DropdownMenuSubTrigger	
+components/ui/dropdown-menu.tsx	110	controle	composto	...
+components/ui/dropdown-menu.tsx	125	componente	DropdownMenuSubContent	
+components/ui/dropdown-menu.tsx	134	controle	DropdownMenuContent	...
+components/ui/dropdown-menu.tsx	146	componente	DropdownMenuCheckboxItem	
+components/ui/dropdown-menu.tsx	156	controle	composto	...
+components/ui/dropdown-menu.tsx	180	componente	DropdownMenuRadioGroup	
+components/ui/dropdown-menu.tsx	182	controle	composto	...
+components/ui/dropdown-menu.tsx	189	componente	DropdownMenuRadioItem	
+components/ui/dropdown-menu.tsx	198	controle	composto	...
+components/ui/dropdown-menu.tsx	221	componente	DropdownMenuSeparator	
+components/ui/dropdown-menu.tsx	226	controle	composto	...
+components/ui/dropdown-menu.tsx	234	componente	DropdownMenuShortcut	
+components/ui/dropdown-menu.tsx	239	controle	span	...
+components/ui/input.tsx	6	componente	Input	
+components/ui/input.tsx	8	controle	InputPrimitive	...
+components/ui/label.tsx	5	componente	Label	
+components/ui/label.tsx	7	controle	label	...
+components/ui/popover.tsx	8	componente	Popover	
+components/ui/popover.tsx	9	controle	composto	...
+components/ui/popover.tsx	12	componente	PopoverTrigger	
+components/ui/popover.tsx	13	controle	composto	...
+components/ui/popover.tsx	16	componente	PopoverContent	
+components/ui/popover.tsx	37	controle	composto	...
+components/ui/popover.tsx	50	componente	PopoverHeader	
+components/ui/popover.tsx	52	controle	div	...
+components/ui/popover.tsx	60	componente	PopoverTitle	
+components/ui/popover.tsx	62	controle	composto	...
+components/ui/popover.tsx	70	componente	PopoverDescription	
+components/ui/popover.tsx	75	controle	composto	...
+components/ui/select.tsx	15	componente	Select	
+components/ui/select.tsx	17	controle	composto	...,onValueChange
+components/ui/select.tsx	24	componente	SelectGroup	
+components/ui/select.tsx	26	controle	composto	...
+components/ui/select.tsx	34	componente	SelectValue	
+components/ui/select.tsx	36	controle	composto	...
+components/ui/select.tsx	44	componente	SelectTrigger	
+components/ui/select.tsx	53	controle	composto	...
+components/ui/select.tsx	72	componente	SelectContent	
+components/ui/select.tsx	96	controle	composto	...
+components/ui/select.tsx	111	componente	SelectLabel	
+components/ui/select.tsx	116	controle	composto	...
+components/ui/select.tsx	124	componente	SelectItem	
+components/ui/select.tsx	130	controle	composto	...
+components/ui/select.tsx	152	componente	SelectSeparator	
+components/ui/select.tsx	157	controle	composto	...
+components/ui/select.tsx	165	componente	SelectScrollUpButton	
+components/ui/select.tsx	170	controle	composto	...
+components/ui/select.tsx	184	componente	SelectScrollDownButton	
+components/ui/select.tsx	189	controle	composto	...
+components/ui/sheet.tsx	10	componente	Sheet	
+components/ui/sheet.tsx	11	controle	composto	...
+components/ui/sheet.tsx	14	componente	SheetTrigger	
+components/ui/sheet.tsx	15	controle	composto	...
+components/ui/sheet.tsx	18	componente	SheetClose	
+components/ui/sheet.tsx	19	controle	composto	...
+components/ui/sheet.tsx	22	componente	SheetPortal	
+components/ui/sheet.tsx	23	controle	composto	...
+components/ui/sheet.tsx	26	componente	SheetOverlay	
+components/ui/sheet.tsx	28	controle	composto	...
+components/ui/sheet.tsx	39	componente	SheetContent	
+components/ui/sheet.tsx	52	controle	composto	...
+components/ui/sheet.tsx	66	controle	Button	
+components/ui/sheet.tsx	83	componente	SheetHeader	
+components/ui/sheet.tsx	85	controle	div	...
+components/ui/sheet.tsx	93	componente	SheetFooter	
+components/ui/sheet.tsx	95	controle	div	...
+components/ui/sheet.tsx	103	componente	SheetTitle	
+components/ui/sheet.tsx	105	controle	composto	...
+components/ui/sheet.tsx	116	componente	SheetDescription	
+components/ui/sheet.tsx	121	controle	composto	...
+components/ui/sonner.tsx	19	componente	Toaster	
+components/ui/sonner.tsx	23	controle	Sonner	...
+components/ui/table.tsx	5	componente	Table	
+components/ui/table.tsx	11	controle	table	...
+components/ui/table.tsx	21	componente	TableHeader	
+components/ui/table.tsx	23	controle	thead	...
+components/ui/table.tsx	32	componente	TableBody	
+components/ui/table.tsx	34	controle	tbody	...
+components/ui/table.tsx	43	componente	TableFooter	
+components/ui/table.tsx	45	controle	tfoot	...
+components/ui/table.tsx	57	componente	TableRow	
+components/ui/table.tsx	59	controle	tr	...
+components/ui/table.tsx	71	componente	TableHead	
+components/ui/table.tsx	73	controle	th	...
+components/ui/table.tsx	85	componente	TableCell	
+components/ui/table.tsx	87	controle	td	...
+components/ui/table.tsx	103	componente	TableCaption	
+components/ui/table.tsx	108	controle	caption	...
+components/ui/tabs.tsx	6	componente	Tabs	
+components/ui/tabs.tsx	12	controle	composto	...
+components/ui/tabs.tsx	39	componente	TabsList	
+components/ui/tabs.tsx	45	controle	composto	...
+components/ui/tabs.tsx	54	componente	TabsTrigger	
+components/ui/tabs.tsx	56	controle	composto	...
+components/ui/tabs.tsx	70	componente	TabsContent	
+components/ui/tabs.tsx	72	controle	composto	...
+components/ui/textarea.tsx	5	componente	Textarea	
+components/ui/textarea.tsx	7	controle	textarea	...
+lib/auth.ts	15	api	apiGet	/auth/sync-context
+lib/auth.ts	30	api	apiGet	/auth/me
+lib/auth.ts	58	menu	/	admin,caixa
+lib/auth.ts	59	menu	/admin-mobile	admin
+lib/auth.ts	60	menu	/apollo-ia	admin,caixa
+lib/auth.ts	61	menu	/pdv	admin,caixa
+lib/auth.ts	62	menu	/mesas	admin,caixa,garcom
+lib/auth.ts	63	menu	/comanda-mobile	admin,caixa,garcom
+lib/auth.ts	64	menu	/cozinha	admin,caixa,garcom,cozinha
+lib/auth.ts	65	menu	/impressao	admin,caixa,cozinha,garcom
+lib/auth.ts	66	menu	/delivery	admin,caixa
+lib/auth.ts	67	menu	/caixa	admin,caixa
+lib/auth.ts	68	menu	/fornecedores	admin,caixa
+lib/auth.ts	69	menu	/contas-pagar	admin,caixa
+lib/auth.ts	70	menu	/contas-receber	admin,caixa
+lib/auth.ts	71	menu	/categorias-contas	admin
+lib/auth.ts	72	menu	/formas-pagamento	admin
+lib/auth.ts	73	menu	/musica-ao-vivo	admin
+lib/auth.ts	74	menu	/financeiro	admin
+lib/auth.ts	75	menu	/vendas	admin,caixa
+lib/auth.ts	76	menu	/fiado	admin,caixa
+lib/auth.ts	77	menu	/notas	admin,caixa
+lib/auth.ts	78	menu	/produtos	admin
+lib/auth.ts	79	menu	/estoque	admin,caixa,cozinha
+lib/auth.ts	80	menu	/clientes	admin,caixa
+lib/auth.ts	81	menu	/funcionarios	admin
+lib/auth.ts	82	menu	/qrcodes	admin,caixa,garcom
+lib/auth.ts	83	menu	/auditoria	admin
+lib/auth.ts	84	menu	/config	admin
+lib/cloud-backup.ts	26	api	apiGet	/backups/cloud
+lib/environments.ts	5	api	apiGet	/environments
+lib/lucide-react.tsx	36	controle	Si	...
+lib/offline.ts	244	api	apiGet	/auth/sync-context
+lib/offline.ts	274	api	apiPost	/pdv/sale
+lib/offline.ts	431	api	apiPost	dinâmica
+lib/payMethods.ts	10	api	apiGet	/payment-methods
+lib/receipt.ts	25	api	apiGet	/settings/general
+lib/receipt.ts	26	api	apiGet	/printers
+lib/recharts.tsx	33	componente	Tooltip	
+lib/recharts.tsx	44	controle	UpstreamTooltip	...
+lib/session.ts	79	api	apiPost	/auth/logout
+lib/session.ts	107	api	apiPost	/auth/logout
+lib/smart-receipts.ts	5	api	apiPost	dinâmica
+pages/AdminMobile.tsx	20	componente	AdminMobile	
+pages/AdminMobile.tsx	25	api	apiGet	/reports/dre
+pages/AdminMobile.tsx	30	api	apiGet	/reports/forecast
+pages/AdminMobile.tsx	47	controle	Link	to
+pages/AdminMobile.tsx	58	controle	Input	onChange
+pages/AdminMobile.tsx	66	controle	Link	to
+pages/AdminMobile.tsx	73	controle	p	
+pages/ApolloIA.tsx	11	componente	ApolloIA	
+pages/ApolloIA.tsx	21	api	apiPost	/assistant/chat
+pages/ApolloIA.tsx	32	controle	select	onChange
+pages/ApolloIA.tsx	37	controle	button	onClick
+pages/ApolloIA.tsx	37	controle	button	onClick
+pages/ApolloIA.tsx	38	controle	button	onClick
+pages/ApolloIA.tsx	39	controle	button	onClick
+pages/ApolloIA.tsx	40	controle	form	onSubmit
+pages/ApolloIA.tsx	41	controle	input	onChange
+pages/ApolloIA.tsx	42	controle	button	
+pages/ApolloIA.tsx	45	controle	p	
+pages/ApolloIA.tsx	46	controle	div	
+pages/Auditoria.tsx	22	componente	Auditoria	
+pages/Auditoria.tsx	30	api	apiGet	dinâmica
+pages/Auditoria.tsx	31	api	apiGet	/audit/alerts
+pages/Auditoria.tsx	33	api	apiGet	/physical-homologation/availability
+pages/Auditoria.tsx	36	controle	Button	
+pages/Auditoria.tsx	36	controle	Link	to
+pages/Auditoria.tsx	40	controle	Button	onClick
+pages/Auditoria.tsx	42	controle	p	
+pages/Auditoria.tsx	48	controle	select	onChange
+pages/Auditoria.tsx	51	controle	Input	onChange
+pages/Auditoria.tsx	52	controle	Button	onClick
+pages/Auditoria.tsx	55	controle	p	
+pages/Caixa.tsx	22	componente	Caixa	
+pages/Caixa.tsx	25	api	apiGet	/cash/current
+pages/Caixa.tsx	32	api	apiGet	dinâmica
+pages/Caixa.tsx	56	api	apiGet	/cash/history
+pages/Caixa.tsx	77	api	apiPost	/cash/open
+pages/Caixa.tsx	88	api	apiPost	/cash/movement
+pages/Caixa.tsx	95	api	apiPost	/cash/close
+pages/Caixa.tsx	104	controle	p	
+pages/Caixa.tsx	105	controle	div	
+pages/Caixa.tsx	107	controle	Button	onClick
+pages/Caixa.tsx	109	controle	div	
+pages/Caixa.tsx	109	controle	Button	onClick
+pages/Caixa.tsx	110	controle	p	
+pages/Caixa.tsx	118	controle	Input	onChange
+pages/Caixa.tsx	120	controle	Textarea	onChange
+pages/Caixa.tsx	121	controle	Button	onClick
+pages/Caixa.tsx	130	controle	Button	onClick
+pages/Caixa.tsx	131	controle	Button	onClick
+pages/Caixa.tsx	171	controle	Button	onClick
+pages/Caixa.tsx	176	controle	Button	onClick
+pages/Caixa.tsx	179	controle	Input	onChange
+pages/Caixa.tsx	180	controle	Input	onChange
+pages/Caixa.tsx	182	controle	Button	onClick
+pages/Caixa.tsx	184	controle	Button	onClick
+pages/Caixa.tsx	186	controle	p	
+pages/Caixa.tsx	189	controle	Input	onChange
+pages/Caixa.tsx	191	controle	Textarea	onChange
+pages/Caixa.tsx	192	controle	Button	onClick
+pages/Caixa.tsx	201	controle	Input	onChange
+pages/Caixa.tsx	202	controle	Input	onChange
+pages/Caixa.tsx	203	controle	Button	onClick
+pages/Caixa.tsx	205	controle	p	
+pages/Caixa.tsx	206	controle	p	
+pages/Caixa.tsx	207	controle	p	
+pages/Caixa.tsx	221	controle	Button	onClick
+pages/Caixa.tsx	233	componente	ClosingReport	
+pages/Cardapio.tsx	14	componente	Cardapio	
+pages/Cardapio.tsx	22	api	apiGet	dinâmica
+pages/Cardapio.tsx	23	api	apiGet	dinâmica
+pages/Cardapio.tsx	27	api	apiPost	dinâmica
+pages/Cardapio.tsx	31	api	apiPost	dinâmica
+pages/Cardapio.tsx	36	api	apiPost	dinâmica
+pages/Cardapio.tsx	54	controle	Button	onClick
+pages/Cardapio.tsx	55	controle	Button	onClick
+pages/Cardapio.tsx	56	controle	Button	onClick
+pages/Cardapio.tsx	60	controle	Button	onClick
+pages/Cardapio.tsx	61	controle	Button	onClick
+pages/Cardapio.tsx	62	controle	Button	onClick
+pages/Cardapio.tsx	70	controle	Button	onClick
+pages/Cardapio.tsx	72	controle	Button	onClick
+pages/Cardapio.tsx	86	controle	Button	onClick
+pages/Cardapio.tsx	88	controle	Button	onClick
+pages/Cardapio.tsx	93	controle	Button	onClick
+pages/Cardapio.tsx	99	controle	Button	onClick
+pages/Cardapio.tsx	131	controle	Button	onClick
+pages/Config.tsx	37	componente	Config	
+pages/Config.tsx	45	controle	Button	
+pages/Config.tsx	45	controle	Link	to
+pages/Config.tsx	47	controle	Tabs	onValueChange
+pages/Config.tsx	85	componente	Printers	
+pages/Config.tsx	87	api	apiGet	/printers
+pages/Config.tsx	89	api	apiDelete	dinâmica
+pages/Config.tsx	94	controle	Button	onClick
+pages/Config.tsx	112	controle	Button	onClick
+pages/Config.tsx	113	controle	Button	onClick
+pages/Config.tsx	120	controle	p	
+pages/Config.tsx	123	controle	Dialog	onOpenChange
+pages/Config.tsx	125	controle	PrinterForm	onClose
+pages/Config.tsx	132	componente	PrinterForm	
+pages/Config.tsx	141	api	apiPost	/printers
+pages/Config.tsx	141	api	apiPut	dinâmica
+pages/Config.tsx	149	controle	Input	onChange
+pages/Config.tsx	152	controle	Select	onValueChange
+pages/Config.tsx	157	controle	Select	onValueChange
+pages/Config.tsx	161	controle	Input	onChange
+pages/Config.tsx	162	controle	DevicePrinterField	onChange
+pages/Config.tsx	165	controle	Input	onChange
+pages/Config.tsx	173	controle	Checkbox	onCheckedChange
+pages/Config.tsx	178	controle	Checkbox	onCheckedChange
+pages/Config.tsx	179	controle	Button	onClick
+pages/Config.tsx	184	componente	Company	
+pages/Config.tsx	185	api	apiGet	/settings/general
+pages/Config.tsx	189	componente	CompanyForm	
+pages/Config.tsx	192	api	apiPut	/settings/general
+pages/Config.tsx	197	controle	Input	onChange
+pages/Config.tsx	216	controle	textarea	onChange
+pages/Config.tsx	225	controle	Checkbox	onCheckedChange
+pages/Config.tsx	231	controle	Button	onClick
+pages/Config.tsx	247	componente	CloudBackups	
+pages/Config.tsx	250	api	apiPost	/backups/cloud/request
+pages/Config.tsx	257	controle	p	
+pages/Config.tsx	258	controle	p	
+pages/Config.tsx	270	controle	Button	onClick
+pages/Config.tsx	272	controle	details	
+pages/Config.tsx	273	controle	summary	
+pages/Config.tsx	283	componente	Backup	
+pages/Config.tsx	284	api	apiGet	/settings/backup-destination
+pages/Config.tsx	285	api	apiGet	/drive/status
+pages/Config.tsx	287	api	apiPut	/settings/backup-destination
+pages/Config.tsx	313	controle	p	
+pages/Config.tsx	316	controle	Button	onClick
+pages/Config.tsx	317	controle	Button	onClick
+pages/Config.tsx	332	controle	Button	onClick
+pages/Config.tsx	333	controle	a	href
+pages/Config.tsx	333	controle	Button	
+pages/Config.tsx	341	componente	Restore	
+pages/Config.tsx	345	api	apiPost	/backup/restore
+pages/Config.tsx	363	controle	input	onChange
+pages/Config.tsx	369	controle	Button	onClick
+pages/Contas.tsx	29	componente	Contas	
+pages/Contas.tsx	39	api	apiGet	dinâmica
+pages/Contas.tsx	40	api	apiGet	/bills/summary
+pages/Contas.tsx	42	api	apiDelete	dinâmica
+pages/Contas.tsx	42	api	apiPost	dinâmica
+pages/Contas.tsx	58	controle	Button	onClick
+pages/Contas.tsx	69	controle	button	onClick
+pages/Contas.tsx	79	controle	Input	onChange
+pages/Contas.tsx	82	controle	Input	onChange
+pages/Contas.tsx	84	controle	Button	onClick
+pages/Contas.tsx	85	controle	p	
+pages/Contas.tsx	106	controle	Button	onClick
+pages/Contas.tsx	107	controle	Button	onClick
+pages/Contas.tsx	108	controle	Button	onClick
+pages/Contas.tsx	109	controle	Button	onClick
+pages/Contas.tsx	110	controle	Button	onClick
+pages/Contas.tsx	119	controle	Dialog	onOpenChange
+pages/Contas.tsx	121	controle	BillForm	onClose
+pages/Contas.tsx	124	controle	Dialog	onOpenChange
+pages/Contas.tsx	126	controle	PayForm	onClose
+pages/Contas.tsx	133	componente	BillForm	
+pages/Contas.tsx	134	api	apiGet	/account-categories
+pages/Contas.tsx	137	api	apiGet	/suppliers
+pages/Contas.tsx	137	api	apiGet	/customers
+pages/Contas.tsx	144	api	apiPut	dinâmica
+pages/Contas.tsx	144	api	apiPost	/bills
+pages/Contas.tsx	154	controle	Input	onChange
+pages/Contas.tsx	155	controle	Input	onChange
+pages/Contas.tsx	156	controle	Input	onChange
+pages/Contas.tsx	158	controle	Select	onValueChange
+pages/Contas.tsx	163	controle	Input	onChange
+pages/Contas.tsx	166	controle	input	onChange
+pages/Contas.tsx	167	controle	Input	onChange
+pages/Contas.tsx	168	controle	Input	onChange
+pages/Contas.tsx	170	controle	Input	onChange
+pages/Contas.tsx	171	controle	Textarea	onChange
+pages/Contas.tsx	173	controle	Button	onClick
+pages/Contas.tsx	178	componente	PayForm	
+pages/Contas.tsx	182	api	apiPost	dinâmica
+pages/Contas.tsx	191	controle	Input	onChange
+pages/Contas.tsx	192	controle	Input	onChange
+pages/Contas.tsx	194	controle	Select	onValueChange
+pages/Contas.tsx	199	controle	Button	onClick
+pages/Dashboard.tsx	26	componente	ExecutivePanel	
+pages/Dashboard.tsx	32	api	apiGet	dinâmica
+pages/Dashboard.tsx	36	controle	button	onClick
+pages/Dashboard.tsx	36	controle	button	onClick
+pages/Dashboard.tsx	38	controle	p	
+pages/Dashboard.tsx	64	componente	DailyGoalPanel	
+pages/Dashboard.tsx	68	api	apiGet	/reports/daily-performance
+pages/Dashboard.tsx	70	api	apiPut	/reports/daily-goal
+pages/Dashboard.tsx	78	controle	button	onClick
+pages/Dashboard.tsx	80	controle	form	onSubmit
+pages/Dashboard.tsx	82	controle	input	onChange
+pages/Dashboard.tsx	83	controle	button	
+pages/Dashboard.tsx	85	controle	p	
+pages/Dashboard.tsx	93	controle	div	
+pages/Dashboard.tsx	106	componente	DashboardTables	
+pages/Dashboard.tsx	109	api	apiGet	/tables
+pages/Dashboard.tsx	114	controle	Link	to
+pages/Dashboard.tsx	115	controle	p	
+pages/Dashboard.tsx	116	controle	p	
+pages/Dashboard.tsx	121	controle	Link	to
+pages/Dashboard.tsx	136	componente	DashboardQueue	
+pages/Dashboard.tsx	137	api	apiGet	/kds/tickets
+pages/Dashboard.tsx	140	controle	Link	to
+pages/Dashboard.tsx	141	controle	p	
+pages/Dashboard.tsx	142	controle	p	
+pages/Dashboard.tsx	151	componente	DashboardRegister	
+pages/Dashboard.tsx	152	api	apiGet	/cash/current
+pages/Dashboard.tsx	153	controle	Link	to
+pages/Dashboard.tsx	154	controle	p	
+pages/Dashboard.tsx	155	controle	p	
+pages/Dashboard.tsx	165	componente	Dashboard	
+pages/Dashboard.tsx	166	api	apiGet	/reports/dashboard
+pages/Dashboard.tsx	171	controle	Link	to
+pages/Dashboard.tsx	173	controle	Link	to
+pages/Dashboard.tsx	177	controle	p	
+pages/Dashboard.tsx	179	controle	Link	to
+pages/Dashboard.tsx	180	controle	Link	to
+pages/Dashboard.tsx	181	controle	Link	to
+pages/Dashboard.tsx	182	controle	Link	to
+pages/Dashboard.tsx	278	componente	Panel	
+pages/Dashboard.tsx	290	componente	Empty	
+pages/Delivery.tsx	27	componente	Delivery	
+pages/Delivery.tsx	29	api	apiGet	/demo-status
+pages/Delivery.tsx	31	api	apiGet	/delivery/orders
+pages/Delivery.tsx	45	api	apiPost	/delivery/simulate
+pages/Delivery.tsx	50	api	apiPatch	dinâmica
+pages/Delivery.tsx	66	controle	Link	to
+pages/Delivery.tsx	76	controle	Button	onClick
+pages/Delivery.tsx	83	controle	Input	onChange
+pages/Delivery.tsx	85	controle	p	
+pages/Delivery.tsx	86	controle	p	
+pages/Delivery.tsx	89	controle	DeliveryCard	onStatus
+pages/Delivery.tsx	102	componente	DeliveryCard	
+pages/Delivery.tsx	126	controle	Button	onClick
+pages/Estoque.tsx	33	componente	ProductionBatchForm	
+pages/Estoque.tsx	48	api	apiPost	/production/batches
+pages/Estoque.tsx	57	controle	Select	onValueChange
+pages/Estoque.tsx	59	controle	Select	onValueChange
+pages/Estoque.tsx	62	controle	Select	onValueChange
+pages/Estoque.tsx	64	controle	Input	onChange
+pages/Estoque.tsx	65	controle	Input	onChange
+pages/Estoque.tsx	66	controle	Input	onChange
+pages/Estoque.tsx	67	controle	Input	onChange
+pages/Estoque.tsx	69	controle	Input	onChange
+pages/Estoque.tsx	73	controle	Button	onClick
+pages/Estoque.tsx	85	componente	PurchasePanel	
+pages/Estoque.tsx	86	api	apiGet	/suppliers
+pages/Estoque.tsx	87	api	apiGet	/purchases
+pages/Estoque.tsx	88	api	apiGet	/purchases/expiry
+pages/Estoque.tsx	141	api	apiPost	/purchases
+pages/Estoque.tsx	152	controle	form	onSubmit
+pages/Estoque.tsx	159	controle	Select	onValueChange
+pages/Estoque.tsx	161	controle	select	onChange
+pages/Estoque.tsx	171	controle	Select	onValueChange
+pages/Estoque.tsx	173	controle	select	onChange
+pages/Estoque.tsx	179	controle	Input	onChange
+pages/Estoque.tsx	181	controle	Input	onChange
+pages/Estoque.tsx	182	controle	Input	onChange
+pages/Estoque.tsx	183	controle	Input	onChange
+pages/Estoque.tsx	184	controle	Input	onChange
+pages/Estoque.tsx	185	controle	Input	onChange
+pages/Estoque.tsx	186	controle	Input	onChange
+pages/Estoque.tsx	187	controle	Input	onChange
+pages/Estoque.tsx	188	controle	Input	onChange
+pages/Estoque.tsx	190	controle	Input	onChange
+pages/Estoque.tsx	191	controle	p	
+pages/Estoque.tsx	191	controle	Button	onClick
+pages/Estoque.tsx	195	controle	p	
+pages/Estoque.tsx	196	controle	p	
+pages/Estoque.tsx	197	controle	p	
+pages/Estoque.tsx	198	controle	p	
+pages/Estoque.tsx	199	controle	p	
+pages/Estoque.tsx	201	controle	Button	
+pages/Estoque.tsx	206	controle	p	
+pages/Estoque.tsx	208	controle	p	
+pages/Estoque.tsx	220	componente	InventoryPanel	
+pages/Estoque.tsx	221	api	apiGet	/inventory/counts
+pages/Estoque.tsx	222	api	apiGet	/inventory/lots
+pages/Estoque.tsx	230	api	apiPost	/inventory/counts
+pages/Estoque.tsx	234	api	apiPost	/inventory/lots/count
+pages/Estoque.tsx	239	controle	Select	onValueChange
+pages/Estoque.tsx	241	controle	Input	onChange
+pages/Estoque.tsx	242	controle	Input	onChange
+pages/Estoque.tsx	244	controle	Button	onClick
+pages/Estoque.tsx	253	controle	Input	onChange
+pages/Estoque.tsx	254	controle	Button	onClick
+pages/Estoque.tsx	279	componente	ConsumptionForecastPanel	
+pages/Estoque.tsx	286	api	apiGet	dinâmica
+pages/Estoque.tsx	287	controle	details	onToggle
+pages/Estoque.tsx	288	controle	summary	
+pages/Estoque.tsx	291	controle	Input	onChange
+pages/Estoque.tsx	292	controle	Input	onChange
+pages/Estoque.tsx	293	controle	Input	onChange
+pages/Estoque.tsx	295	controle	p	
+pages/Estoque.tsx	297	controle	p	
+pages/Estoque.tsx	300	controle	p	
+pages/Estoque.tsx	330	componente	ReconciliationForm	
+pages/Estoque.tsx	337	api	apiGet	dinâmica
+pages/Estoque.tsx	342	api	apiPost	dinâmica
+pages/Estoque.tsx	356	controle	Input	onChange
+pages/Estoque.tsx	359	controle	Button	onClick
+pages/Estoque.tsx	373	controle	Input	onChange
+pages/Estoque.tsx	376	controle	Checkbox	onCheckedChange
+pages/Estoque.tsx	379	controle	Button	onClick
+pages/Estoque.tsx	386	componente	InventoryReports	
+pages/Estoque.tsx	390	api	apiGet	dinâmica
+pages/Estoque.tsx	395	api	apiGet	/inventory/reconciliation
+pages/Estoque.tsx	400	controle	select	onChange
+pages/Estoque.tsx	404	controle	p	
+pages/Estoque.tsx	405	controle	p	
+pages/Estoque.tsx	422	controle	p	
+pages/Estoque.tsx	423	controle	p	
+pages/Estoque.tsx	426	controle	details	
+pages/Estoque.tsx	426	controle	summary	
+pages/Estoque.tsx	437	controle	details	
+pages/Estoque.tsx	437	controle	summary	
+pages/Estoque.tsx	440	controle	details	
+pages/Estoque.tsx	440	controle	summary	
+pages/Estoque.tsx	443	controle	details	
+pages/Estoque.tsx	443	controle	summary	
+pages/Estoque.tsx	451	componente	Estoque	
+pages/Estoque.tsx	455	api	apiGet	dinâmica
+pages/Estoque.tsx	456	api	apiGet	/ingredients
+pages/Estoque.tsx	457	api	apiGet	/inventory/alerts
+pages/Estoque.tsx	458	api	apiGet	/stock/moves
+pages/Estoque.tsx	459	api	apiGet	/production/batches
+pages/Estoque.tsx	460	api	apiGet	/products
+pages/Estoque.tsx	485	controle	Button	onClick
+pages/Estoque.tsx	492	controle	Input	onChange
+pages/Estoque.tsx	496	controle	p	
+pages/Estoque.tsx	514	controle	Button	onClick
+pages/Estoque.tsx	515	controle	Button	onClick
+pages/Estoque.tsx	525	controle	InventoryPanel	onSaved
+pages/Estoque.tsx	526	controle	PurchasePanel	onSaved
+pages/Estoque.tsx	527	controle	ProductionBatchForm	onSaved
+pages/Estoque.tsx	531	controle	select	onChange
+pages/Estoque.tsx	537	controle	select	onChange
+pages/Estoque.tsx	542	controle	span	
+pages/Estoque.tsx	571	controle	details	
+pages/Estoque.tsx	572	controle	summary	
+pages/Estoque.tsx	575	controle	p	
+pages/Estoque.tsx	579	controle	Button	onClick
+pages/Estoque.tsx	581	controle	select	onChange
+pages/Estoque.tsx	591	controle	IngredientDialog	onClose
+pages/Estoque.tsx	592	controle	MoveDialog	onClose
+pages/Estoque.tsx	597	componente	IngredientDialog	
+pages/Estoque.tsx	599	controle	Dialog	onOpenChange
+pages/Estoque.tsx	601	controle	IngredientForm	onClose
+pages/Estoque.tsx	607	componente	IngredientForm	
+pages/Estoque.tsx	617	api	apiPost	/ingredients
+pages/Estoque.tsx	617	api	apiPut	dinâmica
+pages/Estoque.tsx	621	controle	form	onSubmit
+pages/Estoque.tsx	629	controle	Input	onChange
+pages/Estoque.tsx	632	controle	Select	onValueChange
+pages/Estoque.tsx	637	controle	Input	onChange
+pages/Estoque.tsx	638	controle	Input	onChange
+pages/Estoque.tsx	639	controle	Input	onChange
+pages/Estoque.tsx	640	controle	Input	onChange
+pages/Estoque.tsx	642	controle	Input	onChange
+pages/Estoque.tsx	643	controle	Checkbox	onCheckedChange
+pages/Estoque.tsx	644	controle	p	
+pages/Estoque.tsx	646	controle	p	
+pages/Estoque.tsx	647	controle	p	
+pages/Estoque.tsx	648	controle	Button	
+pages/Estoque.tsx	653	componente	MoveDialog	
+pages/Estoque.tsx	661	api	apiPost	/stock/moves
+pages/Estoque.tsx	666	controle	Dialog	onOpenChange
+pages/Estoque.tsx	672	controle	Button	onClick
+pages/Estoque.tsx	675	controle	Select	onValueChange
+pages/Estoque.tsx	676	controle	Input	onChange
+pages/Estoque.tsx	677	controle	Input	onChange
+pages/Estoque.tsx	678	controle	p	
+pages/Estoque.tsx	679	controle	Button	onClick
+pages/Fiado.tsx	26	componente	Fiado	
+pages/Fiado.tsx	27	api	apiGet	/customers
+pages/Fiado.tsx	28	api	apiGet	/settings/general
+pages/Fiado.tsx	48	controle	Input	onChange
+pages/Fiado.tsx	49	controle	Button	onClick
+pages/Fiado.tsx	58	controle	input	onChange
+pages/Fiado.tsx	59	controle	p	
+pages/Fiado.tsx	75	controle	Button	onClick
+pages/Fiado.tsx	76	controle	Button	onClick
+pages/Fiado.tsx	77	controle	Button	onClick
+pages/Fiado.tsx	87	controle	HistoryList	onDebt,onReverse
+pages/Fiado.tsx	91	controle	Dialog	onOpenChange
+pages/Fiado.tsx	92	controle	CustomerForm	onClose
+pages/Fiado.tsx	94	controle	Dialog	onOpenChange
+pages/Fiado.tsx	95	controle	ReceiveForm	onClose
+pages/Fiado.tsx	97	controle	Dialog	onOpenChange
+pages/Fiado.tsx	98	controle	DebtForm	...,onClose
+pages/Fiado.tsx	104	componente	CustomerForm	
+pages/Fiado.tsx	107	api	apiPost	/customers
+pages/Fiado.tsx	114	controle	Input	onChange
+pages/Fiado.tsx	115	controle	Input	onChange
+pages/Fiado.tsx	116	controle	Input	onChange
+pages/Fiado.tsx	117	controle	Input	onChange
+pages/Fiado.tsx	119	controle	Input	onChange
+pages/Fiado.tsx	120	controle	Button	onClick
+pages/Fiado.tsx	135	api	apiPost	dinâmica
+pages/Fiado.tsx	146	componente	DebtForm	
+pages/Fiado.tsx	156	controle	Input	onChange
+pages/Fiado.tsx	158	controle	Input	onChange
+pages/Fiado.tsx	160	controle	Button	onClick
+pages/Fiado.tsx	167	componente	ReceiveForm	
+pages/Fiado.tsx	183	controle	Input	onChange
+pages/Fiado.tsx	186	controle	Button	onClick
+pages/Fiado.tsx	192	controle	Button	onClick
+pages/Fiado.tsx	196	controle	Button	onClick
+pages/Fiado.tsx	201	componente	HistoryList	
+pages/Fiado.tsx	202	api	apiGet	dinâmica
+pages/Fiado.tsx	206	controle	Button	onClick
+pages/Fiado.tsx	207	controle	p	
+pages/Fiado.tsx	208	controle	p	
+pages/Fiado.tsx	221	controle	Button	onClick
+pages/FinCadastros.tsx	19	componente	FinCadastros	
+pages/FinCadastros.tsx	30	componente	Categories	
+pages/FinCadastros.tsx	31	api	apiGet	/account-categories
+pages/FinCadastros.tsx	34	api	apiPost	/account-categories
+pages/FinCadastros.tsx	35	api	apiPut	dinâmica
+pages/FinCadastros.tsx	36	api	apiDelete	dinâmica
+pages/FinCadastros.tsx	46	controle	Button	onClick
+pages/FinCadastros.tsx	47	controle	Button	onClick
+pages/FinCadastros.tsx	57	controle	button	onClick
+pages/FinCadastros.tsx	61	controle	Input	onChange
+pages/FinCadastros.tsx	62	controle	Button	onClick
+pages/FinCadastros.tsx	68	componente	Methods	
+pages/FinCadastros.tsx	73	api	apiPut	dinâmica
+pages/FinCadastros.tsx	75	api	apiPost	/payment-methods
+pages/FinCadastros.tsx	78	api	apiDelete	dinâmica
+pages/FinCadastros.tsx	84	controle	Checkbox	onCheckedChange
+pages/FinCadastros.tsx	90	controle	Input	onBlur
+pages/FinCadastros.tsx	93	controle	Button	onClick
+pages/FinCadastros.tsx	99	controle	Input	onChange
+pages/FinCadastros.tsx	100	controle	Input	onChange
+pages/FinCadastros.tsx	101	controle	Button	onClick
+pages/Financeiro.tsx	20	componente	MenuPricing	
+pages/Financeiro.tsx	32	controle	Input	onChange
+pages/Financeiro.tsx	38	controle	p	
+pages/Financeiro.tsx	53	componente	ForecastPanel	
+pages/Financeiro.tsx	55	api	apiGet	dinâmica
+pages/Financeiro.tsx	62	controle	Select	onValueChange
+pages/Financeiro.tsx	68	controle	p	
+pages/Financeiro.tsx	117	componente	CashflowPanel	
+pages/Financeiro.tsx	118	api	apiGet	dinâmica
+pages/Financeiro.tsx	121	controle	Button	onClick
+pages/Financeiro.tsx	122	controle	p	
+pages/Financeiro.tsx	159	componente	SalesTrendsPanel	
+pages/Financeiro.tsx	160	api	apiGet	dinâmica
+pages/Financeiro.tsx	163	controle	p	
+pages/Financeiro.tsx	193	componente	SalesStockForecastPanel	
+pages/Financeiro.tsx	195	api	apiGet	dinâmica
+pages/Financeiro.tsx	199	controle	Select	onValueChange
+pages/Financeiro.tsx	201	controle	p	
+pages/Financeiro.tsx	225	componente	IntelligentInsightsPanel	
+pages/Financeiro.tsx	226	api	apiGet	dinâmica
+pages/Financeiro.tsx	229	controle	p	
+pages/Financeiro.tsx	262	componente	BreakEvenPanel	
+pages/Financeiro.tsx	277	controle	Input	onChange
+pages/Financeiro.tsx	280	controle	Input	onChange
+pages/Financeiro.tsx	289	controle	p	
+pages/Financeiro.tsx	295	componente	OpeningWeekdays	
+pages/Financeiro.tsx	300	api	apiGet	/reports/opening-weekdays
+pages/Financeiro.tsx	306	controle	details	onToggle
+pages/Financeiro.tsx	307	controle	summary	
+pages/Financeiro.tsx	310	controle	Input	onChange
+pages/Financeiro.tsx	313	controle	p	
+pages/Financeiro.tsx	314	controle	p	
+pages/Financeiro.tsx	341	componente	AnnualDre	
+pages/Financeiro.tsx	342	api	apiGet	dinâmica
+pages/Financeiro.tsx	351	controle	p	
+pages/Financeiro.tsx	352	controle	p	
+pages/Financeiro.tsx	373	componente	Financeiro	
+pages/Financeiro.tsx	380	api	apiGet	dinâmica
+pages/Financeiro.tsx	382	api	apiGet	dinâmica
+pages/Financeiro.tsx	383	api	apiGet	dinâmica
+pages/Financeiro.tsx	390	controle	Button	
+pages/Financeiro.tsx	390	controle	a	href
+pages/Financeiro.tsx	391	controle	Button	
+pages/Financeiro.tsx	391	controle	Link	to
+pages/Financeiro.tsx	392	controle	Button	
+pages/Financeiro.tsx	392	controle	Link	to
+pages/Financeiro.tsx	393	controle	Button	
+pages/Financeiro.tsx	393	controle	a	href
+pages/Financeiro.tsx	399	controle	Button	onClick
+pages/Financeiro.tsx	400	controle	Button	onClick
+pages/Financeiro.tsx	404	controle	Input	onChange
+pages/Financeiro.tsx	407	controle	Input	onChange
+pages/Financeiro.tsx	410	controle	Button	onClick
+pages/Financeiro.tsx	413	controle	p	
+pages/Financeiro.tsx	414	controle	p	
+pages/Financeiro.tsx	415	controle	p	
+pages/Financeiro.tsx	416	controle	p	
+pages/Financeiro.tsx	481	controle	p	
+pages/Financeiro.tsx	492	controle	p	
+pages/Financeiro.tsx	564	componente	L	
+pages/Financeiro.tsx	573	componente	Despesas	
+pages/Financeiro.tsx	574	api	apiGet	/expenses
+pages/Financeiro.tsx	581	api	apiPost	/expenses
+pages/Financeiro.tsx	585	api	apiDelete	dinâmica
+pages/Financeiro.tsx	589	controle	Input	onChange
+pages/Financeiro.tsx	590	controle	Select	onValueChange
+pages/Financeiro.tsx	594	controle	Input	onChange
+pages/Financeiro.tsx	595	controle	Input	onChange
+pages/Financeiro.tsx	596	controle	Button	onClick
+pages/Financeiro.tsx	607	controle	Button	onClick
+pages/Financeiro.tsx	618	componente	CardFeesPanel	
+pages/Financeiro.tsx	619	api	apiGet	/settings/card-fees
+pages/Financeiro.tsx	623	componente	CardFeesForm	
+pages/Financeiro.tsx	626	api	apiPut	/settings/card-fees
+pages/Financeiro.tsx	631	controle	Button	onClick
+pages/Financeiro.tsx	636	controle	Input	onChange
+pages/Financeiro.tsx	644	componente	OptionRanking	
+pages/Financeiro.tsx	645	api	apiGet	dinâmica
+pages/Funcionarios.tsx	30	componente	TimeClock	
+pages/Funcionarios.tsx	31	api	apiGet	/employees/time-clock/me
+pages/Funcionarios.tsx	34	api	apiGet	dinâmica
+pages/Funcionarios.tsx	36	api	apiPost	dinâmica
+pages/Funcionarios.tsx	44	controle	Button	onClick
+pages/Funcionarios.tsx	48	controle	Input	onChange
+pages/Funcionarios.tsx	49	controle	Input	onChange
+pages/Funcionarios.tsx	51	controle	p	
+pages/Funcionarios.tsx	62	componente	ProductivityPanel	
+pages/Funcionarios.tsx	66	api	apiGet	dinâmica
+pages/Funcionarios.tsx	70	controle	Input	onChange
+pages/Funcionarios.tsx	71	controle	Input	onChange
+pages/Funcionarios.tsx	73	controle	p	
+pages/Funcionarios.tsx	77	controle	select	onChange
+pages/Funcionarios.tsx	102	componente	Funcionarios	
+pages/Funcionarios.tsx	103	api	apiGet	/employees
+pages/Funcionarios.tsx	110	api	apiDelete	dinâmica
+pages/Funcionarios.tsx	117	controle	Button	onClick
+pages/Funcionarios.tsx	120	controle	Input	onChange
+pages/Funcionarios.tsx	122	controle	p	
+pages/Funcionarios.tsx	140	controle	Button	onClick
+pages/Funcionarios.tsx	141	controle	Button	onClick
+pages/Funcionarios.tsx	149	controle	Dialog	onOpenChange
+pages/Funcionarios.tsx	151	controle	EmployeeForm	onClose
+pages/Funcionarios.tsx	158	componente	EmployeeForm	
+pages/Funcionarios.tsx	173	api	apiPost	/employees
+pages/Funcionarios.tsx	173	api	apiPut	dinâmica
+pages/Funcionarios.tsx	186	controle	Input	onChange
+pages/Funcionarios.tsx	189	controle	Select	onValueChange
+pages/Funcionarios.tsx	194	controle	Input	onChange
+pages/Funcionarios.tsx	195	controle	Input	onChange
+pages/Funcionarios.tsx	196	controle	PasswordInput	onChange
+pages/Funcionarios.tsx	197	controle	Input	onChange
+pages/Funcionarios.tsx	198	controle	Input	onChange
+pages/Funcionarios.tsx	199	controle	Input	onChange
+pages/Funcionarios.tsx	200	controle	Input	onChange
+pages/Funcionarios.tsx	202	controle	Checkbox	onCheckedChange
+pages/Funcionarios.tsx	205	controle	WorkAccessFields	onChange
+pages/Funcionarios.tsx	206	controle	Checkbox	onCheckedChange
+pages/Funcionarios.tsx	208	controle	Button	onClick
+pages/HomologacaoFisica.tsx	41	componente	HomologacaoFisica	
+pages/HomologacaoFisica.tsx	47	api	apiGet	dinâmica
+pages/HomologacaoFisica.tsx	52	api	apiPost	dinâmica
+pages/HomologacaoFisica.tsx	96	controle	p	
+pages/HomologacaoFisica.tsx	97	controle	p	
+pages/HomologacaoFisica.tsx	101	controle	Button	onClick
+pages/HomologacaoFisica.tsx	108	controle	select	onChange
+pages/HomologacaoFisica.tsx	118	controle	form	onSubmit
+pages/HomologacaoFisica.tsx	137	controle	select	
+pages/HomologacaoFisica.tsx	142	controle	Button	
+pages/HomologacaoFisica.tsx	144	controle	p	
+pages/HomologacaoFisica.tsx	145	controle	p	
+pages/HomologacaoFisica.tsx	146	controle	Button	onClick
+pages/Impressao.tsx	25	componente	Impressao	
+pages/Impressao.tsx	28	api	apiGet	/printers
+pages/Impressao.tsx	39	api	apiGet	/print/agent-stations
+pages/Impressao.tsx	51	api	apiGet	dinâmica
+pages/Impressao.tsx	54	api	apiGet	/print/recent
+pages/Impressao.tsx	56	api	apiGet	/print/unresolved
+pages/Impressao.tsx	79	api	apiPost	dinâmica
+pages/Impressao.tsx	86	api	apiPost	dinâmica
+pages/Impressao.tsx	92	api	apiPost	dinâmica
+pages/Impressao.tsx	146	api	apiPost	dinâmica
+pages/Impressao.tsx	166	controle	Button	onClick
+pages/Impressao.tsx	173	controle	p	
+pages/Impressao.tsx	189	controle	Checkbox	onCheckedChange
+pages/Impressao.tsx	235	controle	input	onChange
+pages/Impressao.tsx	241	controle	input	onChange
+pages/Impressao.tsx	242	controle	select	onChange
+pages/Impressao.tsx	246	controle	input	onChange
+pages/Impressao.tsx	247	controle	select	onChange
+pages/Impressao.tsx	253	controle	p	
+pages/Impressao.tsx	254	controle	p	
+pages/Impressao.tsx	269	controle	Button	onClick
+pages/Impressao.tsx	276	controle	Button	onClick
+pages/Impressao.tsx	277	controle	Button	onClick
+pages/Impressao.tsx	281	controle	Button	onClick
+pages/Impressao.tsx	310	controle	Dialog	onOpenChange
+pages/Kds.tsx	42	componente	Kds	
+pages/Kds.tsx	51	api	apiGet	/kds/tickets
+pages/Kds.tsx	53	api	apiGet	/kds/tickets
+pages/Kds.tsx	75	api	apiPatch	dinâmica
+pages/Kds.tsx	96	controle	button	onClick
+pages/Kds.tsx	102	controle	Button	onClick
+pages/Kds.tsx	106	controle	Button	onClick
+pages/Kds.tsx	107	controle	Button	onClick
+pages/Kds.tsx	109	controle	select	onChange
+pages/Kds.tsx	115	controle	p	
+pages/Kds.tsx	116	controle	p	
+pages/Kds.tsx	117	controle	p	
+pages/Kds.tsx	118	controle	Button	onClick
+pages/Kds.tsx	118	controle	Button	onClick
+pages/Kds.tsx	118	controle	Button	onClick
+pages/Kds.tsx	130	controle	p	
+pages/Kds.tsx	165	controle	Button	onClick
+pages/Login.tsx	22	componente	Login	
+pages/Login.tsx	45	api	apiGet	/auth/operator-terminal
+pages/Login.tsx	50	api	apiGet	/auth/profiles
+pages/Login.tsx	82	api	apiPost	/auth/logout
+pages/Login.tsx	90	api	apiPost	/auth/login
+pages/Login.tsx	123	api	apiPost	/auth/access-recovery/cancel
+pages/Login.tsx	149	controle	button	onClick
+pages/Login.tsx	152	controle	Dialog	onOpenChange
+pages/Login.tsx	163	controle	AdminMfaLogin	onComplete,onCancel,onEnroll
+pages/Login.tsx	166	controle	p	
+pages/Login.tsx	171	controle	button	onClick
+pages/Login.tsx	188	controle	form	onSubmit
+pages/Login.tsx	192	controle	input	onChange
+pages/Login.tsx	194	controle	button	onClick
+pages/Login.tsx	198	controle	div	onKeyDown
+pages/Login.tsx	206	controle	input	onChange
+pages/Login.tsx	211	controle	button	onClick
+pages/Login.tsx	218	controle	p	
+pages/Login.tsx	224	controle	input	onChange
+pages/Login.tsx	228	controle	input	onChange
+pages/Login.tsx	237	controle	button	onClick
+pages/Login.tsx	239	controle	div	
+pages/Login.tsx	242	controle	button	onClick
+pages/Login.tsx	243	controle	button	onClick
+pages/Login.tsx	246	controle	button	
+pages/Login.tsx	257	controle	Key	onClick
+pages/Login.tsx	259	controle	Key	onClick
+pages/Login.tsx	260	controle	Key	onClick
+pages/Login.tsx	261	controle	Key	onClick
+pages/Login.tsx	264	controle	p	
+pages/Login.tsx	266	controle	button	onClick
+pages/Login.tsx	267	controle	button	onClick
+pages/Login.tsx	269	controle	div	
+pages/Login.tsx	275	controle	button	onClick
+pages/Login.tsx	276	controle	button	onClick
+pages/Login.tsx	279	controle	button	onClick
+pages/Login.tsx	280	controle	button	onClick
+pages/Login.tsx	292	controle	Link	to
+pages/Login.tsx	294	controle	details	
+pages/Login.tsx	295	controle	summary	
+pages/Login.tsx	306	componente	Key	
+pages/Login.tsx	308	controle	button	onClick
+pages/Mesas.tsx	52	api	apiGet	dinâmica
+pages/Mesas.tsx	58	componente	TablePrintStatusList	
+pages/Mesas.tsx	61	controle	details	
+pages/Mesas.tsx	62	controle	summary	
+pages/Mesas.tsx	64	controle	p	
+pages/Mesas.tsx	65	controle	p	
+pages/Mesas.tsx	98	componente	Mesas	
+pages/Mesas.tsx	132	api	apiGet	/tables
+pages/Mesas.tsx	135	api	apiGet	/tables/split-requests/pending
+pages/Mesas.tsx	141	api	apiGet	/kds/tickets
+pages/Mesas.tsx	208	controle	button	onClick
+pages/Mesas.tsx	210	controle	button	onClick
+pages/Mesas.tsx	212	controle	Link	to
+pages/Mesas.tsx	214	controle	Button	onClick
+pages/Mesas.tsx	218	controle	p	
+pages/Mesas.tsx	221	controle	div	
+pages/Mesas.tsx	223	controle	Button	onClick
+pages/Mesas.tsx	226	controle	div	
+pages/Mesas.tsx	229	controle	Button	onClick
+pages/Mesas.tsx	237	controle	p	
+pages/Mesas.tsx	239	controle	div	
+pages/Mesas.tsx	243	controle	Button	onClick
+pages/Mesas.tsx	248	controle	Link	to
+pages/Mesas.tsx	252	controle	Button	onClick
+pages/Mesas.tsx	254	controle	input	onChange
+pages/Mesas.tsx	256	controle	Input	onChange
+pages/Mesas.tsx	257	controle	Button	onClick
+pages/Mesas.tsx	268	controle	button	onClick
+pages/Mesas.tsx	278	controle	Input	onChange
+pages/Mesas.tsx	281	controle	select	onChange
+pages/Mesas.tsx	285	controle	Button	onClick
+pages/Mesas.tsx	286	controle	div	
+pages/Mesas.tsx	288	controle	Button	onClick
+pages/Mesas.tsx	292	controle	Button	onClick
+pages/Mesas.tsx	295	controle	input	onChange
+pages/Mesas.tsx	300	controle	select	onChange
+pages/Mesas.tsx	313	controle	div	
+pages/Mesas.tsx	314	controle	p	
+pages/Mesas.tsx	319	controle	Button	onClick
+pages/Mesas.tsx	323	controle	Button	onClick
+pages/Mesas.tsx	339	controle	button	onClick
+pages/Mesas.tsx	371	controle	button	onClick
+pages/Mesas.tsx	390	controle	button	onClick
+pages/Mesas.tsx	400	controle	NewTableDialog	onClose
+pages/Mesas.tsx	401	controle	TableWorkspace	onClose,onDraftChange
+pages/Mesas.tsx	407	componente	TableOverview	
+pages/Mesas.tsx	413	api	apiGet	dinâmica
+pages/Mesas.tsx	421	controle	select	onChange
+pages/Mesas.tsx	434	controle	p	
+pages/Mesas.tsx	435	controle	p	
+pages/Mesas.tsx	445	controle	Button	onClick
+pages/Mesas.tsx	451	componente	NewTableDialog	
+pages/Mesas.tsx	453	controle	Dialog	onOpenChange
+pages/Mesas.tsx	455	controle	NewTableForm	onClose
+pages/Mesas.tsx	461	componente	NewTableForm	
+pages/Mesas.tsx	479	api	apiGet	/tables
+pages/Mesas.tsx	487	api	apiPost	/tables
+pages/Mesas.tsx	504	controle	Input	onChange
+pages/Mesas.tsx	505	controle	Input	onChange
+pages/Mesas.tsx	506	controle	Input	onChange
+pages/Mesas.tsx	507	controle	Input	onChange
+pages/Mesas.tsx	509	controle	p	
+pages/Mesas.tsx	510	controle	p	
+pages/Mesas.tsx	511	controle	Button	onClick
+pages/Mesas.tsx	518	componente	RenameRow	
+pages/Mesas.tsx	521	api	apiPut	dinâmica
+pages/Mesas.tsx	526	api	apiDelete	dinâmica
+pages/Mesas.tsx	532	controle	Input	onChange
+pages/Mesas.tsx	533	controle	Button	onClick
+pages/Mesas.tsx	535	controle	Button	onClick
+pages/Mesas.tsx	541	componente	QrDialog	
+pages/Mesas.tsx	544	controle	Dialog	onOpenChange
+pages/Mesas.tsx	554	controle	Button	onClick
+pages/Mesas.tsx	555	controle	a	href
+pages/Mesas.tsx	555	controle	Button	
+pages/Mesas.tsx	569	componente	TableWorkspace	
+pages/Mesas.tsx	577	api	apiGet	dinâmica
+pages/Mesas.tsx	581	api	apiGet	/products
+pages/Mesas.tsx	582	api	apiGet	/categories
+pages/Mesas.tsx	604	api	apiGet	dinâmica
+pages/Mesas.tsx	643	api	apiPost	dinâmica
+pages/Mesas.tsx	665	api	apiPost	dinâmica
+pages/Mesas.tsx	712	api	apiPost	dinâmica
+pages/Mesas.tsx	722	api	apiPatch	dinâmica
+pages/Mesas.tsx	728	api	apiPost	dinâmica
+pages/Mesas.tsx	734	api	apiPost	dinâmica
+pages/Mesas.tsx	738	api	apiPost	dinâmica
+pages/Mesas.tsx	741	api	apiPost	dinâmica
+pages/Mesas.tsx	747	api	apiPost	dinâmica
+pages/Mesas.tsx	754	api	apiPost	dinâmica
+pages/Mesas.tsx	767	api	apiGet	dinâmica
+pages/Mesas.tsx	829	atalho	keydown	
+pages/Mesas.tsx	830	atalho	keydown	
+pages/Mesas.tsx	856	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	857	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	860	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	861	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	876	controle	Dialog	onOpenChange
+pages/Mesas.tsx	886	controle	span	
+pages/Mesas.tsx	894	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	895	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	897	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	898	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	900	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	901	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	902	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	903	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	909	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	910	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	911	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	927	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	928	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	931	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	938	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	941	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	948	controle	Button	onClick
+pages/Mesas.tsx	954	controle	Button	onClick
+pages/Mesas.tsx	960	controle	Button	onClick
+pages/Mesas.tsx	964	controle	div	
+pages/Mesas.tsx	965	controle	Button	onClick
+pages/Mesas.tsx	966	controle	Button	onClick
+pages/Mesas.tsx	968	controle	details	
+pages/Mesas.tsx	969	controle	summary	
+pages/Mesas.tsx	978	controle	Button	onClick
+pages/Mesas.tsx	979	controle	RenameRow	onDeleted
+pages/Mesas.tsx	984	controle	TableCustomers	onDirtyChange
+pages/Mesas.tsx	989	controle	Button	onClick
+pages/Mesas.tsx	999	controle	Button	onClick
+pages/Mesas.tsx	1001	controle	Button	onClick
+pages/Mesas.tsx	1004	controle	ProductGrid	onAdd
+pages/Mesas.tsx	1012	controle	Button	onClick
+pages/Mesas.tsx	1013	controle	SaleQuantityInput	onChange
+pages/Mesas.tsx	1015	controle	Button	onClick
+pages/Mesas.tsx	1017	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	1018	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	1019	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	1020	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	1021	controle	DropdownMenuItem	onClick
+pages/Mesas.tsx	1024	controle	select	onChange
+pages/Mesas.tsx	1029	controle	Input	onChange
+pages/Mesas.tsx	1032	controle	Button	onClick
+pages/Mesas.tsx	1038	controle	button	onClick
+pages/Mesas.tsx	1042	controle	input	onChange
+pages/Mesas.tsx	1043	controle	input	onChange
+pages/Mesas.tsx	1085	controle	p	
+pages/Mesas.tsx	1086	controle	p	
+pages/Mesas.tsx	1088	controle	p	
+pages/Mesas.tsx	1094	controle	Input	onChange
+pages/Mesas.tsx	1095	controle	Input	onChange
+pages/Mesas.tsx	1097	controle	Button	onClick
+pages/Mesas.tsx	1100	controle	Button	onClick
+pages/Mesas.tsx	1117	controle	Button	onClick
+pages/Mesas.tsx	1118	controle	Button	onClick
+pages/Mesas.tsx	1119	controle	Button	onClick
+pages/Mesas.tsx	1121	controle	Button	onClick
+pages/Mesas.tsx	1122	controle	Button	onClick
+pages/Mesas.tsx	1128	controle	Dialog	onOpenChange
+pages/Mesas.tsx	1133	controle	ProductGrid	onAdd
+pages/Mesas.tsx	1137	controle	p	
+pages/Mesas.tsx	1138	controle	Button	onClick
+pages/Mesas.tsx	1140	controle	OptionsDialog	onClose,onConfirm
+pages/Mesas.tsx	1143	controle	QrDialog	onClose
+pages/Mesas.tsx	1144	controle	Dialog	onOpenChange
+pages/Mesas.tsx	1149	controle	Select	onValueChange
+pages/Mesas.tsx	1155	controle	Button	onClick
+pages/Mesas.tsx	1165	controle	Select	onValueChange
+pages/Mesas.tsx	1169	controle	Button	onClick
+pages/Mesas.tsx	1176	controle	Dialog	onOpenChange
+pages/Mesas.tsx	1182	controle	p	
+pages/Mesas.tsx	1186	controle	Button	onClick
+pages/Mesas.tsx	1186	controle	Button	onClick
+pages/Mesas.tsx	1190	controle	RegisteredCustomerDialog	onClose
+pages/Mesas.tsx	1191	controle	SelectedItemsDialog	onClose
+pages/Mesas.tsx	1193	controle	RemoveItemDialog	onClose,onConfirm
+pages/Mesas.tsx	1195	controle	PreBillDialog	onClose,onPrinted
+pages/Mesas.tsx	1198	controle	PartialBillDialog	onClose,onCreated
+pages/Mesas.tsx	1200	controle	BillSettlementDialog	onClose
+pages/Mesas.tsx	1201	controle	PaymentDialog	onOpenChange,onConfirm
+pages/Mesas.tsx	1205	controle	InvoiceDialog	onClose
+pages/Mesas.tsx	1206	controle	DraftItemDialog	onClose,onSave
+pages/Mesas.tsx	1211	controle	OptionsDialog	onClose,onConfirm
+pages/Mesas.tsx	1233	componente	RegisteredCustomerDialog	
+pages/Mesas.tsx	1241	api	apiGet	dinâmica
+pages/Mesas.tsx	1245	api	apiPut	dinâmica
+pages/Mesas.tsx	1250	controle	Dialog	onOpenChange
+pages/Mesas.tsx	1254	controle	Input	onChange
+pages/Mesas.tsx	1256	controle	p	
+pages/Mesas.tsx	1258	controle	p	
+pages/Mesas.tsx	1259	controle	p	
+pages/Mesas.tsx	1260	controle	p	
+pages/Mesas.tsx	1264	controle	input	onChange
+pages/Mesas.tsx	1268	controle	p	
+pages/Mesas.tsx	1269	controle	Button	onClick
+pages/Mesas.tsx	1274	componente	SelectedItemsDialog	
+pages/Mesas.tsx	1285	api	apiPost	dinâmica
+pages/Mesas.tsx	1311	controle	Dialog	onOpenChange
+pages/Mesas.tsx	1315	controle	select	onChange
+pages/Mesas.tsx	1323	controle	input	onChange
+pages/Mesas.tsx	1336	controle	p	
+pages/Mesas.tsx	1338	controle	Button	onClick
+pages/Mesas.tsx	1341	controle	Button	onClick
+pages/Mesas.tsx	1348	componente	ItemActions	
+pages/Mesas.tsx	1360	componente	DraftItemDialog	
+pages/Mesas.tsx	1364	controle	Dialog	onOpenChange
+pages/Mesas.tsx	1368	controle	Button	onClick
+pages/Mesas.tsx	1369	controle	SaleQuantityInput	onChange
+pages/Mesas.tsx	1370	controle	Button	onClick
+pages/Mesas.tsx	1372	controle	Input	onChange
+pages/Mesas.tsx	1373	controle	Button	onClick
+pages/Mesas.tsx	1374	controle	Button	onClick
+pages/Mesas.tsx	1377	controle	OptionsDialog	onClose,onConfirm
+pages/Mesas.tsx	1390	componente	PartialBillDialog	
+pages/Mesas.tsx	1408	api	apiGet	dinâmica
+pages/Mesas.tsx	1413	api	apiDelete	dinâmica
+pages/Mesas.tsx	1433	api	apiPost	dinâmica
+pages/Mesas.tsx	1441	api	apiPost	dinâmica
+pages/Mesas.tsx	1469	api	apiGet	dinâmica
+pages/Mesas.tsx	1483	controle	Dialog	onOpenChange
+pages/Mesas.tsx	1489	controle	div	
+pages/Mesas.tsx	1490	controle	Button	onClick
+pages/Mesas.tsx	1492	controle	Button	onClick
+pages/Mesas.tsx	1495	controle	BillAllocationPreview	onCreated
+pages/Mesas.tsx	1496	controle	form	onSubmit
+pages/Mesas.tsx	1503	controle	select	onChange
+pages/Mesas.tsx	1514	controle	Button	onClick
+pages/Mesas.tsx	1515	controle	Button	onClick
+pages/Mesas.tsx	1522	controle	Button	onClick
+pages/Mesas.tsx	1529	controle	Input	onChange
+pages/Mesas.tsx	1537	controle	Button	
+pages/Mesas.tsx	1542	controle	Button	onClick
+pages/Mesas.tsx	1548	controle	PaymentDialog	onOpenChange,onConfirm
+pages/Mesas.tsx	1555	componente	TableCustomers	
+pages/Mesas.tsx	1564	api	apiPut	dinâmica
+pages/Mesas.tsx	1580	controle	button	onClick
+pages/Mesas.tsx	1584	controle	Input	onChange,onKeyDown
+pages/Mesas.tsx	1586	controle	Button	onClick
+pages/Mesas.tsx	1588	controle	Button	onClick
+pages/MusicaAoVivo.tsx	15	componente	MusicaAoVivo	
+pages/MusicaAoVivo.tsx	20	api	apiGet	dinâmica
+pages/MusicaAoVivo.tsx	21	api	apiGet	dinâmica
+pages/MusicaAoVivo.tsx	22	api	apiPut	/reports/live-music
+pages/MusicaAoVivo.tsx	31	controle	Input	onChange
+pages/MusicaAoVivo.tsx	32	controle	select	onChange
+pages/MusicaAoVivo.tsx	33	controle	p	
+pages/MusicaAoVivo.tsx	36	controle	EventForm	onChange
+pages/MusicaAoVivo.tsx	55	controle	p	
+pages/MusicaAoVivo.tsx	79	componente	EventForm	
+pages/MusicaAoVivo.tsx	84	controle	Input	onChange
+pages/MusicaAoVivo.tsx	85	controle	Input	onChange
+pages/MusicaAoVivo.tsx	86	controle	Input	onChange
+pages/MusicaAoVivo.tsx	87	controle	Input	onChange
+pages/MusicaAoVivo.tsx	88	controle	Button	onClick
+pages/Notas.tsx	13	componente	Notas	
+pages/Notas.tsx	14	api	apiGet	/invoices
+pages/Notas.tsx	22	controle	Input	onChange
+pages/Notas.tsx	36	controle	Button	onClick
+pages/Notas.tsx	43	controle	InvoiceDialog	onClose
+pages/OfflineTables.tsx	20	componente	OfflineTables	
+pages/OfflineTables.tsx	92	api	apiGet	/offline/table-profile
+pages/OfflineTables.tsx	168	api	apiGet	/offline/table-profile
+pages/OfflineTables.tsx	183	api	apiPost	/offline/tables
+pages/OfflineTables.tsx	229	controle	Link	to
+pages/OfflineTables.tsx	231	controle	p	
+pages/OfflineTables.tsx	233	controle	form	onSubmit
+pages/OfflineTables.tsx	235	controle	input	onChange
+pages/OfflineTables.tsx	236	controle	button	
+pages/OfflineTables.tsx	241	controle	details	
+pages/OfflineTables.tsx	241	controle	summary	
+pages/OfflineTables.tsx	245	controle	form	onSubmit
+pages/OfflineTables.tsx	246	controle	select	onChange
+pages/OfflineTables.tsx	252	controle	select	onChange
+pages/OfflineTables.tsx	253	controle	input	onChange
+pages/OfflineTables.tsx	255	controle	select	onChange
+pages/OfflineTables.tsx	256	controle	input	onChange
+pages/OfflineTables.tsx	257	controle	input	onChange
+pages/OfflineTables.tsx	258	controle	button	onClick
+pages/OfflineTables.tsx	265	controle	button	onClick
+pages/OfflineTables.tsx	266	controle	button	
+pages/OfflineTables.tsx	270	controle	button	onClick
+pages/OfflineTables.tsx	271	controle	button	onClick
+pages/OfflineTables.tsx	272	controle	button	onClick
+pages/OfflineTables.tsx	274	api	apiGet	/offline/table-profile
+pages/Pdv.tsx	25	componente	Pdv	
+pages/Pdv.tsx	30	componente	PdvWorkspace	
+pages/Pdv.tsx	35	api	apiGet	/products
+pages/Pdv.tsx	36	api	apiGet	/cash/current
+pages/Pdv.tsx	37	api	apiGet	/categories
+pages/Pdv.tsx	83	api	apiPost	/pdv/sale
+pages/Pdv.tsx	131	atalho	keydown	
+pages/Pdv.tsx	132	atalho	keydown	
+pages/Pdv.tsx	167	controle	Button	onClick
+pages/Pdv.tsx	174	controle	details	
+pages/Pdv.tsx	175	controle	summary	
+pages/Pdv.tsx	181	controle	ProductGrid	onAdd
+pages/Pdv.tsx	186	controle	Button	onClick
+pages/Pdv.tsx	188	controle	Input	onChange
+pages/Pdv.tsx	200	controle	Button	onClick
+pages/Pdv.tsx	201	controle	SaleQuantityInput	onChange
+pages/Pdv.tsx	203	controle	Button	onClick
+pages/Pdv.tsx	204	controle	Input	onChange
+pages/Pdv.tsx	206	controle	Button	onClick
+pages/Pdv.tsx	213	controle	Checkbox	onCheckedChange
+pages/Pdv.tsx	230	controle	Button	onClick
+pages/Pdv.tsx	233	controle	PaymentDialog	onOpenChange,onConfirm
+pages/Pdv.tsx	234	controle	InvoiceDialog	onClose
+pages/Pdv.tsx	235	controle	OptionsDialog	onClose,onConfirm
+pages/PedirDelivery.tsx	18	componente	PedirDelivery	
+pages/PedirDelivery.tsx	25	api	apiGet	dinâmica
+pages/PedirDelivery.tsx	30	api	apiPost	/public/delivery
+pages/PedirDelivery.tsx	59	controle	button	onClick
+pages/PedirDelivery.tsx	68	controle	Input	onChange
+pages/PedirDelivery.tsx	69	controle	Input	onChange
+pages/PedirDelivery.tsx	70	controle	Input	onChange
+pages/PedirDelivery.tsx	73	controle	Button	onClick
+pages/PedirDelivery.tsx	77	controle	Button	onClick
+pages/Pessoas.tsx	26	componente	Pessoas	
+pages/Pessoas.tsx	33	controle	Tabs	onValueChange
+pages/Pessoas.tsx	45	componente	Toolbar	
+pages/Pessoas.tsx	49	controle	Input	onChange
+pages/Pessoas.tsx	50	controle	Button	onClick
+pages/Pessoas.tsx	56	componente	Clientes	
+pages/Pessoas.tsx	57	api	apiGet	/customers
+pages/Pessoas.tsx	61	api	apiDelete	dinâmica
+pages/Pessoas.tsx	68	controle	Toolbar	onNew
+pages/Pessoas.tsx	81	controle	Button	onClick
+pages/Pessoas.tsx	82	controle	Button	onClick
+pages/Pessoas.tsx	90	controle	Dialog	onOpenChange
+pages/Pessoas.tsx	92	controle	CustomerForm	onClose
+pages/Pessoas.tsx	99	componente	CustomerForm	
+pages/Pessoas.tsx	105	api	apiPut	dinâmica
+pages/Pessoas.tsx	105	api	apiPost	/customers
+pages/Pessoas.tsx	112	controle	Input	onChange
+pages/Pessoas.tsx	126	controle	Textarea	onChange
+pages/Pessoas.tsx	129	controle	p	
+pages/Pessoas.tsx	130	controle	Button	onClick
+pages/Pessoas.tsx	138	componente	Fornecedores	
+pages/Pessoas.tsx	141	api	apiGet	/suppliers
+pages/Pessoas.tsx	146	api	apiDelete	dinâmica
+pages/Pessoas.tsx	153	controle	Toolbar	onNew
+pages/Pessoas.tsx	154	controle	p	
+pages/Pessoas.tsx	154	controle	Button	onClick
+pages/Pessoas.tsx	167	controle	Button	onClick
+pages/Pessoas.tsx	168	controle	Button	onClick
+pages/Pessoas.tsx	169	controle	Button	onClick
+pages/Pessoas.tsx	178	controle	Dialog	onOpenChange
+pages/Pessoas.tsx	180	controle	SupplierForm	onClose
+pages/Pessoas.tsx	183	controle	Dialog	onOpenChange
+pages/Pessoas.tsx	185	controle	BillForm	onClose
+pages/Pessoas.tsx	192	componente	SupplierForm	
+pages/Pessoas.tsx	197	api	apiPut	dinâmica
+pages/Pessoas.tsx	197	api	apiPost	/suppliers
+pages/Pessoas.tsx	203	controle	Input	onChange
+pages/Pessoas.tsx	206	controle	form	onSubmit
+pages/Pessoas.tsx	222	controle	Textarea	onChange
+pages/Pessoas.tsx	225	controle	p	
+pages/Pessoas.tsx	226	controle	Button	
+pages/Produtos.tsx	27	componente	Produtos	
+pages/Produtos.tsx	28	api	apiGet	/products
+pages/Produtos.tsx	29	api	apiGet	/categories
+pages/Produtos.tsx	30	api	apiGet	/ingredients
+pages/Produtos.tsx	41	api	apiDelete	dinâmica
+pages/Produtos.tsx	58	api	apiPost	/products/bulk-delete
+pages/Produtos.tsx	67	controle	Button	onClick
+pages/Produtos.tsx	76	controle	Input	onChange
+pages/Produtos.tsx	77	controle	select	onChange
+pages/Produtos.tsx	81	controle	select	onChange
+pages/Produtos.tsx	84	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	85	controle	Button	onClick
+pages/Produtos.tsx	86	controle	Button	onClick
+pages/Produtos.tsx	93	controle	Button	onClick
+pages/Produtos.tsx	94	controle	Button	onClick
+pages/Produtos.tsx	103	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	108	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	129	controle	Button	onClick
+pages/Produtos.tsx	130	controle	Button	onClick
+pages/Produtos.tsx	131	controle	Button	onClick
+pages/Produtos.tsx	147	controle	ProductDialog	onClose
+pages/Produtos.tsx	152	componente	Categorias	
+pages/Produtos.tsx	160	api	apiPost	/categories
+pages/Produtos.tsx	164	api	apiDelete	dinâmica
+pages/Produtos.tsx	171	controle	Button	onClick
+pages/Produtos.tsx	175	controle	form	onSubmit
+pages/Produtos.tsx	181	controle	Input	onChange
+pages/Produtos.tsx	182	controle	Select	onValueChange
+pages/Produtos.tsx	186	controle	p	
+pages/Produtos.tsx	186	controle	Button	onClick
+pages/Produtos.tsx	187	controle	p	
+pages/Produtos.tsx	188	controle	Button	
+pages/Produtos.tsx	196	componente	ProductDialog	
+pages/Produtos.tsx	198	controle	Dialog	onOpenChange
+pages/Produtos.tsx	200	controle	ProductForm	onClose
+pages/Produtos.tsx	213	componente	ProductForm	
+pages/Produtos.tsx	251	api	apiPost	/products
+pages/Produtos.tsx	251	api	apiPut	dinâmica
+pages/Produtos.tsx	281	controle	input	onChange
+pages/Produtos.tsx	297	controle	Input	onChange
+pages/Produtos.tsx	298	controle	Button	onClick
+pages/Produtos.tsx	303	controle	Input	onChange
+pages/Produtos.tsx	304	controle	Textarea	onChange
+pages/Produtos.tsx	307	controle	Select	onValueChange
+pages/Produtos.tsx	312	controle	Input	onChange
+pages/Produtos.tsx	315	controle	Input	onChange
+pages/Produtos.tsx	322	controle	Input	onChange
+pages/Produtos.tsx	323	controle	Input	onChange
+pages/Produtos.tsx	326	controle	Select	onValueChange
+pages/Produtos.tsx	335	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	338	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	342	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	354	controle	select	onChange
+pages/Produtos.tsx	359	controle	select	onChange
+pages/Produtos.tsx	369	controle	OptionsEditor	onChange
+pages/Produtos.tsx	372	controle	OptionsEditor	onChange
+pages/Produtos.tsx	378	controle	Select	onValueChange
+pages/Produtos.tsx	382	controle	Input	onChange
+pages/Produtos.tsx	383	controle	Button	onClick
+pages/Produtos.tsx	385	controle	p	
+pages/Produtos.tsx	395	controle	button	onClick
+pages/Produtos.tsx	406	controle	Input	onChange
+pages/Produtos.tsx	406	controle	Button	onClick
+pages/Produtos.tsx	407	controle	p	
+pages/Produtos.tsx	416	controle	p	
+pages/Produtos.tsx	418	controle	p	
+pages/Produtos.tsx	419	controle	Button	onClick
+pages/Produtos.tsx	425	componente	OptionsEditor	
+pages/Produtos.tsx	435	controle	Button	onClick
+pages/Produtos.tsx	441	controle	Input	onChange
+pages/Produtos.tsx	442	controle	Button	onClick
+pages/Produtos.tsx	446	controle	Input	onChange
+pages/Produtos.tsx	447	controle	Input	onChange
+pages/Produtos.tsx	448	controle	Button	onClick
+pages/Produtos.tsx	451	controle	Button	onClick
+pages/Produtos.tsx	453	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	454	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	462	componente	Ambientes	
+pages/Produtos.tsx	467	api	apiPost	/environments
+pages/Produtos.tsx	471	api	apiPut	dinâmica
+pages/Produtos.tsx	472	api	apiDelete	dinâmica
+pages/Produtos.tsx	480	controle	Button	onClick
+pages/Produtos.tsx	483	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	491	controle	Input	onChange
+pages/Produtos.tsx	492	controle	Checkbox	onCheckedChange
+pages/Produtos.tsx	493	controle	Button	onClick
+pages/QrCodes.tsx	15	componente	QrCodes	
+pages/QrCodes.tsx	17	api	apiGet	/tables
+pages/QrCodes.tsx	20	api	apiPost	/tables
+pages/QrCodes.tsx	21	api	apiDelete	dinâmica
+pages/QrCodes.tsx	39	controle	Button	onClick
+pages/QrCodes.tsx	39	controle	Button	onClick
+pages/QrCodes.tsx	46	controle	a	href
+pages/QrCodes.tsx	46	controle	Button	
+pages/QrCodes.tsx	50	controle	Input	onChange
+pages/QrCodes.tsx	51	controle	Button	onClick
+pages/QrCodes.tsx	54	controle	select	onChange
+pages/QrCodes.tsx	63	controle	a	href
+pages/QrCodes.tsx	64	controle	button	onClick
+pages/Vendas.tsx	40	componente	Vendas	
+pages/Vendas.tsx	44	api	apiGet	/orders
+pages/Vendas.tsx	59	atalho	keydown	
+pages/Vendas.tsx	60	atalho	keydown	
+pages/Vendas.tsx	91	controle	details	
+pages/Vendas.tsx	92	controle	summary	
+pages/Vendas.tsx	96	controle	Input	onChange
+pages/Vendas.tsx	100	controle	select	onChange
+pages/Vendas.tsx	107	controle	Button	onClick
+pages/Vendas.tsx	110	controle	div	
+pages/Vendas.tsx	112	controle	Button	onClick
+pages/Vendas.tsx	147	controle	Button	onClick
+pages/Vendas.tsx	162	controle	button	onClick
+pages/Vendas.tsx	173	controle	p	
+pages/Vendas.tsx	175	controle	SaleDetails	onRequest
+pages/Vendas.tsx	182	controle	ReasonDialog	onClose
+pages/Vendas.tsx	187	componente	SaleDetails	
+pages/Vendas.tsx	211	controle	Button	onClick
+pages/Vendas.tsx	213	controle	Button	onClick
+pages/Vendas.tsx	215	controle	Button	onClick
+pages/Vendas.tsx	220	controle	BillSettlementDialog	onClose
+pages/Vendas.tsx	225	componente	ReasonDialog	
+pages/Vendas.tsx	231	api	apiPost	dinâmica
+pages/Vendas.tsx	232	api	apiPost	dinâmica
+pages/Vendas.tsx	242	controle	Dialog	onOpenChange
+pages/Vendas.tsx	253	controle	Input	onChange
+pages/Vendas.tsx	255	controle	Input	onChange
+pages/Vendas.tsx	258	controle	Button	onClick
