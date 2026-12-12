@@ -76,3 +76,7 @@ O fluxo p64385-kit usa lab.sh exclusivamente em runner descartável. A primeira 
 ### Continuidade
 
 Retomar a partir da ponta remota de experimental/p64-38-5 e conferir a execução correspondente no GitHub Actions. O SHA da PWA identifica o código funcional. Os commits seguintes tratam de ensaio, montagem e documentação. Nenhum processo permanente foi instalado. Os serviços de teste são descartáveis. Não há garantia de conservação permanente dos ZIPs no GitHub. Manter a operação comercial bloqueada até resolver acesso, identidade HTTPS, renovação, recuperação, consistência das versões instaladas, capacidade da origem e política fiscal.
+
+## Resultado de fechamento
+
+Os [testes complementares em Firefox e WebKit](https://github.com/paulobhzt-tech/Apollo/actions/runs/49025818429) passaram 9/9 em cada motor, incluindo a seleção filtrada. A versão funcional é a mesma do Chromium. O [empacotamento final em runner descartável](https://github.com/paulobhzt-tech/Apollo/actions/runs/49025950817) passou em aaa195c6c2792592beb19f63fd6e65640d5c9681. O SHA-256 de SHA256SUMS daquela montagem é 7fd9b3db6dceb1c5372b896fb05fad38ffafdccdb6ff06b0f722e1d1582fee7f. Inclui arquivos tar com metadados de construção. Esse valor identifica a execução, sem pressupor que outra compilação será idêntica. A montagem exige custódia privada antes de implantar. O GitHub sinalizou depreciação de Node 20 nas ações de checkout e configuração, sem falha de execução. As mudanças posteriores ao pacote registram resultados e identificam campos vazios do inventário.

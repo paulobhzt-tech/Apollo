@@ -8,7 +8,7 @@ for(const name of fs.readdirSync("frontend/src",{recursive:true}).sort()){
  const root=parse(source,{sourceType:"module",plugins:["typescript","jsx"]});
  function walk(n){
   if(!n||typeof n!=="object")return;
-  const push=(kind,item,detail="")=>rows.push([name,n.loc.start.line,kind,item,detail]);
+  const push=(kind,item,detail="")=>rows.push([name,n.loc.start.line,kind,item,detail||"—"]);
   if(n.type==="JSXOpeningElement"){
     const tag=n.name.name;
     const props=Object.fromEntries(n.attributes.map(a=>[a.name?.name||"...",a.value?.value||true]));
