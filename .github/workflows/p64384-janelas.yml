@@ -1,0 +1,43 @@
+name: P64.38.4 - janelas e atalhos
+on:
+  push:
+    branches: [experimental/p64-38-4]
+    paths: ['.github/workflows/p64384-janelas.yml', 'ops/p64384/janelas.ts']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium]
+    env:
+      APOLLO_QA_BROWSER: ${{ matrix.browser }}
+      APOLLO_QA_SHA: 96b41ee8acfc375abadafba946e6bb1e3b60b71a
+      APOLLO_QA_IMAGE: apollo-p64384:96b41ee8acfc375abadafba946e6bb1e3b60b71a
+      APOLLO_QA_APACHE: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git diff --exit-code "$APOLLO_QA_SHA" HEAD -- frontend backend Dockerfile
+      - run: npm --prefix tests ci --no-audit --no-fund
+      - working-directory: tests
+        run: npx playwright install --with-deps "$APOLLO_QA_BROWSER"
+      - run: |
+          docker pull mongo:7.0.16
+          bash ops/p64384/recover.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Isolar cenários complementares no executor descartável
+        run: |
+          cp ops/p64384/janelas.ts tests/janelas.ts
+          sed -i 's@path.join(tests, "auto-qa.config.ts")@path.join(tests, "janelas.ts")@;s/timeout: 300_000/timeout: 720_000/' tests/auto-qa.mjs
+          npm --prefix tests run qa:full
