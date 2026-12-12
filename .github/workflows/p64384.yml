@@ -1,0 +1,34 @@
+name: P64.38.4 - recuperação isolada
+on:
+  push:
+    branches: [experimental/p64-38-4]
+    paths: ['ops/p64384/**', '.github/workflows/p64384.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          dig +short NS apollo-pdv.com
+          for h in apollo-pdv.com www.apollo-pdv.com final.apollo-pdv.com lab.apollo-pdv.com; do
+            for p in / /api/health/ready; do
+              curl --max-time 12 -sS -o /dev/null -w "$h$p %{http_code} TLS=%{ssl_verify_result}\n" "https://$h$p" || echo indisponivel
+            done
+            timeout 8 openssl s_client -connect "$h:443" -servername "$h" </dev/null 2>/dev/null | openssl x509 -noout -dates -issuer || true
+          done
+  artifacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar arquivos oficiais
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ops/p64384/recover.sh
+      - name: Exercitar retorno com dados sintéticos
+        run: bash ops/p64384/lab.sh
