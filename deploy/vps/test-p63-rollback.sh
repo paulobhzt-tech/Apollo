@@ -37,6 +37,10 @@ check_app() {
   local stage=$1 commit=$2 address
   address=$(docker port "$app" 10000/tcp)
   wait_for curl -fsS --max-time 2 -o "$evidence/$stage-api.json" "http://$address/api/"
+  if [[ "$database" == apollo_p63_lab && "${APOLLO_P64384_READY:-}" == 1 ]]; then
+    wait_for curl -fsS --max-time 3 -o "$evidence/$stage-ready.json" "http://$address/api/health/ready"
+    jq -e '.status == "ready" and .components.database == "reachable" and .components.indexes == "healthy"' "$evidence/$stage-ready.json" >/dev/null
+  fi
   curl -fsS "http://$address/" > "$evidence/$stage-index.html"
   curl -fsS "http://$address/build-integrity.json" > "$evidence/$stage-manifest.json"
   node -e 'const fs = require("node:fs"), c = require("node:crypto");

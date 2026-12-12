@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   public:
+    if: github.event.before == '0000000000000000000000000000000000000000' || contains(github.event.head_commit.message, '[https]')
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -32,3 +33,5 @@ jobs:
         run: bash ops/p64384/recover.sh
       - name: Exercitar retorno com dados sintéticos
         run: bash ops/p64384/lab.sh
+      - name: Reconciliar restauração sintética
+        run: bash ops/p64384/restore.sh
