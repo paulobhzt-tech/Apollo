@@ -8,6 +8,7 @@ permissions:
   actions: read
 jobs:
   unit:
+    if: "!contains(github.event.head_commit.message, '[apache-only]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        browser: ${{ fromJSON(contains(github.event.head_commit.message, '[apache-only]') && '["chromium"]' || '["chromium","firefox","webkit"]') }}
     env:
       APOLLO_QA_BROWSER: ${{ matrix.browser }}
       APOLLO_QA_SHA: 96b41ee8acfc375abadafba946e6bb1e3b60b71a

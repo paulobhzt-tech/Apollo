@@ -14,7 +14,14 @@ cleanup() {
 trap cleanup EXIT
 build_dir="$(realpath "${APOLLO_TEST_BUILD:-frontend/dist}")"
 template="$(realpath deploy/vps/apache-web.conf)"
-export APOLLO_TEST_COMMIT="$(git rev-parse HEAD)"
+APOLLO_TEST_COMMIT="$(git rev-parse HEAD)"
+if [[ -n "${APOLLO_QA_SHA:-}" && "$APOLLO_QA_SHA" != "$APOLLO_TEST_COMMIT" ]]; then
+  [[ "$APOLLO_QA_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 2
+  git merge-base --is-ancestor "$APOLLO_QA_SHA" HEAD
+  git diff --quiet "$APOLLO_QA_SHA" HEAD -- frontend backend Dockerfile .dockerignore
+  APOLLO_TEST_COMMIT="$APOLLO_QA_SHA"
+fi
+export APOLLO_TEST_COMMIT
 EXPECTED_COMMIT="$APOLLO_TEST_COMMIT" node frontend/scripts/verify-build.mjs "$build_dir"
 mkdir "$scratch/site"
 chmod 755 "$scratch"
