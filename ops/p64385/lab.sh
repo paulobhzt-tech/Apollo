@@ -11,7 +11,7 @@ bash ops/p64384/recover.sh
 patch=c6b19830e9861bbefa36029003d02ec7779c8620
 release=96b41ee8acfc375abadafba946e6bb1e3b60b71a
 EXPECTED_COMMIT="$patch" node frontend/scripts/verify-build.mjs frontend/dist
-kit=$root/Apollo-P64385
+kit=$root/downloads
 mkdir "$kit"
 cp "$root"/tmp.*/{16545289353,16536458144,16614114962}.zip "$kit/"
 gh api repos/paulobhzt-tech/Apollo/actions/artifacts/16325968992/zip > "$kit/16325968992.zip"
@@ -20,13 +20,12 @@ gh api repos/paulobhzt-tech/Apollo/actions/artifacts/16325968992/zip > "$kit/163
   echo '0347f95b7cf2a7e99984467233258e5277e7a883775cda7c8e766c0622f875cc  16325968992.zip' | sha256sum -c -
   unzip -p 16325968992.zip Apollo-Print-Agent-Nativo-Candidato.exe | sha256sum | grep -F 69258188957c9f87da21484aaeb6db84e8b35c33a15175e636ce58dc2e563e7f
   unzip -p 16614114962.zip Apollo-PDV-Setup.exe | sha256sum | grep -F ea1e7e7fd90ee21b5f017cafaabc331184103bdc59b96206bf27a49335e3f4ce
-  git -C "$base" archive HEAD ops/p64385 ops/p64384 docs/p64-38-5 deploy/vps frontend/scripts > procedimentos.tar
-  tar -C "$base/frontend/dist" -cf pwa-c6b1983.tar .
-  sha256sum *.zip procedimentos.tar pwa-c6b1983.tar > SHA256SUMS
-  sha256sum -c SHA256SUMS
-  tar -tf procedimentos.tar | grep -Fx docs/p64-38-5/inventario.tsv
+
 )
 unset GH_TOKEN
+python3 ops/p64385/package.py "$root/staged" "$kit"
+kit=$root/staged/Apollo-P64385
+tar -tf "$kit/procedimentos.tar" | grep -Fx docs/p64-38-5/inventario.tsv
 site="$root/site"
 mkdir -p "$site/web" "$site/tls"
 id=$(docker create apollo-p64384:96b41ee8acfc375abadafba946e6bb1e3b60b71a)
