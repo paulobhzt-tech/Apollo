@@ -28,6 +28,7 @@ function Confirm-Local([string]$question,[string]$word) {
     Verify ((Read-Host "$question Digite $word") -ceq $word) 'Conferencia presencial nao confirmada'
 }
 function Request-Final([string]$path,$body=$null,[string]$bearer='') {
+    $previous=$script:reason
     $method=if ($null -eq $body) {'GET'} else {'POST'}
     $route=$path -replace '/kds/tickets/[^/]+/','/kds/tickets/.../'
     $script:reason="$method $route - falha HTTPS, TLS, DNS ou tempo limite"
@@ -42,9 +43,21 @@ function Request-Final([string]$path,$body=$null,[string]$bearer='') {
         $status=[int]$res.StatusCode
         Note "$method $route HTTP $status"
         Verify $res.IsSuccessStatusCode "$method $route HTTP $status. Sem repeticao automatica."
-        $script:reason="$method $route - resposta JSON invalida"
+        $script:reason="$method $route - leitura do corpo HTTP"
         $raw=$res.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-        if ($raw) { foreach ($entry in (ConvertFrom-Json -InputObject $raw)) { $entry } }
+        if ($method -eq 'GET') {
+            Verify (![string]::IsNullOrWhiteSpace($raw)) "GET $route - corpo vazio"
+            if ($path -match '^/api/(products|printers|print-agents|environments|print/(queue|recent|unresolved)|kds/tickets)(\?|$)') {
+                Verify ($raw.TrimStart().StartsWith('[')) "GET $route - lista esperada"
+            }
+        }
+        if ($raw) {
+            $script:reason="$method $route - conversao JSON ($($raw.Length) caracteres)"
+            $parsed=ConvertFrom-Json -InputObject $raw -ErrorAction Stop
+            $script:reason="$method $route - processamento da resposta"
+            foreach ($entry in $parsed) { $entry }
+        }
+        $script:reason=$previous
     } finally {
         if ($res) { $res.Dispose() }
         $req.Dispose()
@@ -78,10 +91,27 @@ function Native([string]$action,[string]$name,[string]$extra='') {
     Note "Agente nativo $action $name OK"
 }
 function Folder([string]$key) { Join-Path $base "profiles\final-$key" }
+function Read-Startup([string]$key) {
+    # Missing Run value is normal before first pairing. Provider errors can
+    # terminate Get-ItemPropertyValue even with SilentlyContinue in PS 5.1.
+    $run=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run',$false)
+    if ($null -eq $run) { return }
+    try {
+        $name="ApolloPrintNative-final-$key"
+        if ($run.GetValueNames() -contains $name) {
+            Verify ($run.GetValueKind($name) -eq 'String') "Tipo de autoinicio divergente: $key"
+            $value=$run.GetValue($name,$null)
+            Verify (![string]::IsNullOrWhiteSpace($value)) "Autoinicio vazio: $key"
+            return $value
+        }
+    } finally { $run.Dispose() }
+}
 function Check-Profile([string]$key) {
+    $script:reason="Consulta de autoinicio HKCU: final-$key"
+    $existing=Read-Startup $key
+    $script:reason="Inspecao do perfil local final-$key"
     $dir=Folder $key
-    $runKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    $existing=Get-ItemPropertyValue -LiteralPath $runKey -Name "ApolloPrintNative-final-$key" -ErrorAction SilentlyContinue
+    Verify (('"'+$worker+'" --profile final-'+$key).Length -le 260) "Caminho longo para autoinicio: $key"
     Verify (!$existing -or ($existing -ceq ('"'+$worker+'" --profile final-'+$key) -and (Test-Path (Join-Path $dir 'terminal.json')))) "Autoinicio existente divergente: $key"
     Verify (!(Test-Path (Join-Path $dir 'pending.json'))) "Pendencia local em $key. Preserve-a."
     Verify (!(Test-Path (Join-Path $dir 'stop.request'))) "Parada em curso em $key"
@@ -91,13 +121,16 @@ function Check-Profile([string]$key) {
 }
 function Get-Plan([string]$key) {
     Check-Profile $key
+    $script:reason="Conciliacao de cadastro e perfil final-$key"
     $dir=Folder $key
     $path=Join-Path $dir 'terminal.json'
     $pset=@($printers | Where-Object { $_.purpose -eq $key })
     $aset=@($agents | Where-Object { $_.station -eq $key -and $_.active })
     Verify ($pset.Count -le 1 -and $aset.Count -le 1) "Vinculos ambiguos em $key"
     $printer=$pset | Select-Object -First 1
+    Verify (!@($agents | Where-Object { $_.active -and $_.name -eq "final-$key" -and $_.station -ne $key }).Count) "Nome de terminal em outro setor: $key"
     if ($printer) {
+        Verify ($printer.id -and @($printers | Where-Object { $_.id -eq $printer.id }).Count -eq 1) "ID de impressora ambiguo: $key"
         Verify ($printer.active -and $printer.paper -eq '80mm' -and $printer.copies -eq 2 -and $printer.device_name -ceq $queue) "Impressora existente divergente em $key. Preservada."
     }
     if (Test-Path $path) {
@@ -140,11 +173,23 @@ function Install-Link([string]$key,$printer) {
     Native status "final-$key"
 }
 function Read-FirstOrder {
+    $script:reason='Conciliacao de fila, pedidos e tentativas'
     $tickets=@{}
-    foreach ($path in @('/api/print/recent','/api/print/unresolved','/api/kds/tickets')) {
-        foreach ($t in (Request-Final $path)) {
+    foreach ($path in @('/api/print/queue?stations=cozinha%2Cbar','/api/print/recent','/api/print/unresolved','/api/kds/tickets')) {
+        $rows=@(Request-Final $path)
+        if ($path -eq '/api/kds/tickets') { Verify ($rows.Count -lt 300) 'KDS possivelmente truncado' }
+        if ($path -like '/api/print/queue*') { Verify ($rows.Count -lt 200) 'Fila possivelmente truncada' }
+        if ($path -eq '/api/print/unresolved') { Verify ($rows.Count -lt 100) 'Tentativas possivelmente truncadas' }
+        foreach ($t in $rows) {
+            Verify (!@($t.print_attempts | Where-Object { $_.station -in $keys -and $_.state -in @('processing','indeterminate','spooler_accepted') }).Count) 'Tentativa em aberto. Conferir na Central sem repetir.'
+            if ($path -like '/api/print/queue*') {
+                Verify ($t.order_number -eq 1 -and $t.label -match '^Mesa\s+0?1(?:\s+\u00b7\s+.*)?$') 'Outro pedido na fila. Reconciliar antes do pareamento.'
+            }
             if ($t.order_number -eq 1 -and $t.label -match '^Mesa\s+0?1(?:\s+\u00b7\s+.*)?$') {
                 Verify ($t.id -match '^[A-Za-z0-9-]{1,80}$' -and $t.order_id) 'Ticket sem identificacao segura'
+                if ($tickets.ContainsKey($t.id)) {
+                    Verify ((ConvertTo-Json -InputObject $tickets[$t.id] -Depth 12 -Compress) -ceq (ConvertTo-Json -InputObject $t -Depth 12 -Compress)) 'Ticket mudou durante a leitura. Nenhum reenvio.'
+                }
                 $tickets[$t.id]=$t
             }
         }
@@ -212,6 +257,7 @@ function Send-FirstOrder($part) {
     Note "Mesa 1 #1 $key - duas vias confirmadas presencialmente"
 }
 function Assert-Routes {
+    $script:reason="Validacao de rotas do catalogo"
     $counts=@{cozinha=0;bar=0;off=0}
     $products=@(Request-Final '/api/products' | Where-Object { $_.code -like 'CONSUMER-*' })
     Verify ($products.Count -eq 207 -and @($products.id | Sort-Object -Unique).Count -eq 207) 'Lote de produtos divergente'
@@ -268,16 +314,17 @@ function Activate {
     foreach ($k in $ids.Keys) {
         Verify (@($envs | Where-Object { $_.key -ceq $k -and $_.id -ceq $ids[$k] -and $_.auto_print }).Count -eq 1) "Ambiente divergente: $k"
     }
+    Assert-Routes
+    $script:reason="Planejamento dos vinculos locais"
+    $plans=@{}
+    Confirm-Local 'Pause vendas, impressao automatica dos navegadores e cliques em Imprimir. Confirme fila vazia, bobina 80 mm, driver com uma copia e corte por documento.' 'PRONTO'
     $printers=@(Request-Final '/api/printers')
     $agents=@(Request-Final '/api/print-agents')
     $null=Request-Final '/api/print/agent-stations'
-    $null=Request-Final '/api/print/queue?stations=cozinha%2Cbar'
     Note "Cadastros: $($printers.Count) impressoras, $($agents.Count) terminais"
     Verify ($printers.Count -lt 100 -and $agents.Count -lt 200) 'Listagem de vinculos possivelmente truncada'
-    Assert-Routes
-    $plans=@{}
+    Check-Queue
     foreach ($k in $keys) { $plans[$k]=Get-Plan $k }
-    Confirm-Local 'Pause vendas, impressao automatica dos navegadores e cliques em Imprimir. Confirme fila vazia, bobina 80 mm, driver com uma copia e corte por documento.' 'PRONTO'
     $parts=@(Read-FirstOrder)
     if ($parts.Count -gt 0) {
         foreach ($k in $keys) { Verify (!(Is-Running $k)) 'Agente Final ja em execucao. Reconciliar sem concorrencia.' }
@@ -285,7 +332,15 @@ function Activate {
     foreach ($part in $parts) { Send-FirstOrder $part }
     Verify (@(Read-FirstOrder).Count -eq 0) 'Mesa 1 ainda pendente'
     Check-Queue
-    foreach ($k in $keys) { Install-Link $k $plans[$k] }
+    foreach ($k in $keys) {
+        $printers=@(Request-Final '/api/printers')
+        $agents=@(Request-Final '/api/print-agents')
+        Verify ($printers.Count -lt 100 -and $agents.Count -lt 200) 'Listagem de vinculos possivelmente truncada'
+        $current=Get-Plan $k
+        Verify ($current.id -ceq $plans[$k].id) "Cadastro alterado durante a conferencia: $k"
+        $script:reason="Cadastro final-$k"
+        Install-Link $k $current
+    }
     $printers=@(Request-Final '/api/printers')
     $agents=@(Request-Final '/api/print-agents')
     foreach ($k in $keys) {
@@ -303,7 +358,7 @@ function Activate {
     foreach ($k in $keys) {
         $profileName="final-$k"
         Native autostart $profileName on
-        $entry=Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name "ApolloPrintNative-$profileName"
+        $entry=Read-Startup $k
         Verify ($entry -ceq ('"'+$worker+'" --profile '+$profileName)) "Autoinicio divergente para $k"
     }
     Note 'Vinculos e autoinicio registrados. Confira os proximos tickets por setor e o retorno apos reconexao e login.'
@@ -321,7 +376,8 @@ try {
     Activate
     $exitCode=0
 } catch {
-    Write-Host "BLOQUEADO: $script:reason" -ForegroundColor Red
+    $failure="BLOQUEADO: $script:reason | tipo=$($_.Exception.GetBaseException().GetType().Name) linha=$($_.InvocationInfo.ScriptLineNumber)"
+    try { Note $failure } catch { Write-Host $failure -ForegroundColor Red }
     Write-Host 'Nao reimprima. Preserve tentativas, pedidos e perfis. Verifique a ultima etapa registrada.'
 } finally {
     if ($handler.CookieContainer.Count -gt 0) {
