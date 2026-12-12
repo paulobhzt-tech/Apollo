@@ -16,7 +16,7 @@ import host as h
 pytestmark = pytest.mark.skipif(os.getenv("APOLLO_RUN_MONGO_INTEGRATION") != "1", reason="requires isolated authenticated replica")
 
 
-def test_real_limited_account_with_separate_admin():
+def test_real_limited_account_with_separate_admin(monkeypatch):
     root_uri = "mongodb://fixtureRoot:fixtureRootPassword@127.0.0.1:27017/admin?directConnection=true"
     root = MongoClient(root_uri, serverSelectionTimeoutMS=1500)
     for attempt in range(45):
@@ -49,7 +49,19 @@ def test_real_limited_account_with_separate_admin():
             with pytest.raises(OperationFailure) as exc:
                 app.admin.command(cmd, **options)
             assert exc.value.code == 13
-    process={"version":root.admin.command("buildInfo")["version"],"git_version":None}
+    process={"storage_verified":True,"version":root.admin.command("buildInfo")["version"],"git_version":None}
+    root.admin.command("createRole","fixtureList",privileges=[{"resource":{"cluster":True},"actions":["listDatabases"]}],roles=[])
+    root.admin.command("createUser","fixtureBackup",pwd="fixtureBackupPassword",roles=["fixtureList"])
+    with MongoClient("mongodb://fixtureBackup:fixtureBackupPassword@127.0.0.1:27017/admin?directConnection=true") as backup:
+        assert backup.admin.command("listDatabases",authorizedDatabases=False)["ok"]
+        with pytest.raises(OperationFailure) as denied:
+            backup.admin.command("getCmdLineOpts")
+        assert denied.value.code==13
+    # Only in the disposable fixture. Use the restricted account for the actual probe.
+    monkeypatch.setattr(h,"ADMIN_PROBE", """
+process.env.MONGO_INITDB_ROOT_USERNAME='fixtureBackup';
+process.env.MONGO_INITDB_ROOT_PASSWORD='fixtureBackupPassword';
+""" + h.ADMIN_PROBE)
     attestation=h.admin_proof({"Id":"apollo-menu-ci"},db.name,process)
     root.other_db.probe.insert_one({"test": True})
     with pytest.raises(RuntimeError, match="isolamento global"):
@@ -94,4 +106,10 @@ def test_real_limited_account_with_separate_admin():
     evidence=job("audit")
     assert (evidence["active"],evidence["inactive"],evidence["photos"],evidence["duplicates"])==(201,6,117,0)
     assert job("apply")["replay"] is True
+    assert job("audit")==evidence
+    post=job("backup")
+    e.restore(root.apollo_private_restore,post)
+    with patch.dict(os.environ,{"MENU_HASH":e.sha(data)}):
+        assert e.audit_batch(root.apollo_private_restore,data)==evidence
+    root.drop_database("apollo_private_restore")
     assert job("undo")["rollback"] and job("audit")["state"]=="reverted"

@@ -101,7 +101,7 @@ def migrate(db,zdata,seed,baseline=None,undo=False,preview=False):
             guard(prior['after']==before,'catalog drift')
             return {'created':0,'replay':True,'before':before,'after':before}
         env={r['key']:r for r in rows['environments']}
-        guard(len(env)==len(rows['environments']) and all(k in env and k in norm(env[k]['name']) for k in ('cozinha','bar')),'station keys require review')
+        guard(len(env)==2==len(rows['environments']) and all(k in env and k in norm(env[k]['name']) for k in ('cozinha','bar')),'station keys require review')
         route={'consumer-espeteria-1':'cozinha','consumer-espeteria-2':'bar','':''}
         updates={'categories':[],'products':[]};added={'categories':[],'products':[]}
         def add(k,doc):
@@ -181,7 +181,13 @@ def audit_batch(db,data):
         if state=='applied':
             guard(hits==207 and prior['after']==baseline,'catalog drift')
             guard({p['id'] for p in matched}==ids,'catalog identity')
-            verify_counts(matched,docs['categories'])
+            names={norm(c['name']) for c in docs['categories']}
+            actual=[c for c in rows['categories'] if norm(c['name']) in names]
+            verify_counts(matched,actual)
+            cats=len(actual)
+            guard(all(p['category_id'] in {c['id'] for c in actual} for p in matched),'category drift')
+            stations=rows['environments']
+            guard(len(stations)==2 and {s['key'] for s in stations}=={'cozinha','bar'},'station drift')
         elif hits or cats:
             last=db.apollo_catalog_checkpoints.find_one({'state':'applied','after.products':baseline['products']},session=session)
             guard(last and last['after']==baseline,'partial import or untracked collision')

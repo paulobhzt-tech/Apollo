@@ -248,3 +248,49 @@ def test_engine_diagnostic_excludes_credentials(capsys):
     message=capsys.readouterr().err
     assert 'ValueError code=none line=2' in message
     assert 'private' not in message
+
+@pytest.mark.parametrize('args,raw',[
+    (['--dbpath=/other'],b''),
+    (['--dbpath','/data/db','--dbpath=/data/db'],b''),
+    (['--config','relative'],b''),
+    (['-f','/etc/mongod.conf'],b'storage: {dbPath: /other}'),
+    (['--config=/etc/mongod.conf'],b'storage: {dbPath: /other, dbPath: /data/db}'),
+    (['--configExpand','exec'],b''),
+    (['--config','/config'],b'storage: {dbPath: {__exec: unsafe}}'),
+])
+def test_path_rejects_uncertainty(args,raw):
+    with pytest.raises(RuntimeError):
+        h.effective_path(['mongod',*args],lambda _:raw)
+
+def test_config_digest():
+    raw=b'storage:\n  dbPath: /data/db\n'
+    assert h.effective_path(['mongod','--config=/config'],lambda _:raw)==h.sha(raw)
+    assert h.effective_path(['/usr/bin/mongod','--replSet','private','--keyFile','/key'],None) is None
+
+def test_storage_evidence(tmp_path):
+    proc=tmp_path/'proc'
+    source=proc/'root/data/db'
+    source.mkdir(parents=True)
+    (source/'WiredTiger.lock').touch()
+    (proc/'cmdline').write_bytes(b'mongod\0--auth\0')
+    (proc/'stat').write_text('12 (mongod) '+'0 '*19+'123')
+    (proc/'mountinfo').write_text('191 182 0:60 / /data/db rw,nosuid - tmpfs tmpfs rw')
+    (proc/'fd').mkdir()
+    (proc/'fdinfo').mkdir()
+    (proc/'fd/17').symlink_to(source/'WiredTiger.lock')
+    info=proc/'fdinfo/17'
+    info.write_text('mnt_id: 191\n')
+    with patch.object(h.os,'readlink',return_value='/data/db/WiredTiger.lock'):
+        assert h.storage_evidence(proc,source,'fixture')[:2]==('123','191')
+        info.write_text('mnt_id: 192\n')
+        with pytest.raises(RuntimeError,match='descritor'):
+            h.storage_evidence(proc,source,'fixture')
+        info.write_text('mnt_id: 191\n')
+        (proc/'fd/17').unlink()
+        (proc/'fd/17').touch()
+        with pytest.raises(RuntimeError,match='descritor'):
+            h.storage_evidence(proc,source,'fixture')
+        with (proc/'mountinfo').open('a') as f:
+            f.write('\n192 191 0:61 / /data/db/sub rw - tmpfs tmpfs rw')
+        with pytest.raises(RuntimeError,match='montagem'):
+            h.storage_evidence(proc,source,'fixture')

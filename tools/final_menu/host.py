@@ -46,11 +46,11 @@ try {
     const uri='mongodb://'+encodeURIComponent(user)+':'+encodeURIComponent(pass)+'@127.0.0.1:27017/admin?directConnection=true';
     const db=new Mongo(uri).getDB('admin');
     const names=db.runCommand({listDatabases:1,nameOnly:true,authorizedDatabases:false});
-    const options=db.runCommand({getCmdLineOpts:1});
+
     const hello=db.runCommand({hello:1});
     const build=db.runCommand({buildInfo:1});
-    if (![names,options,hello,build].every(result=>result.ok===1)) throw Error('command');
-    print(JSON.stringify({names:names.databases.map(d=>d.name),dbpath:options.parsed.storage?.dbPath||'/data/db',
+    if (![names,hello,build].every(result=>result.ok===1)) throw Error('command');
+    print(JSON.stringify({names:names.databases.map(d=>d.name),
         writable:hello.isWritablePrimary,hosts:hello.hosts,set:hello.setName,version:build.version,revision:build.gitVersion}));
 } catch(e) {
     print(JSON.stringify({error:'Mongo admin proof failed',code:Number.isInteger(e.code)?e.code:null}));
@@ -68,7 +68,7 @@ def admin_proof(mongo,db_name,provenance):
             'prova administrativa recusada (mongosh '+str(result.returncode)+', Mongo '+str(proof.get('code'))+')')
     names=set(proof['names'])
     require(db_name in names and names<={'admin','config','local',db_name},'isolamento global do banco nao comprovado')
-    require(proof['dbpath'].rstrip('/')=='/data/db','dbPath efetivo difere do volume protegido')
+    require(provenance.get('storage_verified') is True,'dbPath sem prova independente')
     require(proof['writable'] and proof['set'] and len(proof['hosts'])==1,'replica administrativa nao exclusiva')
     require(proof['version']==provenance['version'] and
             (not provenance['git_version'] or proof['revision']==provenance['git_version']),'build administrativo divergente')
@@ -284,6 +284,67 @@ def has_wiredtiger_lock(lines,pid,major,minor,inode):
             return True
     return False
 
+def config_path(raw):
+    import yaml
+    class Strict(yaml.SafeLoader):
+        def construct_mapping(self,node,deep=False):
+            result=super().construct_mapping(node,deep)
+            require(len(result)==len(node.value),'chave YAML ambigua')
+            return result
+    require(len(raw)<=1048576 and b'__exec' not in raw and b'__rest' not in raw,'configuracao dinamica')
+    doc=yaml.load(raw,Loader=Strict)
+    require(isinstance(doc,dict) and 'storage.dbPath' not in doc,'configuracao ambigua')
+    storage=doc.get('storage',{})
+    require(isinstance(storage,dict),'storage invalido')
+    return storage.get('dbPath','/data/db')
+
+def effective_path(argv,reader):
+    require(argv and Path(argv[0]).name=='mongod','argv do mongod invalido')
+    seen=set()
+    digest=None
+    args=iter(argv[1:])
+    for arg in args:
+        key,eq,val=arg.partition('=')
+        key=key.lstrip('-').lower()
+        if not arg.startswith('-'):continue
+        require(not key.startswith(('configexpand','configsvr')),'opcao de armazenamento nao suportada')
+        if key not in ('dbpath','config','f'):
+            require(not key.startswith(('dbp','conf','f')) or key in ('fork','filepermissions'),
+                    'opcao de armazenamento ambigua')
+            continue
+        key='config' if key=='f' else key
+        require(key not in seen,'argumento duplicado')
+        seen.add(key)
+        if not eq:val=next(args,None)
+        if key=='config':
+            require(val and val.startswith('/') and '..' not in Path(val).parts,'config deve ser absoluto')
+            raw=reader(val)
+            digest=sha(raw)
+            val=config_path(raw)
+        require(val in ('/data/db','/data/db/'),'dbPath divergente')
+    return digest
+
+def storage_evidence(proc,source,container):
+    cmd=(proc/'cmdline').read_bytes()
+    require(cmd.endswith(b'\0'),'cmdline incompleta')
+    digest=effective_path(cmd[:-1].decode().split('\0'),lambda p:run('docker','exec',container,'cat','--',p))
+    root=proc/'root/data/db'
+    require(os.path.samefile(root,source),'diretorio do volume divergente')
+    mounts=[line.split() for line in (proc/'mountinfo').read_text().splitlines()]
+    data=[m for m in mounts if m[4]=='/data/db' or m[4].startswith('/data/db/')]
+    require(len(data)==1 and data[0][4]=='/data/db' and 'rw' in data[0][5].split(','),'montagem ambigua')
+    file=source/'WiredTiger.lock'
+    require(file.is_file() and not file.is_symlink() and file.stat().st_nlink==1,'lock irregular')
+    for fd in (proc/'fd').iterdir():
+        try:
+            if os.readlink(fd)=='/data/db/WiredTiger.lock' and os.path.samefile(fd,file):
+                info=(proc/'fdinfo'/fd.name).read_text()
+                if re.findall(r'(?m)^mnt_id:\s*(\d+)$',info)==[data[0][0]]:
+                    start=(proc/'stat').read_text().rsplit(')',1)[1].split()[19]
+                    return start,data[0][0],sha(cmd),digest
+        except FileNotFoundError:continue
+    raise RuntimeError('descritor WiredTiger no mount efetivo ausente')
+
 def wiredtiger_lock(mongo,process):
     data=next(m for m in mongo['Mounts'] if m['Destination']=='/data/db')
     volume=json.loads(run('docker','volume','inspect','p64383-final-data'))[0]
@@ -293,12 +354,15 @@ def wiredtiger_lock(mongo,process):
     file=Path(data['Source'])/'WiredTiger.lock'
     require(os.path.samefile(file,Path('/proc')/pid/'root/data/db/WiredTiger.lock'),
             'lock WiredTiger nao pertence ao volume do processo')
+    evidence=storage_evidence(Path('/proc')/pid,file.parent,mongo['Id'])
     stat=file.stat()
     major,minor=os.major(stat.st_dev),os.minor(stat.st_dev)
     require(has_wiredtiger_lock(Path('/proc/locks').read_text().splitlines(),pid,major,minor,stat.st_ino),
             f'lock POSIX WRITE byte 0 nao confirmado: PID {pid}, dispositivo {major:x}:{minor:x}, inode {stat.st_ino}')
+    print('dbPath /data/db confirmado '+json.dumps(dict(start=evidence[0],mount_id=evidence[1],
+          argv_sha256=evidence[2],config_sha256=evidence[3],volume=data['Name'])),flush=True)
     print(f'Bloqueio exclusivo WiredTiger confirmado: PID {pid}, dispositivo {major:x}:{minor:x}, inode {stat.st_ino}',flush=True)
-    return pid,stat.st_dev,stat.st_ino,namespaces
+    return pid,stat.st_dev,stat.st_ino,namespaces,evidence
 
 def historical_mount(owner,mount,peer_name,peer_mount,history):
     return (history is not None and owner['Name']=='/p64383-final-mongo' and peer_name==MONGO_HISTORY
@@ -434,6 +498,7 @@ def identify():
     process=collect(errors,'Processo Mongo',lambda:mongo_process(mongo)) if mongo else None
     provenance=collect(errors,'Imagem Mongo',lambda:mongo_image(mongo,process)) if process else None
     storage_lock=collect(errors,'Exclusao de acesso simultaneo ao volume',lambda:wiredtiger_lock(mongo,process)) if peer and process else None
+    if provenance and storage_lock:provenance['storage_verified']=True
     public=collect(errors,'Manifesto HTTPS',lambda:https('build-integrity.json'))
     if public is not None and (public.get('commit')!=expected or not public.get('files')):
         errors.append('Manifesto HTTPS: SHA ou arquivos divergentes')
@@ -582,6 +647,7 @@ def main():
         require(identify()[3]==identity,'historico ou destino mudou antes da transacao')
         require(verify_admin()==attestation,'prova administrativa mudou antes da transacao')
         result=job('apply',trial['before'])
+        require(not result.get('replay'),'lote concorrente')
         require(all(result[k]==trial[k] for k in ('created','categories','updated','demo')),'simulacao divergiu')
         require(identify()[3]==identity,'historico ou destino mudou durante a transacao')
         ready()
@@ -589,10 +655,10 @@ def main():
     except Exception:
         log('Falha na aplicacao. Tentando retorno condicionado ao estado do lote.')
         require(identify()[3]==identity,'destino alterado. Verificar checkpoint antes do retorno')
-        if job('audit')['state']=='applied':
+        if 'result' in locals() and not result.get('replay') and job('audit')['state']=='applied':
             log(str(job('undo')))
         else:
-            log('Sem lote confirmado para reverter')
+            log('Sem autoria confirmada para reverter. Conferir checkpoint.')
         raise
     audit=job('audit')
     require(audit['state']=='applied' and audit.get('committed_at'),'persistencia nao comprovada')
